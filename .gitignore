@@ -1,0 +1,33 @@
+# Entorno y cachés del software
+software/.venv/
+software/.ruff_cache/
+software/.pytest_cache/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Datos y salidas voluminosas (se conservan localmente; reglas en DOCUMENTO_MAESTRO.md 15.3)
+software/data/raw/*
+software/data/interim/*
+software/data/processed/*
+software/output/runs/*
+!software/data/raw/.gitkeep
+!software/data/interim/.gitkeep
+!software/data/processed/.gitkeep
+!software/output/runs/.gitkeep
+
+# Bibliografía pesada: los PDF se conservan localmente; referencias y huellas en LEEME.md y manifest.json
+Bibliografia/*.pdf
+
+# Intermediarios voluminosos de QA documental
+tmp/docx_qa/
+
+# Dependencias de terceros vendidas para herramientas documentales
+tmp/pdf_read_deps/
+
+# Documentos externos de terceros
+Guía para la elaboración Trabajo Fin de Estudios 2026.pdf
+
+# Sistema
+Thumbs.db
+.DS_Store

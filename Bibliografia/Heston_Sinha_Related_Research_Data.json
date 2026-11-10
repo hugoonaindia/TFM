@@ -1,0 +1,286 @@
+{
+  "fecha_consulta": "2026-11-09",
+  "fuente": "https://www.tandfonline.com/doi/abs/10.2469/faj.v73.n3.3",
+  "seccion": "Related Research Data",
+  "recursos": [
+    {
+      "numero": 1,
+      "titulo_en_pagina": "Event-Driven Trading and the “New News”",
+      "doi_en_enlace": "10.3905/jpm.2011.38.1.110",
+      "url": "https://doi.org/10.3905/jpm.2011.38.1.110",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 2,
+      "titulo_en_pagina": "Evidence that stock prices do not fully reflect the implications of current earnings for future earnings",
+      "doi_en_enlace": "10.1016/0165-4101(90)90008-r",
+      "url": "https://doi.org/10.1016/0165-4101(90)90008-r",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 3,
+      "titulo_en_pagina": "When Google got flu wrong",
+      "doi_en_enlace": "10.1038/494155a",
+      "url": "https://doi.org/10.1038/494155a",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 4,
+      "titulo_en_pagina": "Consumer credit-risk models via machine-learning algorithms",
+      "doi_en_enlace": "10.1016/j.jbankfin.2010.06.001",
+      "url": "https://doi.org/10.1016/j.jbankfin.2010.06.001",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 5,
+      "titulo_en_pagina": "Media Coverage and the Cross-Section of Stock Returns",
+      "doi_en_enlace": "10.2139/ssrn.971202",
+      "url": "https://doi.org/10.2139/ssrn.971202",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 6,
+      "titulo_en_pagina": "Using daily stock returns",
+      "doi_en_enlace": "10.1016/0304-405x(85)90042-x",
+      "url": "https://doi.org/10.1016/0304-405x(85)90042-x",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 7,
+      "titulo_en_pagina": "Bankruptcy prediction for credit risk using neural networks: A survey and new results",
+      "doi_en_enlace": "10.1109/72.935101",
+      "url": "https://doi.org/10.1109/72.935101",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 8,
+      "titulo_en_pagina": "Twitter mood predicts the stock market",
+      "doi_en_enlace": "10.1016/j.jocs.2010.12.007",
+      "url": "https://doi.org/10.1016/j.jocs.2010.12.007",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 9,
+      "titulo_en_pagina": "What’s in the News? Using News Sentiment Momentum for Tactical Asset Allocation",
+      "doi_en_enlace": "10.3905/jpm.2015.41.2.100",
+      "url": "https://doi.org/10.3905/jpm.2015.41.2.100",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 10,
+      "titulo_en_pagina": "No news is good news",
+      "doi_en_enlace": "10.1016/0304-405x(92)90037-x",
+      "url": "https://doi.org/10.1016/0304-405x(92)90037-x",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 11,
+      "titulo_en_pagina": "Returns to Buying Winners and Selling Losers: Implications for Stock Market Efficiency",
+      "doi_en_enlace": "10.1111/j.1540-6261.1993.tb04702.x",
+      "url": "https://doi.org/10.1111/j.1540-6261.1993.tb04702.x",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 12,
+      "titulo_en_pagina": "Stock price reaction to news and no-news: drift and reversal after headlines",
+      "doi_en_enlace": "10.1016/s0304-405x(03)00146-6",
+      "url": "https://doi.org/10.1016/s0304-405x(03)00146-6",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 13,
+      "titulo_en_pagina": "Sentiment during Recessions",
+      "doi_en_enlace": "10.1111/jofi.12027",
+      "url": "https://doi.org/10.1111/jofi.12027",
+      "archivo_local_relacionado": "06_Garcia_2013_Sentiment_during_Recessions.pdf",
+      "estado": "copia_local_version_por_contrastar",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 14,
+      "titulo_en_pagina": "Risk, Return, and Equilibrium: Empirical Tests",
+      "doi_en_enlace": "10.1086/260061",
+      "url": "https://doi.org/10.1086/260061",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 15,
+      "titulo_en_pagina": "Corporate distress diagnosis: Comparisons using linear discriminant analysis and neural networks (the Italian experience)",
+      "doi_en_enlace": "10.1016/0378-4266(94)90007-8",
+      "url": "https://doi.org/10.1016/0378-4266(94)90007-8",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 16,
+      "titulo_en_pagina": "Clearly Heard on the Street: The Effect of Takeover Rumors on Stock Prices",
+      "doi_en_enlace": "10.1086/296508",
+      "url": "https://doi.org/10.1086/296508",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 17,
+      "titulo_en_pagina": "More Than Words: Quantifying Language to Measure Firms' Fundamentals",
+      "doi_en_enlace": "10.1111/j.1540-6261.2008.01362.x",
+      "url": "https://doi.org/10.1111/j.1540-6261.2008.01362.x",
+      "archivo_local_relacionado": "03_Tetlock_et_al_2008_More_Than_Words.pdf",
+      "estado": "copia_local_version_por_contrastar",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 18,
+      "titulo_en_pagina": "All the News That's Fit to Reprint: Do Investors React to Stale Information?",
+      "doi_en_enlace": "10.2139/ssrn.1018221",
+      "url": "https://doi.org/10.2139/ssrn.1018221",
+      "archivo_local_relacionado": "09_Tetlock_2011_Stale_Information.pdf",
+      "estado": "copia_local_version_por_contrastar",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 19,
+      "titulo_en_pagina": "The New Form 8-K Disclosures",
+      "doi_en_enlace": "10.2139/ssrn.1126816",
+      "url": "https://doi.org/10.2139/ssrn.1126816",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 20,
+      "titulo_en_pagina": "When Is a Liability Not a Liability? Textual Analysis, Dictionaries, and 10‐Ks",
+      "doi_en_enlace": "10.1111/j.1540-6261.2010.01625.x",
+      "url": "https://doi.org/10.1111/j.1540-6261.2010.01625.x",
+      "archivo_local_relacionado": "07_Loughran_McDonald_2011_When_Is_a_Liability_Not_a_Liability.pdf",
+      "estado": "copia_local_version_por_contrastar",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 21,
+      "titulo_en_pagina": "Media Makes Momentum",
+      "doi_en_enlace": "10.2139/ssrn.2023442",
+      "url": "https://doi.org/10.2139/ssrn.2023442",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 22,
+      "titulo_en_pagina": "Journalists and the Stock Market",
+      "doi_en_enlace": "10.1093/rfs/hhr133",
+      "url": "https://doi.org/10.1093/rfs/hhr133",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 23,
+      "titulo_en_pagina": "Public Information Arrival: Price Discovery and Liquidity in Electronic Limit Order Markets",
+      "doi_en_enlace": "10.2139/ssrn.1620425",
+      "url": "https://doi.org/10.2139/ssrn.1620425",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 24,
+      "titulo_en_pagina": "Are Institutions Informed About News?",
+      "doi_en_enlace": "10.2139/ssrn.2468187",
+      "url": "https://doi.org/10.2139/ssrn.2468187",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 25,
+      "titulo_en_pagina": "Bad News Travels Slowly: Size, Analyst Coverage, and the Profitability of Momentum Strategies",
+      "doi_en_enlace": "10.1111/0022-1082.00206",
+      "url": "https://doi.org/10.1111/0022-1082.00206",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 26,
+      "titulo_en_pagina": "The Sum of All FEARS: Investor Sentiment and Asset Prices",
+      "doi_en_enlace": "10.2139/ssrn.1509162",
+      "url": "https://doi.org/10.2139/ssrn.1509162",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 27,
+      "titulo_en_pagina": "Yahoo! for Amazon: Sentiment Extraction from Small Talk on the Web",
+      "doi_en_enlace": "10.1287/mnsc.1070.0704",
+      "url": "https://doi.org/10.1287/mnsc.1070.0704",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 28,
+      "titulo_en_pagina": "Giving Content to Investor Sentiment: The Role of Media in the Stock Market",
+      "doi_en_enlace": "10.1111/j.1540-6261.2007.01232.x",
+      "url": "https://doi.org/10.1111/j.1540-6261.2007.01232.x",
+      "archivo_local_relacionado": "02_Tetlock_2007_Giving_Content_to_Investor_Sentiment.pdf",
+      "estado": "copia_local_version_por_contrastar",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 29,
+      "titulo_en_pagina": "Word Power: A New Approach for Content Analysis",
+      "doi_en_enlace": "10.2139/ssrn.1787273",
+      "url": "https://doi.org/10.2139/ssrn.1787273",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 30,
+      "titulo_en_pagina": "Wisdom of Crowds: The Value of Stock Opinions Transmitted Through Social Media",
+      "doi_en_enlace": "10.1093/rfs/hhu001",
+      "url": "https://doi.org/10.1093/rfs/hhu001",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    },
+    {
+      "numero": 31,
+      "titulo_en_pagina": "Is All That Talk Just Noise? The Information Content of Internet Stock Message Boards",
+      "doi_en_enlace": "10.2139/ssrn.282320",
+      "url": "https://doi.org/10.2139/ssrn.282320",
+      "archivo_local_relacionado": null,
+      "estado": "enlace_incorporado_pdf_pendiente",
+      "verificacion": "Título y enlace observados en Related Research Data; destino no revisado individualmente."
+    }
+  ]
+}

@@ -1,0 +1,503 @@
+{
+  "metadatos": {
+    "nombre": "Especificaciones técnicas del TFM",
+    "version_documento": "0.1.3",
+    "fecha_actualizacion": "2026-11-10",
+    "idioma": "es",
+    "registro_intervencion": "T009",
+    "fuente_principal": "DOCUMENTO_MAESTRO.md",
+    "seccion_principal": "15",
+    "estado": "especificacion_documentada_sin_implementacion_empirica",
+    "naturaleza": "Documento de especificación; no es configuración ejecutable ni JSON Schema.",
+    "convencion_null": "Valor desconocido o pendiente, nunca aprobación implícita.",
+    "mantenimiento": "Actualizar este archivo y el maestro en la misma intervención cuando cambien las especificaciones. Ante discrepancias, revisar el maestro, fuente principal, y registrar la corrección en el diario.",
+    "integridad_seccion_15": {
+      "algoritmo": "SHA256",
+      "normalizacion": "UTF-8; saltos LF; sin espacios iniciales ni finales en la sección completa",
+      "valor": "c41bf185d35c2e11ffb192072ba8a19d3696ffc915c093dac988ea80120e652a"
+    },
+    "nota_integridad": "La huella corresponde exclusivamente a la sección 15, no al documento maestro completo.",
+    "historial_versiones": [
+      {
+        "version": "0.1.0",
+        "intervencion": "T006",
+        "descripcion": "Primera representación documental."
+      },
+      {
+        "version": "0.1.1",
+        "intervencion": "T007",
+        "descripcion": "Revisión técnica, aclaraciones y referencia adicional a hipótesis de sección 4."
+      },
+      {
+        "version": "0.1.2",
+        "intervencion": "T008",
+        "descripcion": "Cotejo íntegro y organización del historial; sin nuevos cambios metodológicos."
+      },
+      {
+        "version": "0.1.3",
+        "intervencion": "T009",
+        "descripcion": "Creación del esqueleto de software/ (carpeta, pyproject, configs con pendientes, contratos.py y prueba de juguete); árbol de 15.3 actualizado a la subcarpeta software/. Sin instalación, datos ni resultados empíricos."
+      }
+    ]
+  },
+  "requisitos_confirmados": [
+    {
+      "id": "REQ-LOCAL",
+      "descripcion": "Todo el procesamiento, incluido FinBERT, se ejecutará localmente.",
+      "origen": "T003"
+    },
+    {
+      "id": "REQ-SCRIPTS",
+      "descripcion": "Scripts para ejecutar; notebooks para explorar y explicar; lógica compartida en módulos.",
+      "origen": "T002"
+    },
+    {
+      "id": "REQ-MODULAR",
+      "descripcion": "Arquitectura modular comprensible.",
+      "origen": "T002"
+    },
+    {
+      "id": "REQ-EXPLICABILIDAD",
+      "descripcion": "Énfasis en explicabilidad, supuestos, procedencia y limitaciones.",
+      "origen": "T002"
+    },
+    {
+      "id": "REQ-SOLID",
+      "descripcion": "Seguir responsabilidad única, abierto/cerrado, sustitución, segregación de interfaces e inversión de dependencias.",
+      "origen": "T004"
+    }
+  ],
+  "entorno": {
+    "ubicacion_ejecucion": "local",
+    "colab": false,
+    "hardware_verificado": false,
+    "rendimiento_medido": false,
+    "python_version": null,
+    "gpu": null,
+    "cuda_compatible": null,
+    "dependencias_instaladas_para_estudio": false,
+    "semillas": null
+  },
+  "stack_propuesto": [
+    {
+      "funcion": "lenguaje",
+      "herramientas": [
+        "Python"
+      ],
+      "estado": "propuesto",
+      "versiones": null
+    },
+    {
+      "funcion": "entorno",
+      "herramientas": [
+        "uv"
+      ],
+      "estado": "propuesto",
+      "versiones": null
+    },
+    {
+      "funcion": "desarrollo_notebooks",
+      "herramientas": [
+        "VS Code",
+        "Jupyter",
+        "ipykernel"
+      ],
+      "estado": "propuesto",
+      "versiones": null
+    },
+    {
+      "funcion": "datos",
+      "herramientas": [
+        "pandas",
+        "PyArrow"
+      ],
+      "estado": "propuesto",
+      "versiones": null
+    },
+    {
+      "funcion": "calculo",
+      "herramientas": [
+        "NumPy"
+      ],
+      "estado": "propuesto",
+      "versiones": null
+    },
+    {
+      "funcion": "finbert",
+      "herramientas": [
+        "Transformers",
+        "PyTorch"
+      ],
+      "estado": "propuesto",
+      "versiones": null
+    },
+    {
+      "funcion": "panel_contrastes",
+      "herramientas": [
+        "linearmodels",
+        "statsmodels"
+      ],
+      "estado": "propuesto",
+      "versiones": null
+    },
+    {
+      "funcion": "ridge_metricas",
+      "herramientas": [
+        "scikit-learn"
+      ],
+      "estado": "propuesto",
+      "versiones": null
+    },
+    {
+      "funcion": "calendario",
+      "herramientas": [],
+      "estado": "propuesto",
+      "versiones": null
+    },
+    {
+      "funcion": "figuras",
+      "herramientas": [
+        "Matplotlib",
+        "seaborn"
+      ],
+      "estado": "propuesto",
+      "versiones": null
+    },
+    {
+      "funcion": "calidad",
+      "herramientas": [
+        "pytest",
+        "Ruff"
+      ],
+      "estado": "propuesto",
+      "versiones": null
+    },
+    {
+      "funcion": "versiones",
+      "herramientas": [
+        "Git"
+      ],
+      "estado": "propuesto",
+      "versiones": null
+    }
+  ],
+  "formatos_propuestos": {
+    "datos_procesados": "Parquet",
+    "configuracion_ejecucion": "TOML",
+    "dependencias": [
+      "pyproject.toml",
+      "uv.lock"
+    ],
+    "especificacion": "JSON"
+  },
+  "lectura_de_estados": {
+    "confirmado": "Decisión expresa del usuario identificada en requisitos_confirmados.",
+    "propuesto": "Diseño o herramienta pendiente de aceptación o verificación.",
+    "pendiente": "No resuelto; no sustituir por un valor supuesto.",
+    "implementado": "No se atribuye este estado al software empírico en esta versión."
+  },
+  "introduccion_seccion_15": "## 15 Especificación técnica del software · versión revisada · T005–T008\n\nFecha: 9 de noviembre de 2026. Esta sección desarrolla el diseño técnico, no describe software ya construido. Son requisitos confirmados la ejecución íntegramente local, scripts para ejecutar, notebooks para explorar y explicar, modularidad, explicabilidad y SOLID. El stack concreto, los contratos y la organización siguientes son propuestas técnicas de la IA para revisión. No se han instalado dependencias ni ejecutado el análisis empírico.",
+  "especificaciones_tecnicas": [
+    {
+      "id": "15.1",
+      "titulo": "Objetivo y límites del software",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "texto",
+          "contenido": "Construir un proceso reproducible que transforme noticias y precios en un panel auditable, valide dos medidas de sentimiento y produzca el análisis estadístico y predictivo definido en las secciones 5–9. Cada tabla y figura deberá poder relacionarse con sus datos, configuración y ejecución de origen."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Se priorizan comprensión, trazabilidad y corrección temporal. No se requiere servicio web, API pública, base de datos de servidor, ejecución distribuida ni sistema de negociación. La extensibilidad del código no autoriza ampliar los modelos empíricos del estudio."
+        }
+      ]
+    },
+    {
+      "id": "15.2",
+      "titulo": "Stack propuesto y criterio de selección",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "tabla_markdown",
+          "contenido": "| Función | Propuesta | Motivo y condición pendiente |\n|---|---|---|\n| Lenguaje | Python | Ecosistema común para datos, FinBERT y estadística; versión por comprobar y fijar |\n| Entorno | uv, entorno `.venv`, `pyproject.toml` y `uv.lock` | Dependencias declaradas y resolución fijada; instalación pendiente |\n| Desarrollo y notebooks | VS Code, Jupyter e ipykernel | Scripts y notebooks sobre el mismo entorno local |\n| Datos tabulares | pandas y PyArrow | Claridad y compatibilidad con bibliotecas; Parquet para tablas procesadas |\n| Cálculo numérico | NumPy | Operaciones y gestión de aleatoriedad cuando proceda |\n| Sentimiento contextual | Transformers y PyTorch | Inferencia con `ProsusAI/finbert`; revisión exacta y tokenizer pendientes |\n| Panel y contrastes | linearmodels y statsmodels | Candidatos; elegir implementación tras cerrar estimador e inferencia |\n| Predicción y métricas | scikit-learn | Ridge, transformaciones y evaluación lingüística y predictiva |\n| Calendario bursátil | Biblioteca especializada por seleccionar | Verificar mercado, sesiones, cierres y festivos; no usar solo días laborables |\n| Figuras | Matplotlib y seaborn | Gráficos exportables con etiquetas y unidades explícitas |\n| Calidad | pytest y Ruff | Pruebas críticas, estilo y detección de errores estáticos |\n| Versiones | Git | Trazar cambios de código y configuración; estado del repositorio por comprobar |"
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Se propone pandas como primera opción frente a la alternativa pandas/Polars de la sección 12. La lectura por lotes y la selección temprana de columnas y empresas deberán evitar cargar FNSPID completo en memoria. La necesidad de otra herramienta se evaluará mediante medición, sin presumir un problema de rendimiento."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Comprobar sistema operativo, Python disponible, CPU, RAM, GPU y controlador antes de fijar PyTorch y la aceleración. No asumir que disponer de un PC potente implica compatibilidad CUDA. Mantener ejecución por CPU como alternativa local. Las descargas iniciales de datos y pesos no implican procesamiento en la nube; registrar origen y licencia antes de utilizarlos."
+        }
+      ]
+    },
+    {
+      "id": "15.3",
+      "titulo": "Organización propuesta",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "texto",
+          "contenido": "Aclaración T009 (10 de noviembre de 2026): por decisión del usuario, el software vive en la subcarpeta `software/` dentro de `TFM/`; los documentos de seguimiento y la bibliografía permanecen en la raíz. El árbol siguiente se ha creado como esqueleto en T009: carpetas, `pyproject.toml` con dependencias propuestas sin instalar, `configs/estudio.toml` con pendientes declarados, `contratos.py` y una prueba unitaria de juguete del contrato. No hay código empírico ejecutable, entorno fijado, datos ni resultados."
+        },
+        {
+          "tipo": "codigo",
+          "contenido": "```text\nTFM/\n├── AGENTS.md\n├── DIARIO_IA.md\n├── DOCUMENTO_MAESTRO.md\n├── Bibliografia/\n└── software/              ← carpeta del software (creada en T009)\n    ├── README.md\n    ├── pyproject.toml\n    ├── uv.lock            (pendiente de generar al fijar el entorno)\n    ├── configs/\n    ├── src/tfm/\n    │   ├── contratos.py\n    │   ├── configuracion.py\n    │   ├── datos/\n    │   ├── validacion/\n    │   ├── calendario/\n    │   ├── sentimiento/\n    │   ├── variables/\n    │   ├── analisis/\n    │   ├── graficos/\n    │   └── ejecucion/\n    ├── scripts/\n    ├── notebooks/\n    ├── tests/\n    │   ├── unitarios/\n    │   └── integracion/\n    ├── data/\n    │   ├── raw/\n    │   ├── interim/\n    │   └── processed/\n    └── output/\n        ├── documentos/\n        └── runs/\n```"
+        },
+        {
+          "tipo": "texto",
+          "contenido": "El esqueleto ya existe en `software/` desde T009: las carpetas y ficheros de base están creados, pero los scripts, notebooks y módulos funcionales del análisis aún no existen. Conservar los documentos y materiales actuales. `raw/` conserva originales sin reescritura; `interim/` contiene productos intermedios; `processed/` contiene tablas listas para análisis. Datos, pesos, cachés, entornos y salidas voluminosas no se incorporarán automáticamente a Git; las reglas concretas de exclusión y conservación se fijarán al preparar el repositorio."
+        }
+      ],
+      "contenido": "Aclaración T009 (10 de noviembre de 2026): por decisión del usuario, el software vive en la subcarpeta `software/` dentro de `TFM/`; los documentos de seguimiento y la bibliografía permanecen en la raíz. El árbol siguiente se ha creado como esqueleto en T009: carpetas, `pyproject.toml` con dependencias propuestas sin instalar, `configs/estudio.toml` con pendientes declarados, `contratos.py` y una prueba unitaria de juguete del contrato. No hay código empírico ejecutable, entorno fijado, datos ni resultados.\n\n```text\nTFM/\n├── AGENTS.md\n├── DIARIO_IA.md\n├── DOCUMENTO_MAESTRO.md\n├── Bibliografia/\n└── software/              ← carpeta del software (creada en T009)\n    ├── README.md\n    ├── pyproject.toml\n    ├── uv.lock            (pendiente de generar al fijar el entorno)\n    ├── configs/\n    ├── src/tfm/\n    │   ├── contratos.py\n    │   ├── configuracion.py\n    │   ├── datos/\n    │   ├── validacion/\n    │   ├── calendario/\n    │   ├── sentimiento/\n    │   ├── variables/\n    │   ├── analisis/\n    │   ├── graficos/\n    │   └── ejecucion/\n    ├── scripts/\n    ├── notebooks/\n    ├── tests/\n    │   ├── unitarios/\n    │   └── integracion/\n    ├── data/\n    │   ├── raw/\n    │   ├── interim/\n    │   └── processed/\n    └── output/\n        ├── documentos/\n        └── runs/\n```\n\nEl esqueleto ya existe en `software/` desde T009: las carpetas y ficheros de base están creados, pero los scripts, notebooks y módulos funcionales del análisis aún no existen. Conservar los documentos y materiales actuales. `raw/` conserva originales sin reescritura; `interim/` contiene productos intermedios; `processed/` contiene tablas listas para análisis. Datos, pesos, cachés, entornos y salidas voluminosas no se incorporarán automáticamente a Git; las reglas concretas de exclusión y conservación se fijarán al preparar el repositorio."
+    },
+    {
+      "id": "15.4",
+      "titulo": "Responsabilidades y dependencias",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "tabla_markdown",
+          "contenido": "| Módulo | Responsabilidad | Límite |\n|---|---|---|\n| `datos` | Adaptar columnas de origen, leer y escribir tablas, conservar procedencia | No calcula sentimiento ni estima regresiones |\n| `validacion` | Revisar esquemas, cobertura, duplicados y etiquetado humano | No usa precios posteriores para etiquetar sentimiento |\n| `calendario` | Mapear disponibilidad a sesiones y construir ventanas | No selecciona fechas por resultados bursátiles |\n| `sentimiento` | Implementar diccionario y FinBERT, puntuaciones y diagnósticos | No construye objetivos bursátiles |\n| `variables` | Agregar noticias y construir controles y objetivos | Mantiene separadas variables conocidas y futuras |\n| `analisis` | Validación lingüística, panel, contrastes y Ridge | No modifica silenciosamente criterios de muestra |\n| `graficos` | Presentar resultados con unidades y etiquetas | No redefine estimaciones ni filtra hallazgos por significación |\n| `ejecucion` | Coordinar etapas, configuración, registro y artefactos | No concentra la lógica científica de los otros módulos |"
+        },
+        {
+          "tipo": "texto",
+          "contenido": "`scripts/` y `notebooks/` importan el paquete `tfm`; el paquete no importa scripts ni notebooks. Las transformaciones sencillas serán funciones con parámetros explícitos. Usar clases y `typing.Protocol` cuando haya implementaciones intercambiables o recursos con estado, como el modelo cargado. Preferir composición a jerarquías profundas y evitar un módulo genérico que acumule funciones sin relación."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "SOLID se concreta en responsabilidades separadas, contratos pequeños y dependencias proporcionadas desde los puntos de entrada. La lógica común no debe conocer cómo Transformers carga el modelo. Tampoco se exigirá a un diccionario ofrecer explicaciones propias de una red neuronal. Probar el comportamiento común de las implementaciones, además de sus particularidades."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Aclaración T007: `validacion` gestiona calidad de datos, protocolo de anotación y acuerdo entre evaluadores; `analisis` calcula macro F1 y matrices de errores de los sistemas frente a las etiquetas adjudicadas. Se evita duplicar la implementación de métricas entre ambos módulos. El paquete `tfm` deberá instalarse en el entorno compartido (por ejemplo, en modo editable durante desarrollo), declarando el diseño `src/` en `pyproject.toml`; no depender de modificaciones manuales de `sys.path`."
+        }
+      ]
+    },
+    {
+      "id": "15.5",
+      "titulo": "Contratos de datos propuestos",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "texto",
+          "contenido": "Los nombres siguientes son internos y provisionales; no se atribuyen al esquema real de FNSPID. Cada tabla documentará columnas, tipos, claves, nulos permitidos, unidades y reglas de validación. El adaptador conservará los valores originales antes de normalizarlos."
+        },
+        {
+          "tipo": "tabla_markdown",
+          "contenido": "| Tabla | Granularidad y clave propuesta | Información mínima |\n|---|---|---|\n| Noticias | Una noticia, `news_id` | Titular original, procedencia, fecha original y precisión temporal |\n| Asignaciones | Una pareja `news_id`–empresa | Identificador estable de empresa, ticker observado y origen de asignación |\n| Precios | Empresa–sesión | Apertura, cierre, volumen y política de ajustes |\n| Sentimiento | `news_id`–empresa–sistema–revisión | Etiqueta, puntuaciones nativas, incidencias y metadatos de ejecución |\n| Agregados | Empresa–fecha de noticias–sistema | Intensidad positiva y negativa, neutralidad y recuentos |\n| Panel | Empresa–fecha de noticias–sistema | Sesiones de inicio y fin, variables explicativas, controles y objetivos |\n| Etiquetas humanas | Noticia–empresa–evaluador | Etiqueta, versión de instrucciones y resolución posterior separada |"
+        },
+        {
+          "tipo": "texto",
+          "contenido": "La identidad de empresa se distingue del ticker para tratar cambios de símbolo. La política de deduplicación y el alcance de los identificadores se fijarán tras la auditoría; un hash detecta coincidencias bajo una regla concreta, no garantiza equivalencia editorial. No eliminar como duplicado un vínculo válido de una noticia con otra empresa."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Una llamada común de sentimiento recibirá registros identificados y devolverá registros vinculables por clave, nunca únicamente por posición. Validar cardinalidad, etiquetas reconocidas, textos ausentes y fallos. Conservar probabilidades de FinBERT y recuentos del diccionario con nombres distintos; no exigir que ambos produzcan probabilidades ni combinar directamente sus escalas. La clasificación referida a empresa y el tratamiento de titulares con varias empresas requieren validación explícita."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Aclaración T007 sobre claves: las claves de la tabla anterior identifican filas dentro de un artefacto y una configuración únicos. Para concatenar ejecuciones se deberá incluir `dataset_id`, revisión de medición y `run_id` según proceda; nunca sobrescribir o unir agregados de distintas revisiones solo por empresa, fecha y sistema. Las etiquetas conservarán versión del protocolo y ronda de anotación, con adjudicación separada de las etiquetas originales. Para precios de mercado se requiere además un identificador de referencia; no tratarlos como una empresa de la muestra sin distinguirlos. Los tipos, nulos y unidades siguen pendientes de concretar tras inspección del esquema real."
+        }
+      ]
+    },
+    {
+      "id": "15.6",
+      "titulo": "Flujo de ejecución y productos",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "texto",
+          "contenido": "Los nombres de scripts son propuestos y aún no existen. Cada etapa deberá poder ejecutarse por separado con configuración explícita y entradas identificadas."
+        },
+        {
+          "tipo": "tabla_markdown",
+          "contenido": "| Etapa | Script propuesto | Producto y condición para avanzar |\n|---|---|---|\n| 0. Entorno | `00_comprobar_entorno.py` | Inventario de versiones y recursos, sin secretos ni identificadores personales innecesarios |\n| 1. Auditoría | `01_auditar_datos.py` | Cobertura, licencia, calidad temporal y reporte de incidencias sobre una muestra |\n| 2. Preparación | `02_preparar_datos.py` | Noticias, asignaciones y precios normalizados; muestra y exclusiones documentadas |\n| 3. Sentimiento | `03_calcular_sentimiento.py` | Salidas de ambos métodos sobre las mismas claves de entrada |\n| 4. Validación humana | `04_validar_sentimiento.py` | Métricas y errores una vez disponibles etiquetas independientes; selección lingüística del método principal |\n| 5. Panel | `05_construir_panel.py` | Ventanas, agregados, controles y objetivos con trazabilidad temporal |\n| 6. Inferencia | `06_estimar_panel.py` | Coeficientes, intervalos, contraste directo y robustez, tras fijar inferencia |\n| 7. Predicción | `07_evaluar_ridge.py` | MAE y diferencias respecto a referencia por horizonte sobre fechas comunes |\n| 8. Presentación | `08_exportar_resultados.py` | Tablas y figuras vinculadas a ejecuciones completas |"
+        },
+        {
+          "tipo": "texto",
+          "contenido": "La muestra para etiquetar se podrá preparar tras la limpieza, antes de mostrar salidas de los sistemas a los evaluadores. Ejecutar inferencia solo cuando las reglas de medición y de análisis estén fijadas. No escoger el método principal por su asociación bursátil."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Definir expresamente el tratamiento de noticias de fin de semana y festivos: varias fechas pueden compartir apertura de entrada. El diseño conservará la fecha original y hará visible esta situación; la regla de agrupación o dependencia se cerrará antes de crear el panel definitivo. Para rendimientos a 1 y 20 sesiones, usar apertura de entrada y cierres correspondientes con ajustes compatibles; no mezclar apertura sin ajustar con cierre ajustado. Excluir o marcar ventanas incompletas con motivo explícito, sin inventar precios."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Aclaración T007: conservar fecha/hora original, zona horaria conocida y precisión de origen. No interpretar 00:00:00 como una hora real ni asignar UTC a una fecha sin zona conocida. La regla de disponibilidad y conversión al calendario del mercado deberá cerrarse antes del panel. Mantener una rejilla empresa–fecha elegible para representar ausencia de noticias; una tabla creada solo a partir de noticias no permite observar esas ausencias. El calendario de fechas elegibles y la agrupación de fechas que comparten apertura siguen pendientes; no completar intensidades ausentes con cero sin distinguir falta de cobertura, ausencia de noticias y fallo de puntuación. Ambos métodos y las tres variantes Ridge usarán una muestra común documentada; los fallos o exclusiones de un método deberán reflejarse en el conteo de esa muestra."
+        }
+      ]
+    },
+    {
+      "id": "15.7",
+      "titulo": "Configuración, ejecuciones y reproducibilidad",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "texto",
+          "contenido": "Propuesta: configuración TOML versionada con rutas relativas a la raíz del proyecto, fuentes, empresas, periodo, calendario, reglas de limpieza, versión del diccionario, revisión del checkpoint, lotes, dispositivo, semillas, controles y particiones. Los valores metodológicos pendientes permanecerán declarados como pendientes, sin introducir valores por defecto que parezcan decisiones aceptadas. Validar la configuración antes de ejecutar."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Cada ejecución creará un directorio `output/runs/<run_id>/` con configuración efectiva, registro de etapas, incidencias, tablas, figuras y un manifiesto. El manifiesto recogerá inicio y fin reales, estado, entradas y sus huellas SHA256, versiones de datos y modelos, versión de Python y dependencias, dispositivo, semillas usadas y versión del código. Si Git está disponible, registrar commit y si existen cambios sin guardar en un commit; no afirmar que un commit identifica por completo una ejecución con modificaciones locales."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Las etapas podrán reutilizar un producto solo si coinciden sus entradas, configuración y código relevantes; documentar por qué se reutiliza. Los resultados parciales se marcarán como incompletos y no sustituirán una salida válida. Los errores estructurales o temporales detendrán la etapa; las exclusiones permitidas generarán un registro con clave y motivo. Fijar semillas no garantiza igualdad bit a bit entre dispositivos o versiones de PyTorch: documentar límites de determinismo."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Aclaración T007: la reutilización también depende de versiones de dependencias, modelo/tokenizer y parámetros de ejecución relevantes. Registrar huellas de salidas y verificar su integridad antes de reutilizarlas. Identificar artefactos de etapas por su ejecución productora y el manifiesto que los consume. Para código con cambios locales, conservar una instantánea o huellas de los archivos relevantes además del commit. Usar identificadores de ejecución sin colisiones y publicar artefactos como completos solo tras escritura y validación satisfactorias. Un indicador de repositorio modificado no basta para reconstruir el código utilizado."
+        }
+      ]
+    },
+    {
+      "id": "15.8",
+      "titulo": "Notebooks como recorrido explicativo",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "texto",
+          "contenido": "Propuesta de ocho notebooks: 01 datos y calidad; 02 alineación temporal; 03 sentimiento; 04 validación humana; 05 variables; 06 análisis principal; 07 predicción secundaria; 08 síntesis de resultados. Se recupera aquí la propuesta conversada sin reconstruir una entrada retrospectiva en el diario."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Cada notebook incluirá pregunta, entradas y procedencia, método y supuestos, ejemplo concreto, resultados y comprobaciones, interpretación y límites. Importará funciones del paquete y leerá artefactos de una ejecución identificada. Deberá poder ejecutarse en orden desde un kernel limpio, sin variables ocultas, rutas absolutas personales ni cambios de directorio improvisados. Los pasos costosos se ejecutarán mediante scripts; el notebook explicará y examinará sus productos."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Los ejemplos seguirán titulares desde origen hasta puntuación y agregación; después mostrarán cómo esas observaciones entran en el panel. No atribuir una predicción individual al modelo de regresión de forma causal. Mostrar desacuerdos, ausencias y errores junto a ejemplos correctos; no seleccionar únicamente casos que favorezcan un sistema. Las conclusiones permanecerán pendientes hasta revisar resultados reales."
+        }
+      ]
+    },
+    {
+      "id": "15.9",
+      "titulo": "Explicabilidad en tres niveles",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "lista_markdown",
+          "contenido": "1. Software: funciones y módulos con entradas, salidas, condiciones, supuestos y ejemplos; instrucciones de ejecución y mapa de dependencias.\n2. Medición: diccionario con términos activados, denominadores y negación según regla fijada; FinBERT con checkpoint, tokenización, truncamiento, etiquetas y probabilidades. Las probabilidades no explican su mecanismo interno. Atribuciones de tokens no forman parte del alcance por defecto y requerirían justificar su método y límites.\n3. Análisis: definición y escala de variables, coeficientes, incertidumbre, contraste de asimetría y límites observacionales; para Ridge, transformación ajustada en entrenamiento y comparación con la referencia. La magnitud de un coeficiente no es una medida causal ni basta por sí sola para ordenar importancia entre variables correlacionadas."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Todo truncamiento, descarte o transformación relevante deberá ser observable. No registrar únicamente un indicador agregado cuando impida entender de dónde procede el resultado."
+        }
+      ]
+    },
+    {
+      "id": "15.10",
+      "titulo": "Comprobaciones críticas propuestas",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "tabla_markdown",
+          "contenido": "| Área | Comprobación con sentido científico o técnico |\n|---|---|\n| Identidad y uniones | Claves únicas según granularidad; detectar uniones muchos-a-muchos imprevistas y pérdida de registros |\n| Calendario | Casos de viernes, festivo y fin de semana; sesión inicial y vigésima contadas sin desplazamientos |\n| Rendimientos | Cálculos sobre precios sintéticos conocidos, tramo 1–20 y ajustes compatibles |\n| Disponibilidad | Controles previos conocidos al inicio; ausencia de información futura en predicción |\n| Sentimiento | Conservación de claves, etiquetas y puntuaciones válidas; misma muestra para ambos métodos |\n| Ausencias | Separación explícita entre cero noticias, neutralidad y dato faltante |\n| Particiones | Fechas completas para todas las empresas; ninguna etiqueta cruza fronteras; transformaciones ajustadas solo con entrenamiento |\n| Inferencia | Contraste de suma de coeficientes y extracción coherente de incertidumbre según estimador elegido |\n| Integración | Recorrido pequeño con datos sintéticos identificados como tales, sin confundirlos con resultados empíricos |\n| Explicación | Notebooks ejecutables desde sesión limpia y tablas/figuras vinculadas al manifiesto correspondiente |"
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Son criterios de pruebas futuras, no comprobaciones ya superadas. Priorizar los riesgos de alineación, fuga de información, escalas y uniones frente a pruebas que solo reproduzcan el código."
+        }
+      ]
+    },
+    {
+      "id": "15.11",
+      "titulo": "Fases y condiciones de cierre",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "lista_markdown",
+          "contenido": "1. Cerrar diseño y stack; comprobar entorno local. Entregable: configuración de dependencias fijada, instrucciones y diagnóstico de compatibilidad.\n2. Auditar una muestra y su licencia. Entregable: cobertura, incidencias y decisiones de muestra y precios justificadas, antes de descargar o procesar innecesariamente todo el conjunto.\n3. Implementar preparación, calendario y sentimiento. Entregable: salidas trazables sobre una muestra común y comprobaciones críticas superadas.\n4. Obtener validación humana y fijar medición. Entregable: etiquetas, acuerdo, errores y criterio de medida principal sin consultar asociaciones bursátiles.\n5. Cerrar inferencia, controles, multiplicidad y particiones. Entregable: especificación versionada antes de examinar resultados de hipótesis y prueba predictiva.\n6. Ejecutar y explicar. Entregable: ejecuciones identificadas, resultados completos, notebooks y registro de limitaciones y desviaciones."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Pendientes que impiden cerrar toda la especificación: hardware y versiones; licencia y acceso real a datos; empresas y periodo; calendario y reglas de fechas no bursátiles; referencia de mercado y ajustes; diccionario y checkpoint exactos; negación, agregación y comparabilidad de intensidades; disponibilidad del segundo evaluador; estimador e inferencia con unas diez empresas y ventanas solapadas; controles, particiones y multiplicidad. Ninguno se presenta como resuelto por esta redacción."
+        }
+      ]
+    },
+    {
+      "id": "15.12",
+      "titulo": "Revisión técnica documental · T007 · 9 de noviembre de 2026",
+      "estado": "propuesta_tecnica_salvo_requisitos_confirmados",
+      "bloques": [
+        {
+          "tipo": "texto",
+          "contenido": "La revisión detecta omisiones de contrato y reproducibilidad, no fallos de software ejecutado. Se aclaran en 15.4–15.7 responsabilidades, instalación del paquete, ámbito de claves, zonas horarias, representación de ausencias, muestra común y reutilización de artefactos. Estas aclaraciones técnicas no sustituyen decisiones metodológicas pendientes."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "Condiciones adicionales que se deberán cerrar y comprobar antes de ejecutar resultados:"
+        },
+        {
+          "tipo": "lista_markdown",
+          "contenido": "- FinBERT: obtener el mapa de etiquetas desde la configuración del checkpoint, sin suponer el orden de índices; fijar tokenizer, revisión, longitud máxima y truncamiento; usar modo evaluación y sin cálculo de gradientes. Probar que cambiar el tamaño del lote conserva claves y resultados dentro de tolerancia. El modelo clasifica el texto recibido y no se vuelve específico de empresa por añadir una clave; decidir el tratamiento de titulares con varias empresas tras validación lingüística, sin introducir silenciosamente otro modelo.\n- Rendimientos: fijar simples o logarítmicos y unidades. Si se eligen simples, `r_1 = cierre_1/apertura_entrada - 1`, `r_20 = cierre_20/apertura_entrada - 1` y `r_1_20 = cierre_20/cierre_1 - 1`; por tanto `(1+r_20) = (1+r_1)*(1+r_1_20)`. No sustituir el tramo por `r_20-r_1`. Verificar coherencia de dividendos y splits; las fórmulas son definiciones condicionales, no aprobación de un tipo de rendimiento.\n- Ridge: dividir por fechas de disponibilidad y purgar observaciones cuyo fin de etiqueta cruce la frontera del conjunto siguiente; comprobar los intervalos reales, sin confiar únicamente en un número fijo de filas o en `TimeSeriesSplit`. Todas las empresas de una fecha permanecen juntas. Fijar búsqueda de alpha y selección solo con entrenamiento/validación; imputación, escalado y selección de variables dentro del proceso ajustado en entrenamiento. Reservar prueba final; no reutilizarla para decidir reglas, sistemas o hiperparámetros.\n- Inferencia: con unas diez empresas, no asumir que errores agrupados por empresa proporcionan automáticamente inferencia fiable. Justificar el tratamiento de pocos grupos, dependencia entre empresas, solapamiento a veinte sesiones y multiplicidad antes de resultados. Sin resolver esto, la inferencia principal permanece bloqueada; elegir una biblioteca no lo resuelve.\n- Validación humana: los titulares de evaluación no se usarán para ajustar reglas de negación, umbrales o agregación y después informar desempeño como si fueran una evaluación independiente. Si se ajustan reglas con anotaciones, separar desarrollo y evaluación y documentar el tamaño efectivo; estrategia y disponibilidad de evaluadores pendientes.\n- Información histórica: documentar fechas y corpus conocidos del diccionario y checkpoint frente al periodo de estudio. No presentar el resultado como predicción históricamente ejecutable si no puede descartarse exposición posterior del sistema de sentimiento; distinguir evaluación retrospectiva de disponibilidad histórica. La partición cronológica de Ridge no elimina este riesgo."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "No se certifica ausencia de errores ni compatibilidad del stack: no hay datos auditados, entorno fijado ni implementación empírica. La revisión documental reduce ambigüedades y establece condiciones verificables para la implementación."
+        },
+        {
+          "tipo": "texto",
+          "contenido": "La revisión independiente confirma además tres decisiones de contrato por cerrar: Panel en formato ancho con objetivos diferenciados o largo con horizonte en la clave; población de filas y ponderación cuando varias fechas comparten apertura, para evitar ponderar accidentalmente más un mismo evento; y política Ridge de intercepto, codificación de empresa y reentrenamiento final. La elección de alpha por variante y horizonte y cualquier reajuste con entrenamiento más validación deberán quedar fijados antes de acceder a prueba, preservando la purga temporal correspondiente. No se selecciona ninguna de estas alternativas mediante esta revisión."
+        }
+      ]
+    }
+  ],
+  "restricciones_metodologicas_y_datos": [
+    {
+      "seccion": 4,
+      "titulo": "Hipótesis y resultados a comunicar",
+      "contenido_markdown": "H1: para cambios comparables de intensidad, la asociación negativa tiene mayor magnitud que la positiva a una sesión.\n\nH2: la diferencia entre polaridades sigue siendo observable en el rendimiento acumulado a veinte sesiones.\n\nSe examinará el tramo entre cierres de sesiones 1 y 20 para distinguir una diferencia acumulada que permanece de una asociación que continúa o se revierte. No se añadirá otro horizonte. Se informarán estimaciones, intervalos y resultados nulos o inciertos, sin seleccionar solo hallazgos favorables.",
+      "estado": "alcance_vigente_con_pendientes_explicitos"
+    },
+    {
+      "seccion": 5,
+      "titulo": "Especificaciones de datos",
+      "contenido_markdown": "Unidad de trabajo propuesta: empresa por fecha de noticias. Campos mínimos previstos:\n\n| Grupo | Campos o requisitos |\n|---|---|\n| Noticias | Identificador o hash, titular, fuente si existe, fecha original, ticker, precisión temporal y procedencia |\n| Precios | Ticker, sesión, apertura, cierre, volumen, tratamiento de ajustes y operaciones corporativas |\n| Mercado | Referencia de mercado y rendimientos sobre las mismas ventanas |\n| Sentimiento | Sistema y versión, polaridad, puntuaciones originales, intensidades positiva y negativa |\n| Auditoría | Duplicados, texto ausente, asignación a empresa, huecos, reglas de exclusión |\n\nLos nombres concretos de columnas se decidirán al inspeccionar los archivos. No se han descargado ni auditado datasets del proyecto. La inspección previa fue de documentación y de la vista previa web, donde aparecían contenido ausente y horas 00:00:00. No se conoce todavía la frecuencia de estos problemas en la muestra.\n\nCriterios pendientes: diez valores concretos, periodo común, calendario, referencia de mercado, origen final de precios y política de ajustes de apertura y cierre. Seleccionar por disponibilidad antes de evaluar rentabilidad. Validar licencia y reglas de conservación y difusión.",
+      "estado": "alcance_vigente_con_pendientes_explicitos"
+    },
+    {
+      "seccion": 6,
+      "titulo": "Alineación temporal",
+      "contenido_markdown": "Si solo se conoce el día, las noticias de t se consideran disponibles al terminar la jornada. Entrada temporal de referencia: apertura de la siguiente sesión; finales: cierre de la sesión 1 y cierre de la 20. El tramo de continuidad va del cierre de la 1 al de la 20.\n\nSe excluyen reacción durante la publicación y salto nocturno previo a la apertura siguiente. No describir este resultado como reacción total o inmediata. Usar rendimientos y ventanas idénticas para la referencia del mercado. Definir tratamiento de festivos, fines de semana y jornadas sin noticias antes de ejecutar.",
+      "estado": "alcance_vigente_con_pendientes_explicitos"
+    },
+    {
+      "seccion": 7,
+      "titulo": "Medición del sentimiento",
+      "contenido_markdown": "Ambos sistemas procesarán exactamente la misma muestra. Separar intensidad positiva y negativa, número de noticias y neutralidad. Ausencia de noticias no equivale a neutralidad. No asumir equivalencia directa entre escalas.\n\nValidación propuesta: unos 150 titulares, dos evaluadores sin acceso a precios posteriores ni predicciones; criterio de etiquetado referido a la empresa, acuerdo y resolución de discrepancias. Métricas acotadas: macro F1 y matriz de errores. Elegir medida principal por validación lingüística sin observar resultados bursátiles; usar la otra como comprobación de medición.\n\nPendiente: versión de diccionario y checkpoint, reglas de negación, agregación diaria, escala comparable, estrategia de muestreo y disponibilidad del segundo evaluador. La exactitud de sentimiento no se evaluará mediante la dirección futura del precio.",
+      "estado": "alcance_vigente_con_pendientes_explicitos"
+    },
+    {
+      "seccion": 8,
+      "titulo": "Análisis estadístico principal",
+      "contenido_markdown": "Una especificación de regresión de panel, aplicada a las ventanas indicadas. Intensidades positiva y negativa separadas, efectos de empresa, control de mercado en la ventana y controles previos de rendimiento, volatilidad y volumen de noticias. Definir estimador e inferencia antes de examinar resultados.\n\nLa intensidad negativa se codificará no negativa. Bajo los signos esperados, la simetría se contrasta mediante la suma de los coeficientes positivo y negativo. No inferir diferencia porque uno sea significativo y el otro no. Examinar dependencia temporal, entre empresas y por ventanas solapadas. Fijar pruebas principales y tratamiento de multiplicidad.\n\nRobustez acotada: repetir excluyendo titulares que narran subidas o caídas ya ocurridas, con criterio previo. Mantener verificaciones de integridad y tiempo sin convertirlas en nuevas hipótesis.",
+      "estado": "alcance_vigente_con_pendientes_explicitos"
+    },
+    {
+      "seccion": 9,
+      "titulo": "Predicción secundaria",
+      "contenido_markdown": "Un único tipo de modelo: Ridge. Tres variantes: referencia sin texto, referencia más diccionario y referencia más FinBERT. Mismas observaciones y controles conocidos al inicio de la ventana. Prohibido usar el rendimiento futuro del mercado como predictor.\n\nEvaluación cronológica por fechas completas, entrenamiento, validación y prueba, sin etiquetas que crucen fronteras. Transformaciones ajustadas con entrenamiento. Medida principal: mejora del MAE respecto a la referencia dentro de cada horizonte; no comparar errores brutos entre 1 y 20 sesiones para declarar mejor plazo. Este componente es secundario y no incluye estrategia de inversión.",
+      "estado": "alcance_vigente_con_pendientes_explicitos"
+    }
+  ],
+  "validacion_documental": {
+    "no_equivale_a": [
+      "pruebas de software empírico",
+      "verificación de hardware",
+      "compatibilidad del stack",
+      "auditoría de datos",
+      "aprobación del diseño por el usuario"
+    ]
+  },
+  "revision_documental": {
+    "intervencion": "T007",
+    "estado": "correcciones_documentales_aplicadas_con_decisiones_pendientes",
+    "revision_independiente": true,
+    "validacion_empirica": false,
+    "compatibilidad_stack_verificada": false,
+    "detalle": "DOCUMENTO_MAESTRO.md, sección 15.12",
+    "no_certifica_ausencia_de_errores": true
+  }
+}

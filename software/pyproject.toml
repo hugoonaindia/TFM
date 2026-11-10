@@ -1,0 +1,50 @@
+# Declaración del paquete `tfm`. Esqueleto creado en T009 (10/11/2026).
+# Las dependencias reproducen la propuesta de la sección 15.2 del DOCUMENTO_MAESTRO.md.
+# Son propuestas no instaladas: fijar versiones y generar uv.lock al preparar el entorno.
+# La biblioteca de calendario bursátil sigue sin elegirse (pendiente de selección).
+
+[project]
+name = "tfm"
+version = "0.0.1"
+description = "Software del TFM: noticias negativas y rendimientos bursátiles a 1 y 20 sesiones"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",            # Cálculo numérico
+    "pandas",           # Datos tabulares
+    "pyarrow",          # Parquet
+    "torch",            # FinBERT (pendiente de comprobar CPU/GPU)
+    "transformers",     # FinBERT (checkpoint exacto y revisión pendientes)
+    "scikit-learn",     # Ridge y métricas
+    "linearmodels",     # Candidato para panel
+    "statsmodels",      # Candidato para contrastes
+    "matplotlib",
+    "seaborn",
+    "pytest",           # Calidad
+    "ruff",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# Variante de PyTorch elegida tras comprobar hardware (T010): NVIDIA RTX 5070 Ti
+# (Blackwell, sm_120) exige ruedas cu128 (PyTorch 2.7 o superior). Índice explícito
+# solo para torch; el resto de dependencias se resuelven desde PyPI.
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tfm"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,914 @@
+Quarterly Review of Economics and Finance 94 (2024) 303–311
+Available online 2 March 2024
+1062-9769/© 2024 The Author(s). Published by Elsevier Inc. on behalf of Board of Trustees of the University of Illinois. This is an open access article under the CC
+BY license ( http://creativecommons.org/licenses/by/4.0/).
+Media sentiment and stock returns☆ 
+Mikael Bask a,*, Lars Forsberg b, Andreas ¨Ostling b 
+a Department of Economics, Uppsala University, Sweden 
+b Department of Statistics, Uppsala University, Sweden   
+ARTICLE INFO  
+Keywords: 
+Asset pricing 
+Factor models 
+Fama-French 
+News articles 
+Sentiment 
+ABSTRACT  
+Based on 35,344 news articles published in the Financial Times that cover 40 companies that have been included 
+in the Dow Jones Industrial Average, we find that a negative media sentiment in the form of a negative language 
+tone in news articles is a priced factor in five of nine asset-pricing models that aim to explain the cross-section of 
+stock returns. In particular, the sentiment factor is a priced factor in the market model augmented with the 
+sentiment factor in all three samples—the 2005–09 subsample, the 2010–18 subsample, and the 2005–18 full 
+sample—and in the Fama-French three- and five-factor models augmented with the sentiment factor in the 
+2010–18 subsample. In addition, factor-spanning regressions with the Fama-French five-factor model as the 
+right-hand-side model confirm that the sentiment factor contributes to the model’s explanation of the stocks’ 
+mean excess returns in the 2005–09 subsample and the 2005–18 full sample.   
+1. Introduction 
+The use of automated text analysis in research to better understand 
+financial markets dates back decades. Surveys of the literature include 
+Das (2014), Kearney and Liu (2014), Li (2010a), Loughran and McDo-
+nald (2016), Marty et al. (2020), Mitra and Mitra (2011), Nardo et al. 
+(2016), Tetlock (2014), and Xing et al. (2018). One stream of research 
+uses bag-of-words methods in which the grammar and word sequences 
+in a document are ignored but the words are categorized with the use of 
+dictionaries as positive, negative, etc. The number of words of a certain 
+category in a document—for example, the frequency of negative words 
+in a news article in the financial press—could be informative from, say, 
+an investor perspective. 
+To give a taste of this growing body of literature, Tetlock (2007) 
+wrote a seminal paper on the content of financial news media and the 
+stock market that examined the influence of a column in the Wall Street 
+Journal (WSJ), “Abreast of the Market,” on stock returns. For this pur-
+pose, Tetlock (2007) used the Harvard General Inquirer to analyze the 
+pessimism in the language tone in the WSJ column and found that the 
+column contained information that could be used to predict short-term 
+stock returns. Dougal et al. (2012) expanded Tetlock’s (2007) research 
+by examining the authorship of the WSJ column and found that 
+journalists with a pessimistic language tone were associated with 
+negative stock returns. 
+Heston and Sinha (2017) used 900,754 news articles tagged with 
+company identifiers from Thomson Reuters to test whether news pre-
+dicts stock returns and found that daily news predicts stock returns one 
+to two days ahead. Positive news quickly increased stock returns, 
+whereas negative news spurred a delayed reaction. García (2013) 
+analyzed two columns in the New York Times (NYT) published over a 
+century (1905–2005) using the frequencies of both positive and negative 
+words in the columns in the text analysis and found that the language 
+tone in the columns was associated with future stock returns, especially 
+during recessions. Hillert et al. (2014) analyzed 2,215,833 news articles 
+from 45 U.S. newspapers and found a stronger tone-enhanced mo-
+mentum effect in stocks of firms that were particularly covered by the 
+media, where the language tone was measured by the fraction of 
+negative words in the news articles. 
+Chen et al. (2014) analyzed 97,070 articles and 459,679 commen-
+taries written in response to these articles published on Seeking Alpha, a 
+social media platform for investors, and found that the language tone in 
+the articles and the commentaries was associated with future stock 
+returns based on the frequency of negative words in the text analysis. 
+Finally, Huang et al. (2014a) examined 363,952 analyst reports and 
+☆ This paper has benefited from comments by an anonymous reviewer, a presentation at the “Paris Financial Management Conference” in December 2022, and 
+particularly from the discussion provided by Yifan Zhu at the conference. We are also grateful to Sue Cassidy at the Financial Times for giving us access to news 
+articles in the publication, and to the Nasdaq Nordic Foundation for their financial support. The usual disclaimer applies. 
+* Corresponding author. 
+E-mail address: mikael.bask@nek.uu.se (M. Bask).  
+Contents lists available at ScienceDirect 
+Quarterly Review of Economics and Finance 
+journal homepage: www.elsevier.com/locate/qref 
+https://doi.org/10.1016/j.qref.2024.02.008 
+Received 11 September 2023; Received in revised form 20 January 2024; Accepted 29 February 2024   
+Quarterly Review of Economics and Finance 94 (2024) 303–311
+304
+found that investors reacted more strongly to negative than to positive 
+text, where the opinion in the reports was measured as the difference 
+between the frequencies of positive and negative words. 
+The cited research inspires our own research because it offers ap-
+plications of useful methods for examining the language tone in articles 
+in financial news media.1 However, the aim of the present paper is not to 
+provide the research community with yet another study on news and the 
+predictability of stock returns per se. Instead, we ask the following 
+question in the paper: is a negative media sentiment in the form of a negative 
+language tone in news media a priced factor in asset-pricing models that aim 
+to explain the cross-section of stock returns? For this purpose, we use 
+35,344 news articles published in the Financial Times (FT) that cover 40 
+companies that have been included in the Dow Jones Industrial Average 
+(DJIA). 
+To the best of our knowledge, Fang and Peress (2009) were the first 
+to study the relationship between media coverage (the NYT, USA Today, 
+the WSJ, and the Washington Post) and the cross-section of stock returns 
+using a factor model. After controlling for market, size, value, and mo-
+mentum factors, they found that stocks with no media coverage earned 
+higher returns than stocks with high media coverage. Specifically, 
+zero-investment portfolios were sorted by media coverage (no, low, and 
+high media coverage) that long stocks with no media coverage and short 
+stocks with high media coverage, where their results were driven by the 
+long legs in the portfolios. 
+Should Fang and Peress (2009) have expected a media premium in 
+stock returns? There are at least two reasons—no market frictions and 
+well-informed investors—why the answer is negative. First, a media 
+premium might reflect the mispricing of stocks due to market frictions 
+that prevent arbitrageurs from exploiting the mispricing, which is the 
+impediments-to-trade hypothesis of Fang and Peress (2009). Second, a 
+media premium might reflect compensation for imperfect diversification 
+because investors are not well informed about all companies, which is 
+the investor-recognition hypothesis of Merton (1987). Hence, Fang’s 
+and Peress’s (2009) findings suggest that there are either stock market 
+frictions or investors who are not well informed, or both. 
+In this paper, the sentiment factor is not about stocks being covered 
+or not covered by the media. Instead, we take the analysis in Fang and 
+Peress (2009) one step further by concentrating the analysis on only 
+stocks that have been covered by the media. Specifically, when con-
+structing the sentiment factor, we form zero-investment portfolios that 
+long stocks with the most negative news and short stocks with the least 
+negative news. We focus on the negativism in the language tone when 
+constructing the sentiment factor because earlier research has shown 
+that a negative language tone matters more for stock returns than a 
+positive language tone (Huang et al., 2014a). 
+We adopt the two-stage approach of Fama and French (1993) to 
+estimate three well-known factor models, with and without the senti-
+ment factor, to answer the question of whether a negative media senti-
+ment is a priced factor in asset-pricing models that aim to explain the 
+cross-section of stock returns. For example, adding the sentiment fac-
+tor to the Fama-French (2015) five-factor model results in the following 
+six-factor model: 
+Ri,t  RF,t = ai+ bi
+ 
+RM,t  RF,t
+)
++ niNMPt+ siSMBt+ hiHMLt+ riRMWt
++ ciCMAt+ ei,t
+(1)  
+where Ri,t is the return on stock i, RF,t is the risk-free return, RM,t is the 
+return on the market portfolio, NMPt is the return on the sentiment 
+factor, SMBt is the return on the size factor, HMLt is the return on the 
+value factor, RMWt is the return on the profitability factor, CMAt is the 
+return on the investment factor, ei,t is the error term, where the subscript 
+t denotes time, ai is Jensen’s alpha, and bi, ni, si, hi, ri and ci are factor 
+loadings. 
+SMBt equals the difference between the returns on portfolios of 
+stocks of firms with small and large market capitalization (“small minus 
+big”), HMLt equals the difference between the returns on portfolios of 
+stocks of firms with high and low book-to-market ratio (“high minus 
+low”), RMWt equals the difference between the returns on portfolios of 
+stocks of firms with robust and weak profitability (“robust minus 
+weak”), and CMAt equals the difference between the returns on port-
+folios of stocks of low and high investment firms, respectively referred to 
+as conservative and aggressive firms (“conservative minus aggressive”). 
+The new factor in the six-factor model in (1) is the sentiment factor, 
+NMPt, which equals the difference between the returns on portfolios of 
+stocks with negative and positive media sentiment (“negative minus 
+positive”). In this paper, we analyze the negativism in the language tone 
+in news articles in the FT, and the sentiment factor equals the difference 
+between the returns on portfolios of stocks of firms receiving the most 
+negative news and those with the least negative news. 
+Because we are interested in learning whether a negative media 
+sentiment is a priced factor in an asset-pricing model that aims to 
+explain the cross-section of stock returns, the factor loadings from the 
+time-series regressions in (1), with one time-series regression for each 
+stock in the data set, are used as explanatory variables for the stocks’ 
+mean excess returns in a single cross-sectional regression (Fama and 
+French, 1993): 
+Ri  RF = λâai+ λb̂bi+ λn̂ni+ λŝsi+ λĥhi+ λr̂ri+ λĉci+ ei (2)  
+where the bar symbol denotes the variable’s mean and the hat symbol 
+denotes the estimated value of the parameter. The mean return is a 
+proxy for the expected return. If a negative media sentiment is a priced 
+factor in the cross-section of stock returns, then λn∕= 0 in (2). 
+To be more precise, if λn > 0, then a negative media sentiment has, 
+on average, a positive premium in the cross-section of stock returns. The 
+underlying intuition is that stocks associated with negative press are also 
+associated with depressed stock prices and, therefore, are expected to 
+have higher returns when recovering from the period with negative 
+press. If λn < 0, then a negative media sentiment has, on average, a 
+negative premium in the cross-section of stock returns. Here, the un-
+derlying intuition is that the negative press tends to linger in investors’ 
+minds, affecting their perceptions of the stocks even after the period of 
+negative coverage has ended. As a result, stock returns are not expected 
+to rebound, if at all, as much as when λn > 0. 
+As a complement to the two-stage approach of Fama and French 
+(1993), where the time-series regression in (1) is the first stage and the 
+cross-sectional regression in (2) is the second stage, we also run the 
+following factor-spanning regression (Fama and French, 2018): 
+NMPt = a+ b
+ 
+RM,t  RF,t
+)
++ s⋅SMBt+ h⋅HMLt+ r⋅RMWt+ c⋅CMAt+ ei,t
+(3)  
+If a∕= 0, then the sentiment factor contributes to the right-hand-side 
+model’s explanation of the stocks’ mean excess returns. Specifically, if 
+a> 0 (a< 0), then the sentiment factor—or the sentiment 
+portfolio—earns a positive (negative) risk-adjusted return. 
+The remainder of the paper is organized as follows: The data set is 
+presented in Section 2, the empirical analyses are found in Section 3, and 
+the paper is concluded with a discussion in Section 4. 
+1 Other examples of research that use bag-of-words methods include Ahern 
+and Sosyura (2014), Davis et al. (2015), Davis et al. (2012), Davis and 
+Tama-Sweet (2012), Doran et al. (2012), Feldman et al. (2010), Ferris et al. 
+(2013), Gurun and Butler (2012), Hanley and Hoberg (2010), Huang et al. 
+(2014b), Kothari et al. (2009), Li (2010b), Liu and McConnell (2013), Loughran 
+and McDonald (2013, 2015), Mayew and Venkatachalam (2012), McKay Price 
+et al. (2012), Rogers et al. (2011), Solomon (2012), Solomon et al. (2014), 
+Tetlock et al. (2008), and Twedt and Rees (2012). 
+M. Bask et al.                                                                                                                                                                                                                                    
+Quarterly Review of Economics and Finance 94 (2024) 303–311
+305
+2. Data set 
+We use the FT as our source of news coverage and use articles that 
+were published during the period 2004–18 covering 40 companies that 
+have been included in the DJIA. Table 1 shows the companies in the data 
+set, their ticker symbols, and the periods during which they were 
+included in the DJIA. 
+Our choice of period means that the Great Recession, which started 
+in the U.S. in 2007 and thereafter spread with devastating effects to the 
+rest of the industrialized world, is covered in the analysis. For this 
+reason, we estimate the asset-pricing models not only using the full 
+sample but also for a subsample that includes the Great Recession and 
+another subsample that excludes this period of economic downturn.  
+Table 2 shows the period, the number of articles, and the number of 
+trading days associated with each sample in the data set, including the 
+initiation sample for the construction of the sentiment factor. 
+The number of articles per company and year in the FT varies greatly 
+(see Section 3.1 for how it is determined that an article in the FT is 
+associated with a specific company).2 For example, articles about Apple 
+are in the 800–900s per year during 2011–16. Other companies asso-
+ciated with many articles are Citigroup with at least 400 articles per year 
+during 2006–11, JPMorgan Chase with at least 400 articles per year 
+during 2012–15 and 2018, Goldman Sachs with at least 200 articles per 
+year during 2006–18, and Microsoft with at least 200 articles per year 
+Table 1 
+Companies in the data set, their ticker symbols, and the periods during which they were included in the DJIA.  
+Company Ticker symbol Period 
+3M MMM July 1, 2004 – December 31, 2018 
+Alcoa AA July 1, 2004 – September 19, 2013 
+Altria Group MO July 1, 2004 – February 18, 2008 
+American Express AXP July 1, 2004 – December 31, 2018 
+American International Group AIG July 1, 2004 – September 21, 2008 
+Apple AAPL March 19, 2015 – December 31, 2018 
+AT&T T July 1, 2004 – March 18, 2015 
+Bank of America BAC February 19, 2008 – September 19, 2013 
+Boeing BA July 1, 2004 – December 31, 2018 
+Caterpillar CAT July 1, 2004 – December 31, 2018 
+Chevron CVX February 19, 2008 – December 31, 2018 
+Cisco Systems CSCO June 8, 2009 – December 31, 2018 
+Citigroup C July 1, 2004 – June 7, 2009 
+The Coca-Cola Company KO July 1, 2004 – December 31, 2018 
+DuPont / DowDuPont DD / DWDP July 1, 2004 – August 31, 2017   
+September 1, 2017 – December 31, 2018 
+ExxonMobil XOM July 1, 2004 – December 31, 2018 
+General Electric GE July 1, 2004 – June 25, 2018 
+General Motors GM July 1, 2004 – June 7, 2009 
+Goldman Sachs GS September 20, 2013 – December 31, 2018 
+Hewlett-Packard HPQ July 1, 2004 – September 19, 2013 
+The Home Depot HD July 1, 2004 – December 31, 2018 
+Honeywell HON July 1, 2004 – February 18, 2008 
+IBM IBM July 1, 2004 – December 31, 2018 
+Intel INTC July 1, 2004 – December 31, 2018 
+Johnson & Johnson JNJ July 1, 2004 – December 31, 2018 
+JPMorgan Chase JPM July 1, 2004 – December 31, 2018 
+McDonald’s MCD July 1, 2004 – December 31, 2018 
+Merck MRK July 1, 2004 – December 31, 2018 
+Microsoft MSFT July 1, 2004 – December 31, 2018 
+Nike NKE September 20, 2013 – December 31, 2018 
+Pfizer PFE July 1, 2004 – December 31, 2018 
+Procter & Gamble PG July 1, 2004 – December 31, 2018 
+The Travelers Companies TRV June 8, 2009 – December 31, 2018 
+UnitedHealth Group UNH September 24, 2012 – December 31, 2018 
+United Technologies UTX July 1, 2004 – December 31, 2018 
+Verizon VZ July 1, 2004 – December 31, 2018 
+Visa V September 20, 2013 – December 31, 2018 
+Walgreens Boots Alliance WBA June 26, 2018 – December 31, 2018 
+Walmart WMT July 1, 2004 – December 31, 2018 
+The Walt Disney Company DIS July 1, 2004 – December 31, 2018 
+Note: Kraft Foods is not included in the data set due to missing data, although the company was included in the DJIA between September 22, 2008, and September 23, 
+2012. 
+Table 2 
+Period, number of articles, and number of trading days associated with each sample in the data set, including the initiation sample for the construction of the sentiment 
+factor.  
+Period Dates Number of articles Number of trading days 
+Initiation sample July 1, 2004 – June 30, 2005 1,802 253 
+First subsample July 1, 2005 – December 31, 2009 11,268 1,138 
+Second subsample January 1, 2010 – December 31, 2018 24,076 2,225 
+Full sample July 1, 2005 – December 31, 2018 35,344 3,363 
+Note: The number of articles for the full sample equals the number of articles for the two subsamples, not including the initiation sample, and the number of trading 
+days for the full sample equals the number of trading days for the two subsamples, not including the initiation sample. 
+2 Descriptive statistics regarding the number of articles per company and year 
+is available on request from the corresponding author. 
+M. Bask et al.                                                                                                                                                                                                                                    
+Quarterly Review of Economics and Finance 94 (2024) 303–311
+306
+during 2005–16. In fact, 17 of the 40 companies included in the data set 
+are associated with at least 100 articles in the FT in a single year. At the 
+other extreme, there are several companies with no articles in the FT in 
+some years: Altria Group, American International Group, UnitedHealth 
+Group, United Technologies, Visa (although they are associated with 
+more than 100 articles per year during 2012–18), and Walgreens Boots 
+Alliance. 
+Because a small number of companies received high coverage in the 
+FT during 2004–18 and other companies were not mentioned at all in 
+some years, we do not believe that an expansion of the data set to 
+include, say, all stocks ever contained in the S&P 500 during the study 
+period would have a huge impact on our findings. Additionally, Fang 
+and Peress (2009) found that more than 25% of NYSE stocks and more 
+than 50% of NASDAQ stocks were not featured in the examined news-
+papers (the NYT, USA Today, the WSJ, and the Washington Post) in a 
+typical year in their study; they concluded that “overall newspaper 
+coverage is surprisingly low” (p. 2028). That is, we would only add a 
+large number of companies to the data set with no or only a few articles 
+in the FT. Hence, we do not assert that our findings capture market-wide 
+systematic risk. Our conclusions are specifically applicable to the com-
+panies included in our data set. However, these companies are among 
+the largest players in the stock market and receive the most coverage in 
+the financial media. 
+The daily stock price and index data, the latter being the S&P 500, 
+were retrieved from Yahoo Finance3, and the daily data on the factors in 
+the Fama-French (1992, 2015) three- and five-factor models were 
+retrieved from Ken French’s Data Library4. Stock price and index data 
+have been adjusted for both dividends and splits. 
+3. Empirical analyses 
+The construction of the factor for a negative media sentiment is 
+explained in Section 3.1, and we examine whether a negative media 
+sentiment is a priced factor in asset-pricing models that aim to explain 
+the cross-section of stock returns in Section 3.2. 
+3.1. Factor for a negative media sentiment 
+The return on the factor for a negative media sentiment equals the 
+difference between the returns on stocks of firms receiving the most 
+negative and the least negative news in the FT, where the stocks 
+included in the long and short legs of the sentiment portfolio—or the 
+sentiment factor—are updated on a yearly basis on the first trading day 
+in July. Hence, the sentiment factor is updated with the same frequency 
+and on the same date as the other factors in the factor models. 
+An article in the FT is attributed to a company included in the data 
+set, say, American Express (including versions of the company name; e. 
+g., Amex), if (i) the company is mentioned at least twice in the article 
+and (ii) no other company is mentioned more often in the article. If two 
+or more companies are mentioned an equal number of times in the 
+article and more often than other companies are mentioned, the article is 
+attributed to those companies. After all the articles have been attributed 
+to companies, the fractions of negative words in the articles are deter-
+mined using the Loughran-McDonald Sentiment Word List5. This dic-
+tionary is described in Loughran and McDonald (2011). 
+For each year starting on the first trading day in July and ending on 
+the last trading day in June of the following year, we calculate the 
+average fraction of negative words in the articles for each company that 
+was included in the DJIA on July 1. Thereafter, we sort the companies on 
+the average fraction of negative words during the year and construct a 
+30%-40%-30% zero-investment portfolio, where the long leg of the 
+portfolio contains the stocks of the top 30% of companies with the most 
+negative news, and the short leg contains the stocks of the top 30% of 
+companies with the least negative news. The return on the portfolio is 
+calculated on a daily basis as the difference between the returns on the 
+equally weighted long and short legs. News articles, stock prices, and 
+index data between July 1, 2004, and June 30, 2005, initiate the 
+sentiment factor. 
+The correlation matrixes for the factors in the models are found in  
+Tables 3a-3c. For the first and second subsamples, the sentiment factor 
+has the strongest correlation with the value factor and the weakest 
+correlation with the size factor. For the full sample, the strongest cor-
+relation is again with the value factor but the weakest correlation is with 
+the investment factor. 
+The mean returns on the factors—or the mean returns on the port-
+folios—are found in Table 4, where several noteworthy observations can 
+be made. First, the mean return on the market factor is the lowest of all 
+six factors (i.e., the market, sentiment, size, value, profitability, and 
+investment factors) in the first subsample, which includes the Great 
+Recession, with a yearly return of -1.70%. Second, in contrast with the 
+first subsample, the market factor has the highest mean return of all 
+factors in the second subsample and the full sample with yearly returns 
+of 12.20% and 7.75%, respectively. Third, the sentiment factor has the 
+second-highest mean return in the second subsample and the full sample 
+with yearly returns of 6.30% and 4.40%, respectively, whereas the mean 
+return in the first subsample is on par with the Fama-French factors with 
+a yearly return of 0.89%. Fourth, the value factor has a negative mean 
+return in all three samples. 
+That the mean return on the market factor is higher than the mean 
+return on the sentiment factor in two of three samples will shed light on 
+some of the findings in the next section. 
+Table 3a 
+Correlation matrix for the factors in the models for the first subsample.   
+RM   RF NMP SMB HML RMW CMA 
+RM   RF  1.000  0.520  0.178  0.478  -0.295  -0.279 
+NMP  0.520  1.000  0.137  0.731  -0.453  -0.299 
+SMB  0.178  0.137  1.000  0.152  -0.178  -0.026 
+HML  0.478  0.731  0.152  1.000  -0.583  -0.039 
+RMW  -0.295  -0.453  -0.178  -0.583  1.000  0.078 
+CMA  -0.279  -0.299  -0.026  -0.039  0.078  1.000  
+Table 3b 
+Correlation matrix for the factors in the models for the second subsample.   
+RM   RF NMP SMB HML RMW CMA 
+RM   RF  1.000  0.403  0.355  0.165  -0.471  -0.069 
+NMP  0.403  1.000  0.181  0.447  -0.431  0.208 
+SMB  0.355  0.181  1.000  0.032  -0.372  0.006 
+HML  0.165  0.447  0.032  1.000  -0.241  0.591 
+RMW  -0.471  -0.431  -0.372  -0.241  1.000  -0.037 
+CMA  -0.069  0.208  0.006  0.591  -0.037  1.000  
+Table 3c 
+Correlation matrix for the factors in the models for the full sample.   
+RM   RF NMP SMB HML RMW CMA 
+RM   RF  1.000  0.474  0.262  0.353  -0.379  -0.163 
+NMP  0.474  1.000  0.152  0.630  -0.428  -0.050 
+SMB  0.262  0.152  1.000  0.095  -0.289  -0.007 
+HML  0.353  0.630  0.095  1.000  -0.407  0.269 
+RMW  -0.379  -0.428  -0.289  -0.407  1.000  0.007 
+CMA  -0.163  -0.050  -0.007  0.269  0.007  1.000  
+3 See https://finance.yahoo.com.  
+4 See http://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library 
+.html. 5 See https://sraf.nd.edu/loughranmcdonald-master-dictionary. 
+M. Bask et al.                                                                                                                                                                                                                                    
+Quarterly Review of Economics and Finance 94 (2024) 303–311
+307
+3.2. Is a negative media sentiment a priced factor in asset-pricing models? 
+We adopt the two-stage approach of Fama and French (1993) to 
+examine whether the sentiment factor is a priced factor in the 
+cross-section of stock returns. In the first stage (Section 3.2.1), a 
+time-series regression is run separately for each stock in the data set. The 
+parameter estimates, or factor loadings, from these regressions are then 
+used in the second stage (Section 3.2.2) as explanatory variables for the 
+stocks’ mean excess returns in a cross-sectional regression. The param-
+eter estimates in the latter regression are interpreted as premia for the 
+factors, and we are interested in learning whether the sentiment factor 
+has a positive or negative premium, if any premium. We also study 
+whether the sentiment factor can be explained by other factors via 
+factor-spanning regressions (Section 3.2.3). 
+3.2.1. First-stage regressions 
+In addition to estimating the six-factor model in (1) for each stock 
+using daily data, we also estimate the two-factor model with the market 
+and sentiment factors, 
+Ri,t  RF,t = ai+ bi
+ 
+RM,t  RF,t
+)
++ niNMPt+ ei,t (4)  
+and the four-factor model with the market, sentiment, size, and value 
+factors, 
+Ri,t  RF,t = ai+ bi
+ 
+RM,t  RF,t
+)
++ niNMPt+ si SMBt+ hiHMLt+ ei,t (5)  
+for the same stocks using daily data. For comparison, we also estimate 
+the factor models in (1) and (4)-(5) without the sentiment factor: 
+Ri,t  RF,t = ai+ bi
+ 
+RM,t  RF,t
+)
++ ei,t (6)  
+Ri,t  RF,t = ai+ bi
+ 
+RM,t  RF,t
+)
++ siSMBt+ hiHMLt+ ei,t (7)  
+and 
+Ri,t  RF,t = ai+ bi
+ 
+RM,t  RF,t
+)
++ siSMBt+ hiHMLt+ riRMWt+ ciCMAt+ ei,t
+(8)  
+Table 5 shows a summary of the significant results from the first-stage 
+time-series regressions.6 
+First, the market factor is significant in the time-series regressions for 
+at least 39 of 40 stocks in the two subsamples and the full sample (p=
+0.001). Second, the sentiment factor is significant for 28–33 stocks in 
+the two subsamples and for 32–34 stocks in the full sample (p= 0.05). 
+Third, the size and value factors are significant for 24–33 respective 
+27–33 stocks in the two subsamples and for 33–35 respective 29–31 
+stocks in the full sample (p= 0.05). Fourth, the profitability and in-
+vestment factors are significant for 20–33 respective 30–32 stocks in the 
+Table 4 
+Monthly and yearly factor returns.    
+RM   RF NMP SMB HML RMW CMA 
+First subsample Monthly return  -0.14%  0.07%  0.12%  -0.01%  0.45%  -0.02%  
+Yearly return  -1.70%  0.89%  1.46%  -0.14%  5.58%  -0.20% 
+Second subsample Monthly return  0.96%  0.51%  0.02%  -0.18%  0.11%  0.02%  
+Yearly return  12.20%  6.30%  0.26%  -2.12%  1.35%  0.22% 
+Full sample Monthly return  0.62%  0.36%  0.06%  -0.11%  0.21%  0.01%  
+Yearly return  7.75%  4.40%  0.71%  -1.37%  2.55%  0.09% 
+Note: The monthly return is the daily geometric mean return transformed to the monthly geometric mean return under the assumption that there are 21 trading days 
+per month, and the yearly return is the monthly geometric mean return transformed to the yearly geometric mean return. 
+Table 5 
+Significant results in the time-series regressions.  
+(pre/post/full) Jensen’s alpha Market NMP SMB HML RMW CMA 
+1-factor model Intercept Market Sentiment Size Value Profitability Investment 
+0.001 level 0/0/0 40/39/39 - - - - - 
+0.01 level 1/2/2 40/39/39 - - - - - 
+0.05 level 3/5/5 40/40/40 - - - - - 
+2-factor model Intercept Market Sentiment Size Value Profitability Investment 
+0.001 level 0/0/0 40/39/39 24/28/30 - - - - 
+0.01 level 1/3/3 40/39/39 26/31/32 - - - - 
+0.05 level 4/6/7 40/39/40 32/33/32 - - - - 
+3-factor model Intercept Market Sentiment Size Value Profitability Investment 
+0.001 level 0/0/0 40/39/39 - 20/28/26 25/24/23 - - 
+0.01 level 1/2/2 40/39/39 - 23/30/30 29/27/26 - - 
+0.05 level 4/4/5 40/40/40 - 24/32/35 33/28/30 - - 
+4-factor model Intercept Market Sentiment Size Value Profitability Investment 
+0.001 level 0/0/0 40/39/39 22/25/27 20/27/26 21/24/21 - - 
+0.01 level 1/2/2 40/39/39 27/27/29 23/30/32 25/26/26 - - 
+0.05 level 4/5/5 40/39/40 31/28/32 24/33/34 28/30/29 - - 
+5-factor model Intercept Market Sentiment Size Value Profitability Investment 
+0.001 level 0/0/0 40/39/39 - 20/23/27 21/23/23 9/23/20 26/26/29 
+0.01 level 1/1/2 40/39/39 - 22/28/31 22/26/27 15/29/27 30/28/34 
+0.05 level 3/4/5 40/39/40 - 25/32/33 27/27/30 20/33/29 32/31/34 
+6-factor model Intercept Market Sentiment Size Value Profitability Investment 
+0.001 level 0/0/0 40/39/39 18/22/30 20/23/27 21/21/20 9/23/21 25/26/30 
+0.01 level 1/0/1 40/39/39 22/28/32 23/28/31 27/25/22 14/24/24 28/28/31 
+0.05 level 4/3/6 40/39/40 29/31/34 25/32/33 29/29/31 21/28/28 30/31/32 
+Note: The 1-factor model is in (6), the 2-factor model is in (4), the three-factor model is in (7), the four-factor model is in (5), the five-factor model is in (8), and the six- 
+factor model is in (1). a/b/c shows that a specific factor (e.g., the sentiment factor, NMP) or the intercept is significant (at the 0.001 level, the 0.01 level, or the 0.05 
+level) for a stocks in the 2005-09 subsample, b stocks in the 2010-18 subsample, and c stocks in the 2005-18 full sample. 
+6 Estimation results from the time-series regressions using the two sub-
+samples and the full sample are available on request from the corresponding 
+author. 
+M. Bask et al.                                                                                                                                                                                                                                    
+Quarterly Review of Economics and Finance 94 (2024) 303–311
+308
+two subsamples and for 28–29 respective 32–34 stocks in the full sample 
+(p= 0.05). Fifth, Jensen’s alpha is significant only for a few stocks in the 
+two subsamples and the full sample (p= 0.05), where Jensen’s alpha 
+should be indistinguishable from zero in a well-specified model. To 
+summarize, the sentiment factor is significant in the time-series re-
+gressions for as many stocks as for the size, value, profitability, and 
+investment factors. 
+Notably, the loading for the size factor in the time-series regressions 
+is, in most cases, negative. This is not surprising since the DJIA only 
+includes companies with large market capitalizations. Moreover, growth 
+stocks are in the majority since the loading for the value factor in the 
+time-series regressions is more often negative than positive. Companies 
+with robust profitability or a conservative investment style are also in 
+the majority since the loadings for the profitability and investment 
+factors in the time-series regressions are more often positive than 
+negative. 
+3.2.2. Second-stage regressions 
+The factor loadings from the time-series regressions are next used in 
+cross-sectional regressions, where the dependent variable in the re-
+gressions is the stocks’ mean excess returns. In particular, for each factor 
+model, there is a corresponding cross-sectional regression model. For 
+example, the cross-sectional regression in (2) corresponds to the six- 
+factor model in (1). 
+In addition to estimating the model in (2), we also run the following 
+regressions: 
+Ri  RF = λâai+ λb̂bi+ λn̂ni+ ei (9)  
+and 
+Ri  RF = λâai+ λb̂bi+ λn̂ni+ λŝsi+ λĥhi+ ei (10)  
+where λn∕= 0 if a negative media sentiment is a priced factor in the cross- 
+section of stock returns. For the sake of completeness, we also run the 
+following regressions in which the loading for the sentiment factor has 
+been excluded from the models in (2) and (9)-(10): 
+Ri  RF = λâai+ λb̂bi+ ei (11)  
+Ri  RF = λâai+ λb̂bi+ λŝsi+ λĥhi+ ei (12)  
+and 
+Ri  RF = λâai+ λb̂bi+ λŝsi+ λĥhi+ λr̂ri+ λĉci+ ei (13)  
+The estimation results from the second-stage cross-sectional regressions 
+for the two subsamples and the full sample are shown in Tables 6–11. 
+First, the sentiment factor is a priced factor in the cross-section of 
+stock returns in five of nine model specifications: the market model 
+augmented with the sentiment factor in the two subsamples (p= 0.001) 
+and the full sample (p= 0.01), and the Fama-French (1992, 2015) three- 
+and five-factor models augmented with the sentiment factor in the 
+second subsample (p= 0.01). Second, the market factor is a priced 
+factor in all but one model specification (p= 0.05), the size and value 
+factors are priced factors in four respective five of twelve model speci-
+fications (p= 0.05), and the profitability and investment factors are 
+priced factors in four respective four of six model specifications (p=
+0.05). Finally, the sentiment, size, value, and investment factors have, 
+on average, negative premia, and the market and profitability factors 
+have, on average, positive premia in the cross-section of stock returns. 
+Table 6 
+Cross-sectional regression in (11), where the factor 
+loading from the market model is the explanatory 
+variable for the stocks’ mean excess returns.  
+a b 
+First subsample 
+0.0098 0.0158 
+(0.795) (0.018)* 
+Second subsample 
+0.3769 0.0090 
+(<0.001)*** (0.055) 
+Full sample 
+-0.0293 0.0198 
+(0.287) (0.005)** 
+Note: p-values are in parentheses. *, ** and *** 
+indicate statistical significance at the 5%, 1% and 
+0.1% levels, respectively.  
+Table 7 
+Cross-sectional regression in (9), where the factor loadings from the market 
+model augmented with the sentiment factor are the explanatory variables for the 
+stocks’ mean excess returns.  
+a b n 
+First subsample 
+-0.0707 0.0302 -0.0535 
+(0.043)* (<0.001)*** (<0.001)*** 
+Second subsample 
+0.2986 0.0205 -0.0316 
+(<0.001)*** (<0.001)*** (<0.001)*** 
+Full sample 
+-0.0732 0.0271 -0.0527 
+(0.009)** (<0.001)*** (0.002)** 
+Note: p-values are in parentheses. *, ** and *** indicate statistical significance at 
+the 5%, 1% and 0.1% levels, respectively.  
+Table 8 
+Cross-sectional regression in (12), where the factor loadings from the 
+Fama-French (1992) three-factor model are the explanatory variables for the 
+stocks’ mean excess returns.  
+a b s h 
+First subsample 
+-0.0823 0.0290 -0.0178 -0.0372 
+(0.068) (<0.001)*** (0.520) (<0.001)*** 
+Second subsample 
+0.2685 0.0253 0.0293 -0.0130 
+(<0.001)*** (<0.001)*** (0.064) (0.024)* 
+Full sample 
+-0.1196 0.0232 -0.0706 -0.0406 
+(0.007)** (0.003)** (0.006)** (0.002)** 
+Note: p-values are in parentheses. *, ** and *** indicate statistical significance at 
+the 5%, 1% and 0.1% levels, respectively.  
+Table 9 
+Cross-sectional regression in (10), where the factor loadings from the 
+Fama-French (1992) three-factor model augmented with the sentiment factor 
+are the explanatory variables for the stocks’ mean excess returns.  
+a b n s h 
+First subsample 
+-0.0751 0.0291 -0.0384 -0.0126 -0.0308 
+(0.104) (<0.001)*** (0.112) (0.661) (0.016)* 
+Second subsample 
+0.3184 0.0220 -0.0399 0.0209 -0.0061 
+(<0.001)*** (<0.001)*** (0.004)** (0.150) (0.280) 
+Full sample 
+-0.1581 0.0233 0.0148 -0.0912 -0.0532 
+(0.001)** (0.002)** (0.417) (0.001)** (<0.001)*** 
+Note: p-values are in parentheses. *, ** and *** indicate statistical significance at 
+the 5%, 1% and 0.1% levels, respectively.  
+M. Bask et al.                                                                                                                                                                                                                                    
+Quarterly Review of Economics and Finance 94 (2024) 303–311
+309
+3.2.3. Factor-spanning regressions 
+The idea behind the factor-spanning regression in (3) is that the 
+sentiment factor contributes to the Fama-French (2015) five-factor 
+model’s explanation of the stocks’ mean excess returns if Jensen’s 
+alpha is distinguishable from zero, a∕= 0. To be more precise, if a> 0 
+(a< 0), then the sentiment factor—or the sentiment portfolio—earns a 
+positive (negative) risk-adjusted return. 
+The corresponding factor-spanning regressions when the market 
+model and the Fama-French (1992) three-factor model are the 
+right-hand-side models: 
+NMPt = a+ b
+ 
+RM,t  RF,t
+)
++ ei,t (14)  
+and 
+NMPt = a+ b
+ 
+RM,t  RF,t
+)
++ s⋅SMBt+ h⋅HMLt+ ei,t (15)  
+The estimation results for the two subsamples and the full sample are 
+shown in Table 12, which shows that the sentiment factor contributes to 
+Table 10 
+Cross-sectional regression in (13), where the factor loadings from the Fama-French (2015) five-factor model are the explanatory variables for the stocks’ mean excess 
+returns.  
+a b s h r c 
+First subsample 
+0.1836 0.0227 -0.0188 -0.0164 0.0786 -0.0388 
+(0.004)** (<0.001)*** (0.362) (0.163) (<0.001)*** (<0.001)*** 
+Second subsample 
+0.2740 0.0246 0.0293 -0.0074 0.0063 0.0038 
+(<0.001)*** (<0.001)*** (0.073) (0.360) (0.396) (0.581) 
+Full sample 
+0.0030 0.0186 -0.0630 -0.0158 0.0423 -0.0222 
+(0.969) (0.019)* (0.017)* (0.409) (0.018)* (0.042)* 
+Note: p-values are in parentheses. *, ** and *** indicate statistical significance at the 5%, 1% and 0.1% levels, respectively.  
+Table 11 
+Cross-sectional regression in (2), where the factor loadings from the Fama-French (2015) five-factor model augmented with the sentiment factor are the explanatory 
+variables for the stocks’ mean excess returns.  
+a b n s h r c 
+First subsample 
+0.1826 0.0229 -0.0133 -0.0179 -0.0162 0.0783 -0.0387 
+(0.005)** (0.001)** (0.497) (0.404) (0.191) (<0.001)*** (0.001)** 
+Second subsample 
+0.2970 0.0230 -0.0381 0.0204 -0.0035 0.0108 0.0032 
+(<0.001)*** (<0.001)*** (0.008)** (0.180) (0.640) (0.129) (0.611) 
+Full sample 
+0.0045 0.0162 0.0308 -0.0853 -0.0195 0.0561 -0.0264 
+(0.948) (0.023)* (0.088) (<0.001)*** (0.253) (0.001)** (0.008)** 
+Note: p-values are in parentheses. *, ** and *** indicate statistical significance at the 5%, 1% and 0.1% levels, respectively.  
+Table 12 
+Factor-spanning regressions, where Jensen’s alpha and the market model in (14), Jensen’s alpha and the Fama-French (1992) three-factor model in (15), and Jensen’s 
+alpha and the Fama-French (2015) five-factor model in (3) are the explanatory variables for the sentiment factor.  
+a RM   RF SMB HML RMW CMA 
+First subsample 
+0.0104 0.3362     
+(0.435) (<0.001)***     
+0.0167 0.1936 0.0516 0.6842   
+(0.128) (<0.001)*** (0.010)** (<0.001)***   
+0.0226 0.1387 0.0197 0.7109 -0.3007 -0.4741 
+(0.032)* (<0.001)*** (0.317) (<0.001)*** (<0.001)*** (<0.001)*** 
+Second subsample 
+0.0094 0.3907     
+(0.753) (<0.001)***     
+0.0079 0.1658 0.0042 0.8267   
+(0.732) (<0.001)*** (0.906) (<0.001)***   
+0.0085 0.1060 0.0081 0.8515 -0.0506 -0.8804 
+(0.694) (<0.001)*** (0.812) (<0.001)*** (0.456) (<0.001)*** 
+Full sample 
+0.0149 0.2568     
+(0.217) (<0.001)***     
+0.0206 0.1953 0.0830 0.4747   
+(0.059) (<0.001)*** (<0.001)*** (<0.001)***   
+0.0254 0.1378 0.0013 0.3895 -0.4844 0.0600 
+(0.015)* (<0.001)*** (0.954) (<0.001)*** (<0.001)*** (0.188) 
+Note: p-values are in parentheses. *, ** and *** indicate statistical significance at the 5%, 1% and 0.1% levels, respectively.  
+M. Bask et al.                                                                                                                                                                                                                                    
+Quarterly Review of Economics and Finance 94 (2024) 303–311
+310
+the Fama-French (2015) five-factor model’s explanation of the stocks’ 
+mean excess returns in the 2005–09 subsample and the 2005–18 full 
+sample (p= 0.05). 
+4. Discussion 
+Without prior knowledge of the findings in Fang and Peress (2009), 
+one would expect that markets function well enough and that investors 
+are informed enough that there is no premium for investing in stocks 
+with no media coverage (cf., market efficiency), let alone investing in 
+stocks associated with negative news instead of stocks associated with 
+not-so-negative news. However, because Fang and Peress (2009) 
+showed that there is a premium for investing in stocks with no media 
+coverage, we took their analysis one step further by focusing on stocks 
+that actually have been covered by the media and asking whether there 
+is a premium for investing in stocks associated with negative news. 
+Specifically, we studied the language tone in 35,344 news articles 
+published in the FT during a 14 ½-year-long period covering 40 com-
+panies that have been included in the DJIA. Be aware that our data set 
+does not allow us to construct a factor for media coverage, as in Fang and 
+Peress (2009), since there are not enough stocks without media coverage 
+in any single year. 
+We found that a negative language tone in the news articles is a 
+priced factor in five of nine asset-pricing models that aim to explain the 
+cross-section of stock returns. Specifically, the sentiment factor is a 
+priced factor in the market model augmented with the sentiment factor 
+in the 2005–09 subsample (p= 0.001), the 2010–18 subsample (p =
+0.001), and the 2005–18 full sample (p= 0.01), and in the Fama-French 
+(1992, 2015) three- and five-factor models augmented with the senti-
+ment factor in the 2010–18 subsample (p= 0.01). Moreover, the 
+parameter estimate for the sentiment factor is negative in those five 
+asset-pricing models. Thus, a negative media sentiment has, on average, 
+a negative premium in the cross-section of stock returns. 
+Furthermore, factor-spanning regressions with the Fama-French 
+(2015) five-factor model as the right-hand-side model confirm that the 
+sentiment factor contributes to the model’s explanation of the stocks’ 
+mean excess returns in the 2005–09 subsample and the 2005–18 full 
+sample (p= 0.05). To be more precise, Jensen’s alpha is positive in 
+those two factor-spanning regressions, which means that the sentiment 
+factor—or the sentiment portfolio—earns a positive risk-adjusted re-
+turn. Hence, the positive mean return on the sentiment factor is still 
+positive after risk adjustment by the Fama-French (2015) five-factor 
+model. 
+Upon initial review, the outcomes from the cross-sectional re-
+gressions appear to conflict with those from the factor-spanning re-
+gressions. Specifically, one might wonder how a trading strategy that 
+longs stocks with the most negative news and short stocks with the least 
+negative news can be profitable, even after adjusting for risk. This is 
+especially perplexing when the sentiment factor seems to reduce the 
+stocks’ mean excess returns in a factor model. However, this apparent 
+inconsistency is resolved when considering that the mean return for the 
+market factor outperforms that of the sentiment factor in two of three 
+samples. Although investing in the sentiment portfolio would have 
+yielded a profit, choosing the market portfolio would have been even 
+more lucrative in two of three samples. Therefore, the positive risk- 
+adjusted return of the sentiment portfolio is not at odds with the senti-
+ment factor carrying a negative premium when the more profitable 
+market portfolio is included in the factor model. 
+What can we learn from the time-series regressions for individual 
+stocks? First, the sentiment factor was significant for as many stocks as 
+for the size, value, profitability, and investment factors, where the fac-
+tors were significant in the three samples for approximately three- 
+fourths of the stocks (p= 0.05). Second, if the regressions for individ-
+ual stocks are studied, the loading for the sentiment factor is signifi-
+cantly positive in all nine regressions for Citigroup and JPMorgan Chase, 
+it is significantly positive in six regressions for Goldman Sachs, and it is 
+significantly negative in five and eight regressions for Apple and 
+Microsoft, respectively (p= 0.05). These companies have in common 
+that there were thousands of articles about each of them in the FT during 
+the study period. 
+It is not surprising that the loading for the sentiment factor in the 
+time-series regressions is positive for Citigroup, Goldman Sachs, and 
+JPMorgan Chase because of the negative press surrounding the financial 
+industry at the onset and during the Great Recession. The loading for the 
+same factor is also positive for American Express and Bank of America in 
+seven respective all nine regressions (p= 0.05). In other words, in-
+vestors in those companies were compensated with a higher expected 
+return due to the riskiness of stocks in the financial sector. Therefore, 
+even though there is no support in this paper for the claim that a 
+negative media sentiment is associated with a positive premium, one can 
+easily find individual stocks in which investors have been compensated 
+with a higher expected return because of the negative press surrounding 
+these stocks. 
+Declaration of Competing Interest 
+The authors of the paper “Media sentiment and stock returns” 
+declare no competing financial interests or personal relationships that 
+could have influenced the work reported in the paper. 
+References 
+Ahern, K. R., & Sosyura, D. (2014). Who writes the news? Corporate press releases during 
+merger negotiations. Journal of Finance, 69, 241–291. 
+Chen, H., De, P., Hu, Y., & Hwang, B.-H. (2014). Wisdom of crowds: the value of stock 
+opinions transmitted through social media. Review of Financial Studies, 27, 
+1367–1403. 
+Das, S. R. (2014). Text and context: language analytics in finance. Foundations and Trends 
+in Finance, 8, 145–261. 
+Davis, A. K., Ge, W., Matsumoto, D., & Zhang, J. L. (2015). The effect of manager-specific 
+optimism on the tone of earnings conference calls. Review of Accounting Studies, 20, 
+639–673. 
+Davis, A. K., Piger, J. M., & Sedor, L. M. (2012). Beyond the numbers: measuring the 
+information content of earnings press release language. Contemporary Accounting 
+Research, 29, 845–868. 
+Davis, A. K., & Tama-Sweet, I. (2012). Managers’ use of language across alternative 
+disclosure outlets: earnings press releases versus MD&A. Contemporary Accounting 
+Research, 29, 804–837. 
+Doran, J. S., Peterson, D. R., & McKay Price, S. (2012). Earnings conference call content 
+and stock price: the case of REITs. Journal of Real Estate Finance and Economics, 45, 
+402–434. 
+Dougal, C., Engelberg, J., García, D., & Parsons, C. A. (2012). Journalists and the stock 
+market. Review of Financial Studies, 25, 639–679. 
+Fama, E. F., & French, K. R. (1992). The cross-section of expected stock returns. Journal 
+of Finance, 47, 427–465. 
+Fama, E. F., & French, K. R. (1993). Common risk factors in the returns on stocks and 
+bonds. Journal of Financial Economics, 33, 3–56. 
+Fama, E. F., & French, K. R. (2015). A five-factor asset pricing model. Journal of Financial 
+Economics, 116, 1–22. 
+Fama, E. F., & French, K. R. (2018). Choosing factors. Journal of Financial Economics, 128, 
+234–252. 
+Fang, L., & Peress, J. (2009). Media coverage and the cross-section of stock returns. 
+Journal of Finance, 64, 2023–2052. 
+Feldman, R., Govindaraj, S., Livnat, J., & Segal, B. (2010). Management’s tone change, 
+post earnings announcement drift and accruals. Review of Accounting Studies, 15, 
+915–953. 
+Ferris, S. P., Hao, Q., & Liao, M.-Y. (2013). The effect of issuer conservatism on IPO 
+pricing and performance. Review of Finance, 17, 993–1027. 
+García, D. (2013). Sentiment during recessions. Journal of Finance, 68, 1267–1300. 
+Gurun, U. G., & Butler, A. W. (2012). Don’t believe the hype: local media slant, local 
+advertising, and firm value. Journal of Finance, 67, 561–597. 
+Hanley, K. W., & Hoberg, G. (2010). The information content of IPO prospectuses. Review 
+of Financial Studies, 23, 2821–2864. 
+Heston, S. L., & Sinha, N. R. (2017). News vs. sentiment: predicting stock returns from 
+news stories. Financial Analysts Journal, 73(3), 67–83. 
+Hillert, A., Jacobs, H., & Müller, S. (2014). Media makes momentum. Review of Financial 
+Studies, 27, 3467–3501. 
+Huang, A. H., Zang, A. Y., & Zheng, R. (2014a). Evidence on the information content of 
+text in analyst reports. Accounting Review, 89, 2151–2180. 
+Huang, X., Teoh, S. H., & Zhang, Y. (2014b). Tone management. Accounting Review, 89, 
+1083–1113. 
+Kearney, C., & Liu, S. (2014). Textual sentiment in finance: a survey of methods and 
+models. International Review of Financial Analysis, 33, 171–185. 
+M. Bask et al.                                                                                                                                                                                                                                    
+Quarterly Review of Economics and Finance 94 (2024) 303–311
+311
+Kothari, S. P., Li, X., & Short, J. E. (2009). The effect of disclosures by management, 
+analysts, and business press on cost of capital, return volatility, and analyst forecasts: 
+a study using content analysis. Accounting Review, 84, 1639–1670. 
+Li, F. (2010a). Textual analysis of corporate disclosures: a survey of the literature. 
+Journal of Accounting Literature, 29, 143–165. 
+Li, F. (2010b). The information content of forward-looking statements in corporate 
+filings – a naïve bayesian machine learning approach. Journal of Accounting Research, 
+48, 1049–1102. 
+Liu, B., & McConnell, J. J. (2013). The role of the media in corporate governance: do the 
+media influence managers’ capital allocation decisions? Journal of Financial 
+Economics, 110, 1–17. 
+Loughran, T., & McDonald, B. (2011). When is a liability not a liability? Textual analysis, 
+dictionaries, and 10-Ks. Journal of Finance, 66, 35–65. 
+Loughran, T., & McDonald, B. (2013). IPO first-day returns, offer price revisions, 
+volatility, and form S-1 language. Journal of Financial Economics, 109, 307–326. 
+Loughran, T., & McDonald, B. (2015). The use of word lists in textual analysis. Journal of 
+Behavioral Finance, 16, 1–11. 
+Loughran, T., & McDonald, B. (2016). Textual analysis in accounting and finance: a 
+survey. Journal of Accounting Research, 54, 1187–1230. 
+Marty, T., Vanstone, B., & Hahn, T. (2020). News media analytics in finance: a survey. 
+Accounting and Finance, 60, 1385–1434. 
+Mayew, W. J., & Venkatachalam, M. (2012). The power of voice: managerial affective 
+states and future firm performance. Journal of Finance, 67, 1–43. 
+McKay Price, S., Doran, J. S., Peterson, D. R., & Bliss, B. A. (2012). Earnings conference 
+calls and stock returns: the incremental informativeness of textual tone. Journal of 
+Banking and Finance, 36, 992–1011. 
+Merton, R. C. (1987). A simple model of capital market equilibrium with incomplete 
+information. Journal of Finance, 42, 483–510. 
+Mitra, G., & Mitra, L. (2011). The Handbook of News Analytics in Finance. John Wiley & 
+Sons.  
+Nardo, M., Petracco-Giudici, M., & Naltsidis, M. (2016). Walking down Wall Street with a 
+tablet: a survey of stock market predictions using the web. Journal of Economic 
+Surveys, 30, 356–369. 
+Rogers, J. L., Van Buskirk, A., & Zechman, S. L. C. (2011). Disclosure tone and 
+shareholder litigation. Accounting Review, 86, 2155–2183. 
+Solomon, D. H. (2012). Selective publicity and stock prices. Journal of Finance, 67, 
+599–638. 
+Solomon, D. H., Soltes, E., & Sosyura, D. (2014). Winners in the spotlight: media 
+coverage of fund holdings as a driver of flows. Journal of Financial Economics, 113, 
+53–72. 
+Tetlock, P. C. (2007). Giving content to investor sentiment: the role of media in the stock 
+market. Journal of Finance, 62, 1139–1168. 
+Tetlock, P. C. (2014). Information transmission in finance. Annual Review of Financial 
+Economics, 6, 365–384. 
+Tetlock, P. C., Saar-Tsechansky, M., & Macskassy, S. (2008). More than words: 
+quantifying language to measure firms’ fundamentals. Journal of Finance, 63, 
+1437–1467. 
+Twedt, B., & Rees, L. (2012). Reading between the lines: an empirical examination of 
+qualitative attributes of financial analysts’ reports. Journal of Accounting and Public 
+Policy, 31, 1–21. 
+Xing, F. Z., Cambria, E., & Welsch, R. E. (2018). Natural language based financial 
+forecasting: a survey. Artificial Intelligence Review, 50, 49–73. 
+M. Bask et al.                                                                                                                                                                                                                                    
