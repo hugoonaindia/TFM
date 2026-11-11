@@ -107,29 +107,29 @@ Según la guía aportada, el trabajo es grupal de 3–5 personas, original, con 
 
 | Elemento | Estado real |
 |---|---|
-| Definición y borrador Word | Redactados y revisados visualmente |
-| Datos FNSPID | No descargados ni auditados |
+| Definición y borrador Word | Definición vigente; el borrador Word se eliminó deliberadamente en el reinicio (T011) y queda en el historial de Git (`ad672f1`); nueva redacción pendiente de decisión |
+| Datos FNSPID | Acceso verificado (público, sin gated). Sin auditoría completa: solo muestras parciales por HTTP Range (T010). Licencia: sin identificador formal en la tarjeta; el README de GitHub declara liberado el uso de investigación; confirmación pendiente. Ficheros: nasdaq_exteral_data.csv (23,23 GB), All_external.csv (5,73 GB), full_history.zip (589,5 MB). |
 | Modelos de sentimiento | No ejecutados |
 | Muestra manual | No etiquetada |
 | Regresiones y predicción | No implementadas ni evaluadas |
 | Resultados o rentabilidad | No existen resultados empíricos |
-| Entorno empírico y dependencias | Pendientes de definir y fijar |
-| Estructura de software | Esqueleto creado en `software/` (T009): carpetas, `pyproject.toml` sin instalar, configuración con pendientes, `contratos.py` y prueba de juguete. Sintaxis comprobada con `py_compile`; pytest no ejecutado por falta de entorno. Sin datos ni lógica empírica. |
+| Entorno empírico y dependencias | Versiones decididas en T010 (uv 0.13.7, Python 3.14.7, torch 2.11.0+cu128 con CUDA verificada en RTX 5070 Ti; pytest y ruff superados entonces). Tras el reinicio (T011) no hay instalación persistente: las dependencias se declararán inline (PEP 723) en los dos archivos y `uv` las resolverá al ejecutar; el soporte `pyproject.toml`/`uv.lock` queda sustituido. FinBERT y el diccionario siguen sin ejecutarse. |
+| Estructura de software | Reiniciada desde cero por decisión del usuario (T011): el esqueleto T009 y su entorno se eliminaron deliberadamente (historial en `ad672f1`). Arquitectura decidida: solo dos archivos en `software/` — `backend.py` y `frontend.py` (CustomTkinter) — con la documentación aparte en la raíz y sin más archivos de código (sección 15). Sin código implementado. |
 
 Archivos:
 
-- `output/documentos/Borrador_modelos_noticias_y_bolsa.docx`: propuesta vigente.
+- `output/documentos/Borrador_modelos_noticias_y_bolsa.docx`: eliminado deliberadamente en T011; recuperable del historial de Git (`ad672f1`) si se pide. La definición del estudio permanece en este maestro; una nueva redacción del borrador queda pendiente de decisión.
 - `AGENTS.md`: instrucciones de mantenimiento.
-- `ESPECIFICACIONES_TECNICAS.json`: especificación técnica separada y estructurada, creada en T006. Contiene los requisitos confirmados, el stack propuesto y sus versiones pendientes, las doce subsecciones de la sección 15 y las hipótesis y restricciones técnicas y metodológicas de las secciones 4–9. No es una configuración ejecutable ni un JSON Schema. El maestro conserva su función de fuente principal; mantener ambos archivos coherentes en cada cambio técnico y registrar discrepancias y correcciones en el diario. La versión 0.1.3 es la del documento JSON, no una versión de software implementado.
+- `ESPECIFICACIONES_TECNICAS.json`: especificación técnica separada y estructurada, creada en T006. Contiene los requisitos confirmados, el stack propuesto y sus versiones pendientes, las doce subsecciones de la sección 15 y las hipótesis y restricciones técnicas y metodológicas de las secciones 4–9. No es una configuración ejecutable ni un JSON Schema. El maestro conserva su función de fuente principal; mantener ambos archivos coherentes en cada cambio técnico y registrar discrepancias y correcciones en el diario. La versión 0.1.4 es la del documento JSON, no una versión de software implementado.
 - `DIARIO_IA.md`: registro de futuras peticiones de desarrollo de software y trabajo técnico, sin historial retrospectivo.
-- `tmp/`: scripts de creación y revisiones del documento y materiales de comprobación. Son herramientas de autoría documental, no implementación del análisis empírico.
-- `software/`: carpeta del software empírico, creada en T009 por decisión del usuario. Contiene el esqueleto conforme a la sección 15.3: `pyproject.toml` con dependencias propuestas sin instalar, `configs/estudio.toml` con pendientes declarados, paquete `src/tfm/` con `contratos.py` y docstrings de responsabilidades, y `tests/`, `scripts/`, `notebooks/`, `data/` y `output/` vacíos o mínimos. Estado y pendientes en `software/README.md`; registro en T009 del diario.
+- `tmp/`: eliminado deliberadamente en T011. Los scripts de autoría documental que contenía se conservan solo en el historial de Git (`ad672f1`); eran herramientas de redacción de documentos, no implementación del análisis empírico.
+- `software/`: carpeta del software empírico, vacía tras el reinicio decidido en T011. Arquitectura vigente: solo dos archivos de código, `backend.py` y `frontend.py`, pendientes de crear; nada más (sin `scripts/`, `notebooks/`, `pyproject.toml`, `uv.lock` ni `README.md`). El esqueleto anterior (T009) y su entorno (T010) se eliminaron deliberadamente y quedan en el historial de Git (`ad672f1`).
 
-Los scripts históricos de `tmp/` pueden generar enfoques ya superados; no ejecutarlos sin comprobar este maestro. `tmp/reduced_draft.py` generó el último borrador, usando formato de `tmp/create_draft.py`. La revisión visual se hizo exportando con Word y examinando páginas PNG; los PDF y PNG de `tmp/docx_qa/` son intermediarios.
+Los scripts históricos de `tmp/` (ya eliminados; accesibles solo vía historial de Git) pueden generar enfoques ya superados; no ejecutarlos sin comprobar este maestro. `tmp/reduced_draft.py` generó el último borrador, usando formato de `tmp/create_draft.py`. La revisión visual se hizo exportando con Word y examinando páginas PNG; los PDF y PNG de `tmp/docx_qa/` eran intermediarios.
 
-Tecnologías candidatas, todavía no instaladas ni fijadas para la investigación: Python, pandas o Polars para datos, Transformers y PyTorch para FinBERT, una biblioteca de panel para inferencia y scikit-learn para Ridge. Definir versiones y semillas cuando se implemente. No confundir el entorno de autoría documental con un entorno empírico reproducible.
+Tecnologías del entorno, decididas en T010: Python 3.14.7, pandas y PyArrow, Transformers 5.22.2 y PyTorch 2.11.0+cu128 (CUDA verificada en RTX 5070 Ti), scikit-learn para Ridge, linearmodels y statsmodels como candidatos de panel, Matplotlib/seaborn, pytest y Ruff, Git en la raíz, y CustomTkinter para el frontend (T011). Ejecución con `uv` (0.13.7) mediante dependencias inline (PEP 723) en los dos archivos; sin `pyproject.toml` ni `uv.lock` (T011). Los modelos de sentimiento y el análisis siguen sin ejecutarse. No confundir el entorno de autoría documental con el empírico.
 
-Las entradas T001 y T002 siguientes conservan antecedentes; para ejecución prevalece T003 (todo local) y para diseño técnico, la sección 15 revisada.
+Las entradas T001 y T002 siguientes conservan antecedentes; para ejecución prevalece T003 (todo local) y para diseño técnico, la sección 15 revisada. La arquitectura de dos archivos backend/frontend sin scripts ni notebooks (T011) sustituye el requisito de scripts y notebooks de T002.
 
 ### Propuesta histórica · T001 · 9 de noviembre de 2026
 
@@ -173,7 +173,7 @@ La lista es un punto de partida, no una revisión bibliográfica completa ni con
 
 ## 14 Siguiente paso y control de cambios
 
-Siguiente paso propuesto: auditar una muestra de FNSPID para confirmar acceso, cobertura y precisión temporal antes de cerrar valores y periodo. No ejecutar compras ni suscripciones sin una petición específica.
+Siguiente paso propuesto: crear los dos archivos del software según la arquitectura decidida (T011: `software/backend.py` y `software/frontend.py`, con dependencias inline PEP 723 ejecutables por `uv`, verificando el índice cu128 de PyTorch) y repetir la auditoría de acceso a FNSPID, antes de la auditoría sistemática (lectura por lotes de los CSV completos: cobertura, duplicados, calidad temporal y % de horas 00:00:00 en todo el conjunto), la elección del fichero de noticias principal y la descarga de `full_history.zip`. No ejecutar compras ni suscripciones sin una petición específica.
 
 M001 · 9 de noviembre de 2026 · Apertura del maestro con el alcance acordado. Las decisiones provisionales permanecen pendientes.
 
@@ -189,10 +189,16 @@ M006 · 9 de noviembre de 2026 · T008: cotejo documental; historial centralizad
 
 M007 · 10 de noviembre de 2026 · T009: creación, por decisión del usuario, de la subcarpeta `software/` como contenedor único del software, adaptando el árbol de 15.3 y creando el esqueleto (carpetas, `pyproject.toml`, `configs/estudio.toml`, `contratos.py` y prueba unitaria de juguete). Dependencias declaradas como propuesta sin instalar; sin entorno, datos ni resultados empíricos. JSON sincronizado a 0.1.3. El estado del árbol pasa de «especificación» a «esqueleto creado»; el resto del alcance permanece sin cambios.
 
+M008 · 10 de noviembre de 2026 · T010: entorno empírico fijado (uv 0.13.7, Python 3.14.7, torch 2.11.0+cu128 con CUDA verificada en RTX 5070 Ti, `uv.lock`, pytest y ruff superados), Git inicializado en la raíz con primer commit `ad672f1`, y auditoría de acceso a FNSPID: dataset público, tarjeta sin licencia formal, ficheros identificados con tamaños y muestras parciales por HTTP Range (validez limitada a la muestra). El estado técnico de la sección 12 se actualiza en consecuencia. JSON sincronizado a 0.1.4. No se ejecutan modelos de sentimiento ni se descargan datos completos; la auditoría sistemática completa queda como siguiente paso (sección 14).
+
+M009 · 11 de noviembre de 2026 · T011: reinicio del software por decisión del usuario (los árboles de `software/`, `output/` —incluido el borrador Word de la propuesta— y `tmp/` se eliminan deliberadamente; quedan en el historial de Git `ad672f1`) y decisión de arquitectura: el software completo son solo dos archivos en `software/` — `backend.py` (ejecución, con las responsabilidades de la sección 15 organizadas internamente) y `frontend.py` (presentación y explicación con CustomTkinter; punto de entrada `uv run software/frontend.py`) —, con la documentación aparte en la raíz y sin más archivos de código (`scripts/`, `notebooks/`, `pyproject.toml`, `uv.lock`, README); las dependencias se declaran inline (PEP 723) y `uv` las resuelve al ejecutar, sustituyendo el requisito de scripts y notebooks de T002 y el soporte de entorno de T010 (las versiones decididas permanecen como referencia). Secciones 12 y 15 (introducción, 15.2, 15.3, 15.4, 15.6, 15.7, 15.8, 15.10 y 15.11) actualizadas y `AGENTS.md` redefinido. El JSON pasa a 0.1.4: la sincronización 0.1.4 anunciada en M008 no llegó a guardarse en disco (el archivo seguía en 0.1.3) y se materializa ahora junto con los cambios de T011, con la huella SHA256 de la sección 15 recalculada. Sin datos ni resultados empíricos; la auditoría de acceso a FNSPID debe repetirse.
+
 
 ## 15 Especificación técnica del software · versión revisada · T005–T008
 
-Fecha: 9 de noviembre de 2026. Esta sección desarrolla el diseño técnico, no describe software ya construido. Son requisitos confirmados la ejecución íntegramente local, scripts para ejecutar, notebooks para explorar y explicar, modularidad, explicabilidad y SOLID. El stack concreto, los contratos y la organización siguientes son propuestas técnicas de la IA para revisión. No se han instalado dependencias ni ejecutado el análisis empírico.
+Fecha: 9 de noviembre de 2026. Esta sección desarrolla el diseño técnico, no describe software ya construido. Son requisitos confirmados la ejecución íntegramente local, la arquitectura de dos archivos con la ejecución en `backend.py` y la presentación en `frontend.py` (T011), la modularidad, la explicabilidad y SOLID. El stack concreto, los contratos y la organización siguientes son propuestas técnicas de la IA para revisión. No se han instalado dependencias ni ejecutado el análisis empírico.
+
+Aclaración T011 (11 de noviembre de 2026): el usuario decide reiniciar el software desde cero (el esqueleto T009–T010 se elimina deliberadamente; historial en el commit `ad672f1`) y fija la organización en dos archivos dentro de `software/`: `backend.py` para la ejecución de toda la lógica científica, con las responsabilidades de esta sección organizadas internamente, y `frontend.py` para la presentación y explicación con CustomTkinter (punto de entrada `uv run software/frontend.py`). El software completo son solo esos dos archivos; no habrá `scripts/`, `notebooks/`, `pyproject.toml`, `uv.lock` ni README, y las dependencias se declararán inline (PEP 723) dentro de cada archivo. La ejecución reside en `backend.py` y los resultados se muestran en `frontend.py`; este requisito sustituye al de scripts y notebooks confirmado en T002 y al soporte de entorno por `pyproject.toml`/`uv.lock` de T010. La documentación del proyecto vive aparte, en la raíz de `TFM/`. La decisión es de arquitectura, no un estado implementado.
 
 ### 15.1 Objetivo y límites del software
 
@@ -205,8 +211,8 @@ Se priorizan comprensión, trazabilidad y corrección temporal. No se requiere s
 | Función | Propuesta | Motivo y condición pendiente |
 |---|---|---|
 | Lenguaje | Python | Ecosistema común para datos, FinBERT y estadística; versión por comprobar y fijar |
-| Entorno | uv, entorno `.venv`, `pyproject.toml` y `uv.lock` | Dependencias declaradas y resolución fijada; instalación pendiente |
-| Desarrollo y notebooks | VS Code, Jupyter e ipykernel | Scripts y notebooks sobre el mismo entorno local |
+| Entorno | uv con dependencias inline (PEP 723) en los propios archivos | Sin `pyproject.toml` ni `uv.lock` (T011); `uv` resuelve el entorno desde los encabezados de `backend.py` y `frontend.py`; verificación del índice cu128 pendiente |
+| Interfaz del frontend | CustomTkinter | Presentación y explicación en `software/frontend.py` (decidido en T011); punto de entrada `uv run software/frontend.py` |
 | Datos tabulares | pandas y PyArrow | Claridad y compatibilidad con bibliotecas; Parquet para tablas procesadas |
 | Cálculo numérico | NumPy | Operaciones y gestión de aleatoriedad cuando proceda |
 | Sentimiento contextual | Transformers y PyTorch | Inferencia con `ProsusAI/finbert`; revisión exacta y tokenizer pendientes |
@@ -219,53 +225,35 @@ Se priorizan comprensión, trazabilidad y corrección temporal. No se requiere s
 
 Se propone pandas como primera opción frente a la alternativa pandas/Polars de la sección 12. La lectura por lotes y la selección temprana de columnas y empresas deberán evitar cargar FNSPID completo en memoria. La necesidad de otra herramienta se evaluará mediante medición, sin presumir un problema de rendimiento.
 
+Aclaración T010 (10 de noviembre de 2026): el entorno está instalado y fijado en `software/`, con `uv` 0.13.7, Python 3.14.7 en `.venv`, `uv.lock` con 70 paquetes y GPU NVIDIA RTX 5070 Ti (16 GB) verificada con torch 2.11.0+cu128. Versiones destacadas: transformers 5.22.2, pandas 3.1.1, scikit-learn 1.9.1, linearmodels 7.1, statsmodels 0.15.0, pytest 9.2.0, ruff 0.17.4. Registro en T010 del diario. Este cierre de entorno no aprueba decisiones metodológicas pendientes.
+
+Aclaración T011 (11 de noviembre de 2026): la instalación descrita arriba se eliminó deliberadamente con el reinicio del software, y el soporte de `pyproject.toml`, `uv.lock` y `.venv` queda sustituido por dependencias inline (PEP 723) declaradas en los encabezados de `backend.py` y `frontend.py`, que `uv` lee y resuelve al ejecutar. Las versiones decididas en T010 permanecen como referencia para esos metadatos; trasladar a ellos el índice cu128 de PyTorch y verificar que `uv` lo aplica queda pendiente.
+
 Comprobar sistema operativo, Python disponible, CPU, RAM, GPU y controlador antes de fijar PyTorch y la aceleración. No asumir que disponer de un PC potente implica compatibilidad CUDA. Mantener ejecución por CPU como alternativa local. Las descargas iniciales de datos y pesos no implican procesamiento en la nube; registrar origen y licencia antes de utilizarlos.
 
 ### 15.3 Organización propuesta
 
-Aclaración T009 (10 de noviembre de 2026): por decisión del usuario, el software vive en la subcarpeta `software/` dentro de `TFM/`; los documentos de seguimiento y la bibliografía permanecen en la raíz. El árbol siguiente se ha creado como esqueleto en T009: carpetas, `pyproject.toml` con dependencias propuestas sin instalar, `configs/estudio.toml` con pendientes declarados, `contratos.py` y una prueba unitaria de juguete del contrato. No hay código empírico ejecutable, entorno fijado, datos ni resultados.
+Aclaración T009 (10 de noviembre de 2026): por decisión del usuario, el software vive en la subcarpeta `software/` dentro de `TFM/`; los documentos de seguimiento y la bibliografía permanecen en la raíz. El árbol de entonces se creó como esqueleto (carpetas, `pyproject.toml`, `configs/estudio.toml`, `contratos.py` y prueba de juguete); queda en el historial de Git (`ad672f1`).
+
+Aclaración T011 (11 de noviembre de 2026): el software se reinicia desde cero y se reduce a dos archivos (decisión del usuario; sustituye el árbol T009). El árbol siguiente es la especificación vigente; no existe aún en disco: su creación es el siguiente paso.
 
 ```text
 TFM/
 ├── AGENTS.md
 ├── DIARIO_IA.md
 ├── DOCUMENTO_MAESTRO.md
+├── ESPECIFICACIONES_TECNICAS.json
 ├── Bibliografia/
-└── software/              ← carpeta del software (creada en T009)
-    ├── README.md
-    ├── pyproject.toml
-    ├── uv.lock            (pendiente de generar al fijar el entorno)
-    ├── configs/
-    ├── src/tfm/
-    │   ├── contratos.py
-    │   ├── configuracion.py
-    │   ├── datos/
-    │   ├── validacion/
-    │   ├── calendario/
-    │   ├── sentimiento/
-    │   ├── variables/
-    │   ├── analisis/
-    │   ├── graficos/
-    │   └── ejecucion/
-    ├── scripts/
-    ├── notebooks/
-    ├── tests/
-    │   ├── unitarios/
-    │   └── integracion/
-    ├── data/
-    │   ├── raw/
-    │   ├── interim/
-    │   └── processed/
-    └── output/
-        ├── documentos/
-        └── runs/
+└── software/              ← software: solo dos archivos (reinicio decidido en T011)
+    ├── backend.py         # ejecución completa; dependencias inline (PEP 723)
+    └── frontend.py        # presentación y explicación con CustomTkinter
 ```
 
-El esqueleto ya existe en `software/` desde T009: las carpetas y ficheros de base están creados, pero los scripts, notebooks y módulos funcionales del análisis aún no existen. Conservar los documentos y materiales actuales. `raw/` conserva originales sin reescritura; `interim/` contiene productos intermedios; `processed/` contiene tablas listas para análisis. Datos, pesos, cachés, entornos y salidas voluminosas no se incorporarán automáticamente a Git; las reglas concretas de exclusión y conservación se fijarán al preparar el repositorio.
+No existe esqueleto en disco tras el reinicio (T011); el árbol anterior T009 queda en el historial de Git (`ad672f1`) y no debe restaurarse sin petición expresa. En `software/` solo existen los dos archivos de código: nada de `scripts/`, `notebooks/`, `configs/`, `tests/`, `pyproject.toml`, `uv.lock` ni `README.md`. Los datos y productos de las ejecuciones (descargas, tablas, figuras, manifiestos) se guardarán en carpetas de trabajo separadas del código, creadas en ejecución; su ubicación exacta se decidirá al implementar y se documentará. Datos, pesos, cachés y salidas voluminosas no se incorporarán automáticamente a Git; las reglas concretas de exclusión y conservación se fijarán al preparar el repositorio.
 
 ### 15.4 Responsabilidades y dependencias
 
-| Módulo | Responsabilidad | Límite |
+| Bloque en `backend.py` | Responsabilidad | Límite |
 |---|---|---|
 | `datos` | Adaptar columnas de origen, leer y escribir tablas, conservar procedencia | No calcula sentimiento ni estima regresiones |
 | `validacion` | Revisar esquemas, cobertura, duplicados y etiquetado humano | No usa precios posteriores para etiquetar sentimiento |
@@ -274,13 +262,13 @@ El esqueleto ya existe en `software/` desde T009: las carpetas y ficheros de bas
 | `variables` | Agregar noticias y construir controles y objetivos | Mantiene separadas variables conocidas y futuras |
 | `analisis` | Validación lingüística, panel, contrastes y Ridge | No modifica silenciosamente criterios de muestra |
 | `graficos` | Presentar resultados con unidades y etiquetas | No redefine estimaciones ni filtra hallazgos por significación |
-| `ejecucion` | Coordinar etapas, configuración, registro y artefactos | No concentra la lógica científica de los otros módulos |
+| `ejecucion` | Coordinar etapas, configuración, registro y artefactos | No concentra la lógica científica de los otros bloques |
 
-`scripts/` y `notebooks/` importan el paquete `tfm`; el paquete no importa scripts ni notebooks. Las transformaciones sencillas serán funciones con parámetros explícitos. Usar clases y `typing.Protocol` cuando haya implementaciones intercambiables o recursos con estado, como el modelo cargado. Preferir composición a jerarquías profundas y evitar un módulo genérico que acumule funciones sin relación.
+Aclaración T011 (11 de noviembre de 2026): los bloques anteriores no son módulos ni carpetas; son responsabilidades organizadas dentro de `backend.py` como secciones, funciones y clases documentadas. `frontend.py` importa `backend.py` (misma carpeta); `backend.py` nunca importa `frontend.py`. El frontend no contiene lógica científica: presenta y explica resultados producidos por el backend. Las transformaciones sencillas serán funciones con parámetros explícitos. Usar clases y `typing.Protocol` cuando haya implementaciones intercambiables o recursos con estado, como el modelo cargado. Preferir composición a jerarquías profundas y evitar una sección genérica que acumule funciones sin relación. Las comprobaciones se ejecutarán desde los propios archivos (por ejemplo, un modo de verificación en `backend.py`), sin crear archivos de prueba adicionales.
 
 SOLID se concreta en responsabilidades separadas, contratos pequeños y dependencias proporcionadas desde los puntos de entrada. La lógica común no debe conocer cómo Transformers carga el modelo. Tampoco se exigirá a un diccionario ofrecer explicaciones propias de una red neuronal. Probar el comportamiento común de las implementaciones, además de sus particularidades.
 
-Aclaración T007: `validacion` gestiona calidad de datos, protocolo de anotación y acuerdo entre evaluadores; `analisis` calcula macro F1 y matrices de errores de los sistemas frente a las etiquetas adjudicadas. Se evita duplicar la implementación de métricas entre ambos módulos. El paquete `tfm` deberá instalarse en el entorno compartido (por ejemplo, en modo editable durante desarrollo), declarando el diseño `src/` en `pyproject.toml`; no depender de modificaciones manuales de `sys.path`.
+Aclaración T007: `validacion` gestiona calidad de datos, protocolo de anotación y acuerdo entre evaluadores; `analisis` calcula macro F1 y matrices de errores de los sistemas frente a las etiquetas adjudicadas. Se evita duplicar la implementación de métricas entre ambos bloques. Aclaración T011: no existe paquete `tfm` ni instalación en modo editable; `frontend.py` accede a `backend.py` como módulo local de la misma carpeta, sin modificaciones manuales de `sys.path` más allá de lo imprescindible y documentado.
 
 ### 15.5 Contratos de datos propuestos
 
@@ -304,19 +292,19 @@ Aclaración T007 sobre claves: las claves de la tabla anterior identifican filas
 
 ### 15.6 Flujo de ejecución y productos
 
-Los nombres de scripts son propuestos y aún no existen. Cada etapa deberá poder ejecutarse por separado con configuración explícita y entradas identificadas.
+Las etapas residen en `backend.py` y las coordina su bloque `ejecucion`; `frontend.py` permite lanzarlas y mostrar sus productos. Cada etapa deberá poder ejecutarse por separado con configuración explícita y entradas identificadas. No hay scripts ni notebooks (T011).
 
-| Etapa | Script propuesto | Producto y condición para avanzar |
+| Etapa | Bloque en `backend.py` | Producto y condición para avanzar |
 |---|---|---|
-| 0. Entorno | `00_comprobar_entorno.py` | Inventario de versiones y recursos, sin secretos ni identificadores personales innecesarios |
-| 1. Auditoría | `01_auditar_datos.py` | Cobertura, licencia, calidad temporal y reporte de incidencias sobre una muestra |
-| 2. Preparación | `02_preparar_datos.py` | Noticias, asignaciones y precios normalizados; muestra y exclusiones documentadas |
-| 3. Sentimiento | `03_calcular_sentimiento.py` | Salidas de ambos métodos sobre las mismas claves de entrada |
-| 4. Validación humana | `04_validar_sentimiento.py` | Métricas y errores una vez disponibles etiquetas independientes; selección lingüística del método principal |
-| 5. Panel | `05_construir_panel.py` | Ventanas, agregados, controles y objetivos con trazabilidad temporal |
-| 6. Inferencia | `06_estimar_panel.py` | Coeficientes, intervalos, contraste directo y robustez, tras fijar inferencia |
-| 7. Predicción | `07_evaluar_ridge.py` | MAE y diferencias respecto a referencia por horizonte sobre fechas comunes |
-| 8. Presentación | `08_exportar_resultados.py` | Tablas y figuras vinculadas a ejecuciones completas |
+| 0. Entorno | `ejecucion` | Inventario de versiones y recursos, sin secretos ni identificadores personales innecesarios |
+| 1. Auditoría | `datos` y `validacion` | Cobertura, licencia, calidad temporal y reporte de incidencias sobre una muestra |
+| 2. Preparación | `datos` | Noticias, asignaciones y precios normalizados; muestra y exclusiones documentadas |
+| 3. Sentimiento | `sentimiento` | Salidas de ambos métodos sobre las mismas claves de entrada |
+| 4. Validación humana | `validacion` y `analisis` | Métricas y errores una vez disponibles etiquetas independientes; selección lingüística del método principal |
+| 5. Panel | `calendario` y `variables` | Ventanas, agregados, controles y objetivos con trazabilidad temporal |
+| 6. Inferencia | `analisis` | Coeficientes, intervalos, contraste directo y robustez, tras fijar inferencia |
+| 7. Predicción | `analisis` | MAE y diferencias respecto a referencia por horizonte sobre fechas comunes |
+| 8. Presentación | `graficos` y `frontend.py` | Tablas, figuras y vistas vinculadas a ejecuciones completas |
 
 La muestra para etiquetar se podrá preparar tras la limpieza, antes de mostrar salidas de los sistemas a los evaluadores. Ejecutar inferencia solo cuando las reglas de medición y de análisis estén fijadas. No escoger el método principal por su asociación bursátil.
 
@@ -328,17 +316,19 @@ Aclaración T007: conservar fecha/hora original, zona horaria conocida y precisi
 
 Propuesta: configuración TOML versionada con rutas relativas a la raíz del proyecto, fuentes, empresas, periodo, calendario, reglas de limpieza, versión del diccionario, revisión del checkpoint, lotes, dispositivo, semillas, controles y particiones. Los valores metodológicos pendientes permanecerán declarados como pendientes, sin introducir valores por defecto que parezcan decisiones aceptadas. Validar la configuración antes de ejecutar.
 
+Aclaración T011 (11 de noviembre de 2026): sin archivo de configuración aparte. La configuración se definirá dentro de `backend.py` (constantes y funciones documentadas) o se proporcionará desde `frontend.py`, y cada ejecución registrará la configuración efectiva en su manifiesto. Se mantiene la exigencia de no introducir valores por defecto que parezcan decisiones aceptadas y de validar la configuración antes de ejecutar.
+
 Cada ejecución creará un directorio `output/runs/<run_id>/` con configuración efectiva, registro de etapas, incidencias, tablas, figuras y un manifiesto. El manifiesto recogerá inicio y fin reales, estado, entradas y sus huellas SHA256, versiones de datos y modelos, versión de Python y dependencias, dispositivo, semillas usadas y versión del código. Si Git está disponible, registrar commit y si existen cambios sin guardar en un commit; no afirmar que un commit identifica por completo una ejecución con modificaciones locales.
 
 Las etapas podrán reutilizar un producto solo si coinciden sus entradas, configuración y código relevantes; documentar por qué se reutiliza. Los resultados parciales se marcarán como incompletos y no sustituirán una salida válida. Los errores estructurales o temporales detendrán la etapa; las exclusiones permitidas generarán un registro con clave y motivo. Fijar semillas no garantiza igualdad bit a bit entre dispositivos o versiones de PyTorch: documentar límites de determinismo.
 
 Aclaración T007: la reutilización también depende de versiones de dependencias, modelo/tokenizer y parámetros de ejecución relevantes. Registrar huellas de salidas y verificar su integridad antes de reutilizarlas. Identificar artefactos de etapas por su ejecución productora y el manifiesto que los consume. Para código con cambios locales, conservar una instantánea o huellas de los archivos relevantes además del commit. Usar identificadores de ejecución sin colisiones y publicar artefactos como completos solo tras escritura y validación satisfactorias. Un indicador de repositorio modificado no basta para reconstruir el código utilizado.
 
-### 15.8 Notebooks como recorrido explicativo
+### 15.8 Frontend como presentación y explicación
 
-Propuesta de ocho notebooks: 01 datos y calidad; 02 alineación temporal; 03 sentimiento; 04 validación humana; 05 variables; 06 análisis principal; 07 predicción secundaria; 08 síntesis de resultados. Se recupera aquí la propuesta conversada sin reconstruir una entrada retrospectiva en el diario.
+Decisión T011 (11 de noviembre de 2026): el recorrido explicativo que antes se planteaba en notebooks pasa a `frontend.py` (CustomTkinter). No habrá notebooks; esta sección sustituye la propuesta anterior de ocho notebooks, que queda en el historial del diario y de Git. El frontend es presentación: importa `backend.py`, lee artefactos de ejecuciones identificadas y no recalcula análisis ni contiene lógica científica.
 
-Cada notebook incluirá pregunta, entradas y procedencia, método y supuestos, ejemplo concreto, resultados y comprobaciones, interpretación y límites. Importará funciones del paquete y leerá artefactos de una ejecución identificada. Deberá poder ejecutarse en orden desde un kernel limpio, sin variables ocultas, rutas absolutas personales ni cambios de directorio improvisados. Los pasos costosos se ejecutarán mediante scripts; el notebook explicará y examinará sus productos.
+El recorrido presentará, por cada tema, pregunta, entradas y procedencia, método y supuestos, ejemplo concreto, resultados y comprobaciones, interpretación y límites. Los pasos costosos se ejecutan en `backend.py`; `frontend.py` los lanza y examina sus productos.
 
 Los ejemplos seguirán titulares desde origen hasta puntuación y agregación; después mostrarán cómo esas observaciones entran en el panel. No atribuir una predicción individual al modelo de regresión de forma causal. Mostrar desacuerdos, ausencias y errores junto a ejemplos correctos; no seleccionar únicamente casos que favorezcan un sistema. Las conclusiones permanecerán pendientes hasta revisar resultados reales.
 
@@ -363,7 +353,7 @@ Todo truncamiento, descarte o transformación relevante deberá ser observable. 
 | Particiones | Fechas completas para todas las empresas; ninguna etiqueta cruza fronteras; transformaciones ajustadas solo con entrenamiento |
 | Inferencia | Contraste de suma de coeficientes y extracción coherente de incertidumbre según estimador elegido |
 | Integración | Recorrido pequeño con datos sintéticos identificados como tales, sin confundirlos con resultados empíricos |
-| Explicación | Notebooks ejecutables desde sesión limpia y tablas/figuras vinculadas al manifiesto correspondiente |
+| Explicación | Frontend operativo sobre artefactos de una ejecución identificada y tablas/figuras vinculadas al manifiesto correspondiente |
 
 Son criterios de pruebas futuras, no comprobaciones ya superadas. Priorizar los riesgos de alineación, fuga de información, escalas y uniones frente a pruebas que solo reproduzcan el código.
 
@@ -374,7 +364,7 @@ Son criterios de pruebas futuras, no comprobaciones ya superadas. Priorizar los 
 3. Implementar preparación, calendario y sentimiento. Entregable: salidas trazables sobre una muestra común y comprobaciones críticas superadas.
 4. Obtener validación humana y fijar medición. Entregable: etiquetas, acuerdo, errores y criterio de medida principal sin consultar asociaciones bursátiles.
 5. Cerrar inferencia, controles, multiplicidad y particiones. Entregable: especificación versionada antes de examinar resultados de hipótesis y prueba predictiva.
-6. Ejecutar y explicar. Entregable: ejecuciones identificadas, resultados completos, notebooks y registro de limitaciones y desviaciones.
+6. Ejecutar y explicar. Entregable: ejecuciones identificadas, resultados completos, recorrido explicativo del frontend y registro de limitaciones y desviaciones.
 
 Pendientes que impiden cerrar toda la especificación: hardware y versiones; licencia y acceso real a datos; empresas y periodo; calendario y reglas de fechas no bursátiles; referencia de mercado y ajustes; diccionario y checkpoint exactos; negación, agregación y comparabilidad de intensidades; disponibilidad del segundo evaluador; estimador e inferencia con unas diez empresas y ventanas solapadas; controles, particiones y multiplicidad. Ninguno se presenta como resuelto por esta redacción.
 
