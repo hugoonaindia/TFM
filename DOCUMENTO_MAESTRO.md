@@ -1,29 +1,44 @@
 # Documento maestro del TFM
 
-Fecha de apertura: 9 de noviembre de 2026. Estado: definición de propuesta; investigación empírica no iniciada. Registro asociado: `DIARIO_IA.md`.
+Fecha de apertura: 9 de noviembre de 2026. Estado: especificación técnica en revisión; investigación empírica no iniciada. Registro asociado: `DIARIO_IA.md`.
+
+### Resumen vigente · revisión del 13 de noviembre de 2026 (T025)
+
+| Aspecto | Estado y referencia |
+|---|---|
+| Investigación | Sin resultados empíricos; hipótesis y decisiones pendientes no equivalen a hallazgos |
+| Arquitectura decidida por el usuario | Dos archivos: `backend.py` y `frontend.py`; ejecución local y CustomTkinter (T011) |
+| Flujo decidido por el usuario | Descargar y conservar original → auditar todos los registros → seleccionar tratamientos en el frontend → depurar → cargar datos validados en DuckDB (T012–T015) |
+| Plazo y alcance | Plan relativo de 30 días; frontend acotado, Ridge condicionado al panel validado al día 14; dedicación y fecha de inicio pendientes (15.13) |
+| Guía de implementación | Contratos y tareas P01–P12 en 15.14–15.25; decisiones científicas D01–D11 resueltas antes de su etapa, según avance el código (T018) |
+| Implementación | P01 iniciado en T027. P02 iniciado en T028: adquisición e inspección CSV verificadas con archivos sintéticos. Descarga real pendiente de D01 y apertura del frontend pendiente por acceso a PyPI |
+| Medición y análisis pendientes | Muestra y periodo, calendario, ajustes de precios, agregación de sentimiento, validación humana, inferencia y particiones (5–9 y 15.11–15.12) |
+
+Lectura del documento: los apartados de estado vigente y las decisiones posteriores prevalecen sobre propuestas históricas expresamente sustituidas. Se conserva el historial para trazabilidad. Esta revisión corrige incoherencias documentales; no elige nuevas reglas científicas ni atribuye al usuario las propuestas de la IA.
 
 ## 1 Propósito y pregunta principal
 
-Título provisional: **El peso de las noticias negativas a corto y medio plazo**.
+Título provisional: **Sentimiento de titulares financieros y asimetría de los rendimientos posteriores a 1 y 20 sesiones**.
 
-¿Las noticias negativas tienen un efecto más potente y duradero que las positivas sobre la cotización a corto y medio plazo, medidos a 1 y 20 sesiones bursátiles?
+¿Presentan el sentimiento negativo y positivo de los titulares financieros asociaciones de distinta magnitud con los rendimientos posteriores a 1 y 20 sesiones bursátiles?
 
-En el análisis se hablará de asociación y capacidad predictiva, porque el diseño observacional no establece causalidad. El término efecto refleja la pregunta sustantiva, no una identificación causal demostrada.
+Se estudia asociación posterior, no causalidad ni reacción total a la publicación. La ventana comienza en la apertura de la sesión de entrada, determinada por la regla de disponibilidad de D05. Queda fuera cualquier movimiento de precios anterior a esa apertura. Una asociación pequeña puede ser compatible con información ya incorporada al precio antes de esa apertura.
 
-El problema es comprobar si resumir información mediante sentimiento medio oculta diferencias de magnitud y duración entre noticias favorables y desfavorables. El interés principal es psicológico y de finanzas conductuales; comparar tecnología es secundario.
+El interés principal es psicológico y de finanzas conductuales: comprobar si resumir el sentimiento en una media oculta diferencias entre polaridades. No se mide directamente un mecanismo psicológico individual. La comparación tecnológica es secundaria. Ajuste aceptado el 12 de noviembre de 2026 (T017).
 
 ## 2 Alcance vigente aceptado
 
 - Máster de inteligencia artificial aplicada a las ciencias sociales.
 - Caso de estudio: titulares financieros en inglés y rendimientos bursátiles diarios.
 - Horizontes: 1 y 20 sesiones bursátiles, no días naturales.
-- Sistemas: diccionario financiero de Loughran y McDonald y ProsusAI FinBERT.
+- Sistemas: diccionario financiero de Loughran y McDonald y ProsusAI FinBERT; método principal por fijar antes de observar asociaciones bursátiles, el otro como robustez (T017).
+- Entrega de un mes: análisis principal y frontend acotado; Ridge condicionado al plazo y funciones avanzadas aplazadas según 15.13. El calendario depende de recursos y datos aún por verificar (T017).
 - FNSPID como fuente inicial, pendiente de auditoría y validación de uso.
 - Unas diez empresas y varios años comunes como muestra provisional, pendiente de comprobar cobertura. No es una selección final.
-- Memoria final de hasta 30 páginas. El borrador actual tiene cuatro páginas.
+- Memoria final de hasta 30 páginas. El último borrador Word tenía cuatro páginas y fue eliminado en T011; no hay un borrador Word vigente.
 - Sin LLM generativo como método empírico de sentimiento, sin bot, backtest, optimización de carteras, comparación por sectores ni catálogo extenso de algoritmos. Esto no implica ausencia de IA generativa de apoyo a la elaboración: el diario registra exclusivamente el trabajo técnico futuro y no constituye una relación completa del uso de IA.
 
-Base de decisiones: alcance acordado con el usuario y reflejado en el borrador vigente. Las conversaciones previas no se incorporan al diario técnico.
+Base de decisiones: alcance acordado con el usuario y consolidado en este maestro; el borrador eliminado se conserva únicamente como antecedente en Git. Las conversaciones previas no se incorporan al diario técnico.
 
 ## 3 Marco psicológico y límites
 
@@ -33,15 +48,17 @@ No se mide directamente miedo, emoción, exposición individual ni decisiones pe
 
 ## 4 Hipótesis y resultados a comunicar
 
-H1: para cambios comparables de intensidad, la asociación negativa tiene mayor magnitud que la positiva a una sesión.
+H1: para incrementos comparables y definidos previamente de los indicadores positivo y negativo, la asociación negativa tiene mayor magnitud que la positiva a una sesión, bajo los signos esperados.
 
-H2: la diferencia entre polaridades sigue siendo observable en el rendimiento acumulado a veinte sesiones.
+H2: existe asimetría entre polaridades en su asociación con el rendimiento acumulado a veinte sesiones. No implica que la asociación continúe activa durante veinte sesiones ni que su magnitud sea igual a la de la primera sesión.
 
-Se examinará el tramo entre cierres de sesiones 1 y 20 para distinguir una diferencia acumulada que permanece de una asociación que continúa o se revierte. No se añadirá otro horizonte. Se informarán estimaciones, intervalos y resultados nulos o inciertos, sin seleccionar solo hallazgos favorables.
+El tramo entre cierres de las sesiones 1 y 20 es un análisis complementario de continuación o reversión. Un movimiento del primer día puede permanecer en el acumulado aunque no haya movimiento posterior. No se estima la duración exacta del efecto ni se atribuye toda la trayectoria a la noticia inicial: pueden aparecer nuevas noticias dentro de la ventana.
+
+Se comunicarán estimaciones, intervalos y resultados nulos o inciertos. No rechazar la simetría no demuestra equivalencia entre polaridades. Las dos hipótesis principales, el análisis complementario y su tratamiento de multiplicidad se fijarán antes de resultados (T017).
 
 ## 5 Especificaciones de datos
 
-Unidad de trabajo propuesta: empresa por fecha de noticias. Campos mínimos previstos:
+Unidad de observación vigente (T017): empresa por sesión de entrada. Se agrupan las noticias que comparten la misma apertura según una regla de disponibilidad fijada previamente; se conservan sus fechas originales y vínculos. Cada sistema produce su versión de medición sobre las mismas unidades, sin tratar ambas versiones como observaciones independientes adicionales. Campos mínimos previstos:
 
 | Grupo | Campos o requisitos |
 |---|---|
@@ -51,23 +68,35 @@ Unidad de trabajo propuesta: empresa por fecha de noticias. Campos mínimos prev
 | Sentimiento | Sistema y versión, polaridad, puntuaciones originales, intensidades positiva y negativa |
 | Auditoría | Duplicados, texto ausente, asignación a empresa, huecos, reglas de exclusión |
 
-Los nombres concretos de columnas se decidirán al inspeccionar los archivos. No se han descargado ni auditado datasets del proyecto. La inspección previa fue de documentación y de la vista previa web, donde aparecían contenido ausente y horas 00:00:00. No se conoce todavía la frecuencia de estos problemas en la muestra.
+Los nombres concretos de columnas se decidirán al inspeccionar los archivos. No se han descargado datasets completos ni realizado la auditoría sistemática. T010 registró inspección documental, vista previa web y muestras parciales por HTTP Range, con contenido ausente y horas 00:00:00. Sus productos locales se perdieron con el reinicio T011. No se conoce la frecuencia de estos problemas en el conjunto completo.
 
 Criterios pendientes: diez valores concretos, periodo común, calendario, referencia de mercado, origen final de precios y política de ajustes de apertura y cierre. Seleccionar por disponibilidad antes de evaluar rentabilidad. Validar licencia y reglas de conservación y difusión.
 
 ## 6 Alineación temporal
 
-Si solo se conoce el día, las noticias de t se consideran disponibles al terminar la jornada. Entrada temporal de referencia: apertura de la siguiente sesión; finales: cierre de la sesión 1 y cierre de la 20. El tramo de continuidad va del cierre de la 1 al de la 20.
+Si solo se conoce el día, las noticias de t se consideran disponibles al terminar la jornada. Para fechas sin hora, la entrada de referencia es la primera apertura posterior al final del día calendario según la zona aprobada. Para instantes conocidos, D05 debe fijar la relación entre disponibilidad, corte y apertura antes de asignar sesiones. Finales de la ventana: cierre de la sesión 1 y cierre de la 20. El tramo de continuidad va del cierre de la 1 al de la 20.
 
-Se excluyen reacción durante la publicación y salto nocturno previo a la apertura siguiente. No describir este resultado como reacción total o inmediata. Usar rendimientos y ventanas idénticas para la referencia del mercado. Definir tratamiento de festivos, fines de semana y jornadas sin noticias antes de ejecutar.
+Quedan fuera la reacción anterior a la apertura asignada y cualquier salto nocturno previo a esa apertura. No describir este resultado como reacción total o inmediata. Usar rendimientos y ventanas idénticas para la referencia del mercado. Definir tratamiento de festivos, fines de semana y jornadas sin noticias antes de ejecutar.
+
+Ajuste T017: agregar las noticias de distintas fechas que correspondan a la misma apertura en una única observación empresa–sesión de entrada. Evitar duplicar el rendimiento del lunes por separar sábado y domingo. La regla exacta de disponibilidad, zona horaria y calendario debe cerrarse antes de asignar sesiones definitivas (T018 y T025). No se asignará una hora precisa a una fecha ambigua.
+
+Aclaración matemática y temporal T019: aplicar las definiciones, signos y condiciones de 15.26, en particular la disponibilidad de fechas sin hora y la comparación de horizontes sobre claves comunes.
+
+Antes del panel definitivo se decidirá si la población analítica comprende solo sesiones con noticias o todas las sesiones elegibles. Mantener una rejilla de cobertura para distinguir ausencia de noticias, falta de cobertura y fallo de puntuación; nunca rellenar todos esos casos con cero. Esta elección sigue pendiente y no se resolverá observando rendimientos.
 
 ## 7 Medición del sentimiento
 
-Ambos sistemas procesarán exactamente la misma muestra. Separar intensidad positiva y negativa, número de noticias y neutralidad. Ausencia de noticias no equivale a neutralidad. No asumir equivalencia directa entre escalas.
+Ambos sistemas procesarán exactamente la misma muestra analítica. Se definirán dos indicadores agregados por empresa–sesión y método, positivo y negativo, conservando puntuaciones nativas, neutralidad y número de noticias. Las probabilidades de clase de FinBERT no son una escala de gravedad económica ni de intensidad emocional; los recuentos del diccionario tampoco son directamente equivalentes a esas probabilidades.
 
-Validación propuesta: unos 150 titulares, dos evaluadores sin acceso a precios posteriores ni predicciones; criterio de etiquetado referido a la empresa, acuerdo y resolución de discrepancias. Métricas acotadas: macro F1 y matriz de errores. Elegir medida principal por validación lingüística sin observar resultados bursátiles; usar la otra como comprobación de medición.
+Decisión T017: fijar un método principal con justificación previa antes de observar asociaciones bursátiles y usar el otro como comprobación de robustez. La anotación humana evaluará errores y límites de ambos; no se usará para elegir un ganador y presentar su puntuación como una evaluación independiente. La identidad del método principal queda pendiente antes de agregación/análisis (T018); no se ha aprobado automáticamente FinBERT ni el diccionario. Una medición inadecuada exige revisar la viabilidad, no sustituir el método después de ver rendimientos para obtener significación.
 
-Pendiente: versión de diccionario y checkpoint, reglas de negación, agregación diaria, escala comparable, estrategia de muestreo y disponibilidad del segundo evaluador. La exactitud de sentimiento no se evaluará mediante la dirección futura del precio.
+Definir fórmulas, denominadores, tratamiento de neutralidad, negación, agregación y cambios comparables dentro de cada método antes del análisis. No comparar coeficientes brutos entre métodos. Estandarizar cada polaridad por separado cambia la interpretación del contraste; cualquier transformación debe justificarse y conservar el significado de los incrementos comparados. No se aprueban fórmulas o escalas por defecto.
+
+Validación acotada prevista: unos 150 titulares, dos evaluadores sin acceso a precios posteriores ni predicciones, instrucciones referidas a la empresa, acuerdo y adjudicación separada. Confirmar disponibilidad del segundo evaluador al preparar la anotación; conviene hacerlo temprano por el plazo (T018). Usar una pequeña prueba de comprensión del protocolo separada de la evaluación final. Fijar muestreo y comprobar representación por clase, fuente y periodo, informando tamaños efectivos y límites de precisión; 150 titulares no garantizan precisión suficiente en cada subgrupo. Métricas: macro F1 y matriz de errores, junto al acuerdo entre evaluadores.
+
+Fijar una regla para titulares con varias empresas y consecuencias distintas. Las anotaciones de evaluación no servirán para ajustar reglas y después atribuirles desempeño independiente. La dirección futura del precio nunca etiqueta el sentimiento.
+
+Pendientes a resolver antes de la etapa consumidora (T018): versión de diccionario y checkpoint, método principal, fórmulas, reglas de negación y agregación, tratamiento de varias empresas, muestreo y disponibilidad de evaluadores. Si alguno impide una medición válida, se revisará el alcance antes de ejecutar resultados.
 
 ## 8 Análisis estadístico principal
 
@@ -77,7 +106,15 @@ La intensidad negativa se codificará no negativa. Bajo los signos esperados, la
 
 Robustez acotada: repetir excluyendo titulares que narran subidas o caídas ya ocurridas, con criterio previo. Mantener verificaciones de integridad y tiempo sin convertirlas en nuevas hipótesis.
 
+Ajuste T017: una especificación principal y un procedimiento de inferencia justificado, con pocas comprobaciones complementarias predefinidas. Elegir estimador, controles, inferencia y multiplicidad antes de su etapa consumidora a partir de la cobertura (T018), sin seleccionar por significación. Considerar dependencia temporal, acontecimientos comunes y solapamiento de ventanas; muchas filas no equivalen a observaciones independientes y unos diez grupos no garantizan errores agrupados fiables. Solicitar contraste del tutor si hace falta. No se fija un estimador definitivo sin conocer el panel.
+
+Aclaración T019: 15.26.2 explicita signo, incrementos, covarianza y transformación de escalas; 15.26.3 previene colinealidad de probabilidades y conteos. Son condiciones de implementación, no elección automática de estimador.
+
+El contraste de suma de coeficientes solo representa la simetría buscada cuando sus incrementos y escalas son comparables bajo la definición adoptada. Si se comparan incrementos distintos, formular explícitamente el contraste ponderado correspondiente. Informar efectos e incertidumbre; una ausencia de significación no prueba ausencia de asociación ni equivalencia.
+
 ## 9 Predicción secundaria
+
+**Componente condicionado al plazo (T017).** Ridge se ejecutará únicamente si el panel validado está disponible al finalizar el día 14 y puede completarse sin perjudicar el análisis principal, la validación humana ni la memoria. Si falta ese panel, se aplaza fuera de la entrega de un mes; no se rebajan los controles científicos para conservarlo. No se decide incluirlo según sus resultados.
 
 Un único tipo de modelo: Ridge. Tres variantes: referencia sin texto, referencia más diccionario y referencia más FinBERT. Mismas observaciones y controles conocidos al inicio de la ventana. Prohibido usar el rendimiento futuro del mercado como predictor.
 
@@ -114,14 +151,15 @@ Según la guía aportada, el trabajo es grupal de 3–5 personas, original, con 
 | Regresiones y predicción | No implementadas ni evaluadas |
 | Resultados o rentabilidad | No existen resultados empíricos |
 | Entorno empírico y dependencias | Versiones decididas en T010 (uv 0.13.7, Python 3.14.7, torch 2.11.0+cu128 con CUDA verificada en RTX 5070 Ti; pytest y ruff superados entonces). Tras el reinicio (T011) no hay instalación persistente: las dependencias se declararán inline (PEP 723) en los dos archivos y `uv` las resolverá al ejecutar; el soporte `pyproject.toml`/`uv.lock` queda sustituido. FinBERT y el diccionario siguen sin ejecutarse. |
-| Estructura de software | Reiniciada desde cero por decisión del usuario (T011): el esqueleto T009 y su entorno se eliminaron deliberadamente (historial en `ad672f1`). Arquitectura decidida: solo dos archivos en `software/` — `backend.py` y `frontend.py` (CustomTkinter) — con la documentación aparte en la raíz y sin más archivos de código (sección 15). Sin código implementado. |
+| Estructura de software | Reiniciada desde cero por decisión del usuario (T011): el esqueleto T009 y su entorno se eliminaron deliberadamente (historial en `ad672f1`). Arquitectura decidida: solo dos archivos en `software/` — `backend.py` y `frontend.py` (CustomTkinter) — con la documentación aparte en la raíz y sin más archivos de código (sección 15). P01 y P02 en desarrollo (T027–T032). |
 
 Archivos:
 
 - `output/documentos/Borrador_modelos_noticias_y_bolsa.docx`: eliminado deliberadamente en T011; recuperable del historial de Git (`ad672f1`) si se pide. La definición del estudio permanece en este maestro; una nueva redacción del borrador queda pendiente de decisión.
 - `AGENTS.md`: instrucciones de mantenimiento.
-- `ESPECIFICACIONES_TECNICAS.json`: especificación técnica separada y estructurada, creada en T006. Contiene los requisitos confirmados, el stack propuesto y sus versiones pendientes, las doce subsecciones de la sección 15 y las hipótesis y restricciones técnicas y metodológicas de las secciones 4–9. No es una configuración ejecutable ni un JSON Schema. El maestro conserva su función de fuente principal; mantener ambos archivos coherentes en cada cambio técnico y registrar discrepancias y correcciones en el diario. La versión 0.1.4 es la del documento JSON, no una versión de software implementado.
+- `ESPECIFICACIONES_TECNICAS.json`: especificación técnica separada y estructurada, creada en T006. Contiene los requisitos confirmados, el stack propuesto y sus versiones pendientes, las veintiséis subsecciones de la sección 15 y las hipótesis y restricciones técnicas y metodológicas de las secciones 4–9. No es una configuración ejecutable ni un JSON Schema. El maestro conserva su función de fuente principal; mantener ambos archivos coherentes en cada cambio técnico y registrar discrepancias y correcciones en el diario. La versión 0.1.29 es la del documento JSON, no una versión de software implementado.
 - `DIARIO_IA.md`: registro de futuras peticiones de desarrollo de software y trabajo técnico, sin historial retrospectivo.
+- `Revision_articulos_noticias_negativas_y_bolsa.docx`: documento de trabajo académico en la raíz; no es software ni fuente de datos empíricos y su gestión no se registra en el diario técnico.
 - `tmp/`: eliminado deliberadamente en T011. Los scripts de autoría documental que contenía se conservan solo en el historial de Git (`ad672f1`); eran herramientas de redacción de documentos, no implementación del análisis empírico.
 - `software/`: carpeta del software empírico, vacía tras el reinicio decidido en T011. Arquitectura vigente: solo dos archivos de código, `backend.py` y `frontend.py`, pendientes de crear; nada más (sin `scripts/`, `notebooks/`, `pyproject.toml`, `uv.lock` ni `README.md`). El esqueleto anterior (T009) y su entorno (T010) se eliminaron deliberadamente y quedan en el historial de Git (`ad672f1`).
 
@@ -159,9 +197,11 @@ El usuario establece SOLID como requisito del diseño del software. Su aplicaci�
 
 Se propone usar funciones para transformaciones sencillas, composición y clases o Protocol solo donde aporten claridad. Evitar abstracciones anticipadas. Documentar entradas, salidas, supuestos y ejemplos sigue siendo obligatorio para la explicabilidad; SOLID no explica por sí mismo las decisiones internas de FinBERT. Principios aceptados, contratos concretos y diseño detallado todavía pendientes; no hay código empírico cuya conformidad se haya verificado. Registro: T004 en el diario.
 
+**Estado T027.** Existen `software/backend.py` y `software/frontend.py`. El backend genera un manifiesto con diagnóstico y huella del artefacto. La apertura del frontend requiere resolver CustomTkinter 5.2.2 mediante uv. No hay datos descargados ni resultados empíricos.
+
 ## 13 Fuentes de referencia iniciales
 
-- Guía aportada: `C:/Users/hugoo/Downloads/Guía para la elaboración Trabajo Fin de Estudios 2026.pdf`.
+- Guía aportada: `Guía para la elaboración Trabajo Fin de Estudios 2026.pdf` (raíz de `TFM/`; excluida de Git).
 - FNSPID: https://arxiv.org/abs/2402.06698 y https://github.com/Zdong104/FNSPID_Financial_News_Dataset
 - Datos: https://huggingface.co/datasets/Zihan1004/FNSPID
 - Diccionario: https://sraf.nd.edu/loughranmcdonald-master-dictionary/
@@ -173,7 +213,7 @@ La lista es un punto de partida, no una revisión bibliográfica completa ni con
 
 ## 14 Siguiente paso y control de cambios
 
-Siguiente paso propuesto: crear los dos archivos del software según la arquitectura decidida (T011: `software/backend.py` y `software/frontend.py`, con dependencias inline PEP 723 ejecutables por `uv`, verificando el índice cu128 de PyTorch) y repetir la auditoría de acceso a FNSPID, antes de la auditoría sistemática (lectura por lotes de los CSV completos: cobertura, duplicados, calidad temporal y % de horas 00:00:00 en todo el conjunto), la elección del fichero de noticias principal y la descarga de `full_history.zip`. No ejecutar compras ni suscripciones sin una petición específica.
+Prioridad vigente (T018): resolver las decisiones D01–D11 al llegar a su etapa consumidora, antes de observar resultados que puedan condicionarlas; la tabla de 15.13 es orientativa y no exige cerrar toda la metodología la primera semana. Siguiente paso propuesto: crear los dos archivos del software según la arquitectura decidida (T011: `software/backend.py` y `software/frontend.py`, con dependencias inline PEP 723 ejecutables por `uv`, verificando el índice cu128 de PyTorch) y repetir la auditoría de acceso a FNSPID, antes de la auditoría sistemática (lectura por lotes de los CSV completos: cobertura, duplicados, calidad temporal y % de horas 00:00:00 en todo el conjunto), la elección del fichero de noticias principal y la descarga de `full_history.zip`. No ejecutar compras ni suscripciones sin una petición específica.
 
 M001 · 9 de noviembre de 2026 · Apertura del maestro con el alcance acordado. Las decisiones provisionales permanecen pendientes.
 
@@ -194,9 +234,43 @@ M008 · 10 de noviembre de 2026 · T010: entorno empírico fijado (uv 0.13.7, Py
 M009 · 11 de noviembre de 2026 · T011: reinicio del software por decisión del usuario (los árboles de `software/`, `output/` —incluido el borrador Word de la propuesta— y `tmp/` se eliminan deliberadamente; quedan en el historial de Git `ad672f1`) y decisión de arquitectura: el software completo son solo dos archivos en `software/` — `backend.py` (ejecución, con las responsabilidades de la sección 15 organizadas internamente) y `frontend.py` (presentación y explicación con CustomTkinter; punto de entrada `uv run software/frontend.py`) —, con la documentación aparte en la raíz y sin más archivos de código (`scripts/`, `notebooks/`, `pyproject.toml`, `uv.lock`, README); las dependencias se declaran inline (PEP 723) y `uv` las resuelve al ejecutar, sustituyendo el requisito de scripts y notebooks de T002 y el soporte de entorno de T010 (las versiones decididas permanecen como referencia). Secciones 12 y 15 (introducción, 15.2, 15.3, 15.4, 15.6, 15.7, 15.8, 15.10 y 15.11) actualizadas y `AGENTS.md` redefinido. El JSON pasa a 0.1.4: la sincronización 0.1.4 anunciada en M008 no llegó a guardarse en disco (el archivo seguía en 0.1.3) y se materializa ahora junto con los cambios de T011, con la huella SHA256 de la sección 15 recalculada. Sin datos ni resultados empíricos; la auditoría de acceso a FNSPID debe repetirse.
 
 
-## 15 Especificación técnica del software · versión revisada · T005–T008
+M010 · 12 de noviembre de 2026 · T016: revisión de coherencia del maestro con T011–T015. Se incorpora un resumen vigente; se corrigen referencias al borrador eliminado, la inspección parcial T010 y la versión del JSON; se alinean la tabla de etapas y las fases de cierre con la auditoría completa y la selección de tratamientos antes de DuckDB. Se identifica TOML como antecedente sustituido y se distingue arquitectura prevista de implementación. Se conservan los antecedentes y las decisiones metodológicas pendientes. JSON sincronizado a 0.1.13. No se implementa código ni se ejecuta auditoría empírica.
 
-Fecha: 9 de noviembre de 2026. Esta sección desarrolla el diseño técnico, no describe software ya construido. Son requisitos confirmados la ejecución íntegramente local, la arquitectura de dos archivos con la ejecución en `backend.py` y la presentación en `frontend.py` (T011), la modularidad, la explicabilidad y SOLID. El stack concreto, los contratos y la organización siguientes son propuestas técnicas de la IA para revisión. No se han instalado dependencias ni ejecutado el análisis empírico.
+M011 · 12 de noviembre de 2026 · T017: el usuario acepta ajustar el documento con todas las sugerencias presentadas. Se reformulan pregunta e hipótesis como asociación posterior, sin duración exacta; se adopta empresa–sesión de entrada; método principal prefijado y validación humana para evaluar límites; se acota frontend/auditoría y se condiciona Ridge al plazo. Se incorpora calendario relativo de 30 días y requisitos de dependencias de los puntos de entrada. JSON 0.1.14. Antecedentes sustituidos: pregunta sobre efecto «más potente y duradero», unidad empresa–fecha de noticias, selección del método principal por puntuación en la muestra lingüística y Ridge como componente secundario no condicionado al calendario. El editor amplio de excepciones queda como alcance futuro. Estimador, fórmulas de agregación, método principal concreto y población de sesiones permanecen pendientes; la aceptación de sugerencias no selecciona opciones que no se habían propuesto de forma concreta. No se registra retrospectivamente la revisión anterior ni se implementa software.
+
+M012 · 12 de noviembre de 2026 · T018: concreción minuciosa de contratos, API, estados, CSV, auditoría SQLite, tratamientos, esquema DuckDB, UI/CLI, pruebas y orden de construcción en 15.14–15.25. El usuario decide resolver pendientes según avance el código, sustituyendo cierres generales de primera semana por bloqueos por etapa. La IA concreta parámetros operativos y panel ancho, sin elegir fórmulas científicas ni estimador. JSON 0.1.15; sin implementación ni resultados empíricos.
+
+M013 · 12 de noviembre de 2026 · T019: revisión matemática y lógica previa a implementar; identidades de rendimientos y contraste verificadas con casos sintéticos. Se corrigen modo CSV estricto, disposición frente a procedencia, nullable de agregados y se detallan signos/escalas/covarianza, colinealidad, agregación, purga, MAE/F1 y hashes sin autorreferencia en 15.26. Se añaden V27–V36. JSON 0.1.16; inferencia y decisiones científicas siguen pendientes. Sin código de aplicación ni resultados empíricos.
+
+M014 · 12 de noviembre de 2026 · T020: corregidos los cuatro contratos de la revisión técnica. Inspección parcial, informe de impacto verificable, bloqueos temporales por operación y tanda de anotación explícita. Se añaden V37–V40 y se sincroniza el JSON 0.1.17.
+
+M015 · 12 de noviembre de 2026 · T021: auditoría con problemas priorizados y estrategias de mitigación razonadas. El usuario elige y confirma tras simular. El backend aplica, valida y publica en DuckDB. Casos V41–V44 y JSON 0.1.18.
+
+M016 · 12 de noviembre de 2026 · T022: revisión de calidad y casos límite de la auditoría. Se incorporan 15.18.1, V45–V52 y JSON 0.1.19.
+
+M017 · 12 de noviembre de 2026 · T023: corrección de coherencia documental y de configuración tras la revisión. Se actualiza el estado del diario a T023; la prioridad de la sección 14 se alinea con la resolución por etapas de T018; se aclara que `ROW_EXACT_DUPLICATE` compara contra otra fila registrada mediante el índice de hashes; se sincronizan las rutas de trabajo y `.gitignore` con 15.15; se corrige la ruta de la guía; se referencia el DOCX académico en el inventario; se asignan V01–V52 a las tareas P01–P12; y 15.26 se rotula T019–T022. JSON 0.1.20 con nueva huella. Sin implementación ni resultados empíricos.
+
+M018 · 13 de noviembre de 2026 · T025: corrección de los cinco hallazgos de T024. Se definen encadenamiento y publicación de revisiones, evaluación humana, incidencias por periodo y pruebas de corte temporal. Se alinea el calendario con los bloqueos por etapa. JSON 0.1.21. D05 se mantiene pendiente.
+
+M019 · 13 de noviembre de 2026 · T027: inicio de P01 en dos archivos. Diagnóstico y verificación de contratos ejecutados con Python 3.14.7 y uv 0.11.32 disponibles localmente. Apertura del frontend pendiente por acceso a PyPI. JSON 0.1.22.
+
+M020 · 13 de noviembre de 2026 · T028: P02 iniciado en backend.py. Adquisición por huella, inspección muestral y lector estricto verificados con datos sintéticos. D01, D02 para auditoría completa y extracción ZIP pendientes. JSON 0.1.23.
+
+M021 — 13 de noviembre de 2026 — T030: se corrigen los cuatro fallos de T029 en P02 y se añaden comprobaciones sintéticas. JSON 0.1.24.
+
+M022 — 13 de noviembre de 2026 — T032: corrección y pruebas de los tres hallazgos de T031. JSON 0.1.25.
+
+M023 — 13 de noviembre de 2026 — T033: implementación inicial de auditoría SQLite y CLI. JSON 0.1.26.
+
+M024 — 13 de noviembre de 2026 — T035: corrección de los cinco hallazgos de T034. JSON 0.1.27.
+
+M025 — 13 de noviembre de 2026 — T037: corrección de los cuatro hallazgos de T036. JSON 0.1.28.
+
+M026 — 13 de noviembre de 2026 — T039: corrección de los dos hallazgos de T038. JSON 0.1.29.
+
+## 15 Especificación técnica del software · versión revisada · T005–T028
+
+Apertura: 9 de noviembre de 2026. Última revisión documental: 12 de noviembre de 2026 (T023). Esta sección desarrolla el diseño técnico, no describe software ya construido. Son requisitos confirmados la ejecución íntegramente local, la arquitectura de dos archivos con la ejecución en `backend.py` y la presentación en `frontend.py` (T011), la modularidad, la explicabilidad y SOLID. Las decisiones expresas T011–T015 prevalecen sobre las propuestas históricas: dos archivos, DuckDB para datos depurados, auditoría completa y selección de tratamientos desde el frontend. Los detalles identificados como propuestas o pendientes no se consideran aprobados. El entorno T010 fue instalado y posteriormente eliminado en T011; no hay implementación empírica actual ni análisis ejecutado.
 
 Aclaración T011 (11 de noviembre de 2026): el usuario decide reiniciar el software desde cero (el esqueleto T009–T010 se elimina deliberadamente; historial en el commit `ad672f1`) y fija la organización en dos archivos dentro de `software/`: `backend.py` para la ejecución de toda la lógica científica, con las responsabilidades de esta sección organizadas internamente, y `frontend.py` para la presentación y explicación con CustomTkinter (punto de entrada `uv run software/frontend.py`). El software completo son solo esos dos archivos; no habrá `scripts/`, `notebooks/`, `pyproject.toml`, `uv.lock` ni README, y las dependencias se declararán inline (PEP 723) dentro de cada archivo. La ejecución reside en `backend.py` y los resultados se muestran en `frontend.py`; este requisito sustituye al de scripts y notebooks confirmado en T002 y al soporte de entorno por `pyproject.toml`/`uv.lock` de T010. La documentación del proyecto vive aparte, en la raíz de `TFM/`. La decisión es de arquitectura, no un estado implementado.
 
@@ -213,7 +287,7 @@ Se priorizan comprensión, trazabilidad y corrección temporal. No se requiere s
 | Lenguaje | Python | Ecosistema común para datos, FinBERT y estadística; versión por comprobar y fijar |
 | Entorno | uv con dependencias inline (PEP 723) en los propios archivos | Sin `pyproject.toml` ni `uv.lock` (T011); `uv` resuelve el entorno desde los encabezados de `backend.py` y `frontend.py`; verificación del índice cu128 pendiente |
 | Interfaz del frontend | CustomTkinter | Presentación y explicación en `software/frontend.py` (decidido en T011); punto de entrada `uv run software/frontend.py` |
-| Datos tabulares | pandas y PyArrow | Claridad y compatibilidad con bibliotecas; Parquet para tablas procesadas |
+| Datos tabulares | pandas y PyArrow | Claridad y compatibilidad con bibliotecas; DuckDB para datos depurados de FNSPID (T012) |
 | Cálculo numérico | NumPy | Operaciones y gestión de aleatoriedad cuando proceda |
 | Sentimiento contextual | Transformers y PyTorch | Inferencia con `ProsusAI/finbert`; revisión exacta y tokenizer pendientes |
 | Panel y contrastes | linearmodels y statsmodels | Candidatos; elegir implementación tras cerrar estimador e inferencia |
@@ -230,6 +304,8 @@ Aclaración T010 (10 de noviembre de 2026): el entorno está instalado y fijado 
 Aclaración T011 (11 de noviembre de 2026): la instalación descrita arriba se eliminó deliberadamente con el reinicio del software, y el soporte de `pyproject.toml`, `uv.lock` y `.venv` queda sustituido por dependencias inline (PEP 723) declaradas en los encabezados de `backend.py` y `frontend.py`, que `uv` lee y resuelve al ejecutar. Las versiones decididas en T010 permanecen como referencia para esos metadatos; trasladar a ellos el índice cu128 de PyTorch y verificar que `uv` lo aplica queda pendiente.
 
 Comprobar sistema operativo, Python disponible, CPU, RAM, GPU y controlador antes de fijar PyTorch y la aceleración. No asumir que disponer de un PC potente implica compatibilidad CUDA. Mantener ejecución por CPU como alternativa local. Las descargas iniciales de datos y pesos no implican procesamiento en la nube; registrar origen y licencia antes de utilizarlos.
+
+Ajuste T017: cada punto de entrada ejecutado con uv declarará todas las dependencias necesarias para su ejecución, incluidas las del backend importado por el frontend. No asumir que importar backend.py combina automáticamente sus metadatos PEP 723 con los del frontend. Verificar una ejecución mínima desde frontend y otra desde backend; mantener coherentes sus versiones comunes y comprobar el índice de PyTorch. Registrar las versiones efectivamente resueltas, también transitivas, en el manifiesto. Los encabezados y las versiones históricas, sin ejecución, no certifican compatibilidad ni reproducción del entorno.
 
 ### 15.3 Organización propuesta
 
@@ -249,7 +325,7 @@ TFM/
     └── frontend.py        # presentación y explicación con CustomTkinter
 ```
 
-No existe esqueleto en disco tras el reinicio (T011); el árbol anterior T009 queda en el historial de Git (`ad672f1`) y no debe restaurarse sin petición expresa. En `software/` solo existen los dos archivos de código: nada de `scripts/`, `notebooks/`, `configs/`, `tests/`, `pyproject.toml`, `uv.lock` ni `README.md`. Los datos y productos de las ejecuciones (descargas, tablas, figuras, manifiestos) se guardarán en carpetas de trabajo separadas del código, creadas en ejecución; su ubicación exacta se decidirá al implementar y se documentará. Datos, pesos, cachés y salidas voluminosas no se incorporarán automáticamente a Git; las reglas concretas de exclusión y conservación se fijarán al preparar el repositorio.
+No existe esqueleto en disco tras el reinicio (T011); el árbol anterior T009 queda en el historial de Git (`ad672f1`) y no debe restaurarse sin petición expresa. Cuando se implemente, `software/` contendrá únicamente los dos archivos de código: nada de `scripts/`, `notebooks/`, `configs/`, `tests/`, `pyproject.toml`, `uv.lock` ni `README.md`. Los datos y productos de las ejecuciones (descargas, tablas, figuras, manifiestos) se guardarán en carpetas de trabajo separadas del código, creadas en ejecución; su ubicación operativa inicial se concreta en 15.15 (`<raiz>/trabajo/` y `output/runs/`), configurable y registrada. Datos, pesos, cachés y salidas voluminosas no se incorporarán automáticamente a Git; las reglas concretas de exclusión y conservación se concretan en 15.15 y en `.gitignore`.
 
 ### 15.4 Responsabilidades y dependencias
 
@@ -280,8 +356,8 @@ Los nombres siguientes son internos y provisionales; no se atribuyen al esquema 
 | Asignaciones | Una pareja `news_id`–empresa | Identificador estable de empresa, ticker observado y origen de asignación |
 | Precios | Empresa–sesión | Apertura, cierre, volumen y política de ajustes |
 | Sentimiento | `news_id`–empresa–sistema–revisión | Etiqueta, puntuaciones nativas, incidencias y metadatos de ejecución |
-| Agregados | Empresa–fecha de noticias–sistema | Intensidad positiva y negativa, neutralidad y recuentos |
-| Panel | Empresa–fecha de noticias–sistema | Sesiones de inicio y fin, variables explicativas, controles y objetivos |
+| Agregados | Empresa–sesión de entrada–sistema | Intensidad positiva y negativa, neutralidad y recuentos |
+| Panel | Empresa–sesión de entrada–sistema | Sesiones de inicio y fin, variables explicativas, controles y objetivos |
 | Etiquetas humanas | Noticia–empresa–evaluador | Etiqueta, versión de instrucciones y resolución posterior separada |
 
 La identidad de empresa se distingue del ticker para tratar cambios de símbolo. La política de deduplicación y el alcance de los identificadores se fijarán tras la auditoría; un hash detecta coincidencias bajo una regla concreta, no garantiza equivalencia editorial. No eliminar como duplicado un vínculo válido de una noticia con otra empresa.
@@ -290,31 +366,60 @@ Una llamada común de sentimiento recibirá registros identificados y devolverá
 
 Aclaración T007 sobre claves: las claves de la tabla anterior identifican filas dentro de un artefacto y una configuración únicos. Para concatenar ejecuciones se deberá incluir `dataset_id`, revisión de medición y `run_id` según proceda; nunca sobrescribir o unir agregados de distintas revisiones solo por empresa, fecha y sistema. Las etiquetas conservarán versión del protocolo y ronda de anotación, con adjudicación separada de las etiquetas originales. Para precios de mercado se requiere además un identificador de referencia; no tratarlos como una empresa de la muestra sin distinguirlos. Los tipos, nulos y unidades siguen pendientes de concretar tras inspección del esquema real.
 
+Ajuste T017: la clave de agregados y panel usa sesión de entrada, no fecha original de noticia. Conservar una relación trazable de cada noticia con su agregación. Concreción T018: formato ancho para objetivos según 15.20; sustituye la alternativa técnica ancho/largo. Las mediciones de los dos sistemas se analizan por separado, sin duplicar el tamaño muestral efectivo. La población de sesiones con noticias frente a todas las elegibles sigue pendiente de decisión explícita.
+
 ### 15.6 Flujo de ejecución y productos
 
 Las etapas residen en `backend.py` y las coordina su bloque `ejecucion`; `frontend.py` permite lanzarlas y mostrar sus productos. Cada etapa deberá poder ejecutarse por separado con configuración explícita y entradas identificadas. No hay scripts ni notebooks (T011).
 
+Decisión del usuario (T012): descargar y conservar los CSV originales de FNSPID, depurarlos y cargar los datos validados en una base local DuckDB. El esquema y las reglas detalladas de depuración quedan pendientes de la auditoría.
+
+Precisión del usuario (T012): 1) descargar los datos y conservar los originales; 2) procesarlos, incluyendo detección y tratamiento documentado de valores ausentes (NaN, nulos o campos vacíos) y valores atípicos (outliers); 3) cargar los datos validados en DuckDB. Las reglas por variable se definirán tras la auditoría. La detección de un valor atípico no implica su exclusión automática.
+
+Diseño de auditoría aceptado por el usuario (T012): descarga y conservación de los originales → auditoría → depuración documentada → carga de datos validados en DuckDB. La auditoría empieza con una inspección muestral y continúa con un recuento por lotes sobre los CSV completos. Incluye integridad, calidad temporal y textual, valores ausentes, duplicados y republicaciones, cobertura y atípicos. La revisión manual combina una muestra aleatoria reproducible por año y fuente con una muestra dirigida de incidencias. El informe recoge recuentos, porcentajes, ejemplos trazables y el impacto previsto de las reglas de depuración. Las reglas concretas quedan pendientes de la auditoría.
+
+Diseño del módulo de auditoría aprobado por el usuario (T013): auditar_noticias() en backend.py recibe el CSV local original, la carpeta de salida y una semilla. Se podrá invocar desde consola y desde el frontend. Tendrá un modo de inspección muestral y un modo completo por lotes. Un índice temporal en disco permitirá detectar duplicados exactos entre lotes; las posibles republicaciones se revisarán por separado sobre candidatos acotados por fecha y empresa. Las horas 00:00:00 y los picos de volumen se marcarán para revisión. El módulo generará informe_auditoria.json con la huella del original, recuentos y denominadores, y CSV trazables con una muestra aleatoria reproducible por año y fuente y otra dirigida a incidencias. La prueba de aceptación usará un CSV sintético con un duplicado entre lotes, una fecha inválida, una hora 00:00:00 y un titular vacío. Verificará el cuadre de registros interpretados e ilegibles, la coexistencia de incidencias por fila y la reproducibilidad de las muestras.
+
+Aclaración del usuario (T013): la auditoría debe revisar todos los registros del CSV original. La inspección muestral es preliminar y las muestras sirven para la revisión manual. El recorrido automatizado por lotes debe llegar al final del fichero y cuadrar los registros interpretados e ilegibles antes de declarar la auditoría completa. La prueba de aceptación incluirá incidencias en el último lote y un duplicado entre el primero y el último.
+
+**Controles de auditoría incorporados por decisión del usuario (T013)**
+
+- Integridad y recorrido completo: registrar fuente, versión, tamaño, SHA-256, esquema, codificación, configuración de lectura, llegada al final y cuadre entre registros interpretados e ilegibles. Si un error impide delimitar registros, localizar el tramo y declarar su cobertura no verificable.
+- Validez por campo: medir ausencias, valores inválidos y formatos inesperados por columna, incluidos titulares vacíos, cuerpos ausentes, fechas inválidas y tickers sin identificar. Separar filas afectadas de incidencias, con denominadores explícitos.
+- Disponibilidad temporal: conservar los valores originales y distinguir fechas sin hora, medianoche ambigua, zona explícita o desconocida y posibles fechas de actualización. Cuantificar qué registros permiten asignar sesión con las reglas del estudio, cuáles dependen de supuestos y cuáles carecen de fecha utilizable.
+- Identidad y vinculación: distinguir filas idénticas, noticias repetidas, posibles republicaciones y vínculos legítimos con varios tickers. Comprobar la vigencia histórica del ticker cuando haya referencia disponible y revisar en una muestra si la empresa es protagonista o solo aparece mencionada. Documentar criterios, alcance y número de candidatos o casos revisados.
+- Cobertura y sesgos: medir volumen, ausencias, calidad, concentración, picos y huecos por empresa, fuente y periodo. Distinguir ausencia de noticias y falta de cobertura cuando la evidencia permita hacerlo y registrar los casos indeterminados.
+- Calidad textual y atípicos: detectar HTML residual, errores de codificación, posibles truncamientos y longitudes extremas. Revisar el contexto y origen de los picos antes de decidir su tratamiento.
+- Impacto de las reglas: simular, por separado y en conjunto, cuántas filas se conservarían, marcarían o excluirían. Mostrar la pérdida de cobertura por empresa, fuente y año, incluida la sensibilidad a las reglas de horas ambiguas.
+- Cierre y aptitud: aplicar los controles deterministas a todos los registros y documentar el alcance de las revisiones por muestra o candidatos. Exigir cuadre, denominadores explícitos, ejemplos trazables y reproducibilidad al variar el tamaño de lote. Informar por separado del estado de la auditoría y de la aptitud para medir sentimiento y asignar sesión de mercado.
+
 | Etapa | Bloque en `backend.py` | Producto y condición para avanzar |
 |---|---|---|
 | 0. Entorno | `ejecucion` | Inventario de versiones y recursos, sin secretos ni identificadores personales innecesarios |
-| 1. Auditoría | `datos` y `validacion` | Cobertura, licencia, calidad temporal y reporte de incidencias sobre una muestra |
-| 2. Preparación | `datos` | Noticias, asignaciones y precios normalizados; muestra y exclusiones documentadas |
+| 1. Auditoría | `datos` y `validacion` | Original descargado y conservado; licencia revisada y recorrido completo por lotes con cuadre, cobertura y reporte de incidencias (T013). Las muestras complementan la revisión manual |
+| 2. Preparación | `datos` y `validacion` | Selección de tratamientos desde el frontend (T015), depuración documentada y carga de datos validados en DuckDB; muestra, reglas y exclusiones trazables |
 | 3. Sentimiento | `sentimiento` | Salidas de ambos métodos sobre las mismas claves de entrada |
-| 4. Validación humana | `validacion` y `analisis` | Métricas y errores una vez disponibles etiquetas independientes; selección lingüística del método principal |
+| 4. Validación humana | `validacion` y `analisis` | Métricas y errores sobre etiquetas independientes; evaluación del método principal prefijado y de su alternativa, sin selección retrospectiva (T017) |
 | 5. Panel | `calendario` y `variables` | Ventanas, agregados, controles y objetivos con trazabilidad temporal |
 | 6. Inferencia | `analisis` | Coeficientes, intervalos, contraste directo y robustez, tras fijar inferencia |
-| 7. Predicción | `analisis` | MAE y diferencias respecto a referencia por horizonte sobre fechas comunes |
+| 7. Predicción, condicionada al plazo | `analisis` | Solo si se cumple 15.13: MAE y diferencias respecto a referencia por horizonte sobre fechas comunes |
 | 8. Presentación | `graficos` y `frontend.py` | Tablas, figuras y vistas vinculadas a ejecuciones completas |
 
 La muestra para etiquetar se podrá preparar tras la limpieza, antes de mostrar salidas de los sistemas a los evaluadores. Ejecutar inferencia solo cuando las reglas de medición y de análisis estén fijadas. No escoger el método principal por su asociación bursátil.
 
-Definir expresamente el tratamiento de noticias de fin de semana y festivos: varias fechas pueden compartir apertura de entrada. El diseño conservará la fecha original y hará visible esta situación; la regla de agrupación o dependencia se cerrará antes de crear el panel definitivo. Para rendimientos a 1 y 20 sesiones, usar apertura de entrada y cierres correspondientes con ajustes compatibles; no mezclar apertura sin ajustar con cierre ajustado. Excluir o marcar ventanas incompletas con motivo explícito, sin inventar precios.
+Definir expresamente el tratamiento de noticias de fin de semana y festivos: varias fechas pueden compartir apertura de entrada. El diseño conservará la fecha original y agregará las noticias que compartan apertura en una observación empresa–sesión (T017); la regla temporal exacta se cerrará antes del panel definitivo. Para rendimientos a 1 y 20 sesiones, usar apertura de entrada y cierres correspondientes con ajustes compatibles; no mezclar apertura sin ajustar con cierre ajustado. Excluir o marcar ventanas incompletas con motivo explícito, sin inventar precios.
 
-Aclaración T007: conservar fecha/hora original, zona horaria conocida y precisión de origen. No interpretar 00:00:00 como una hora real ni asignar UTC a una fecha sin zona conocida. La regla de disponibilidad y conversión al calendario del mercado deberá cerrarse antes del panel. Mantener una rejilla empresa–fecha elegible para representar ausencia de noticias; una tabla creada solo a partir de noticias no permite observar esas ausencias. El calendario de fechas elegibles y la agrupación de fechas que comparten apertura siguen pendientes; no completar intensidades ausentes con cero sin distinguir falta de cobertura, ausencia de noticias y fallo de puntuación. Ambos métodos y las tres variantes Ridge usarán una muestra común documentada; los fallos o exclusiones de un método deberán reflejarse en el conteo de esa muestra.
+Aclaración T007: conservar fecha/hora original, zona horaria conocida y precisión de origen. No interpretar 00:00:00 como una hora real ni asignar UTC a una fecha sin zona conocida. La regla de disponibilidad y conversión al calendario del mercado deberá cerrarse antes del panel. Mantener una rejilla empresa–fecha elegible para representar ausencia de noticias; una tabla creada solo a partir de noticias no permite observar esas ausencias. El calendario y la población de fechas elegibles siguen pendientes; la agrupación de fechas que comparten apertura queda decidida en T017; no completar intensidades ausentes con cero sin distinguir falta de cobertura, ausencia de noticias y fallo de puntuación. Ambos métodos y las tres variantes Ridge usarán una muestra común documentada; los fallos o exclusiones de un método deberán reflejarse en el conteo de esa muestra.
+
+Decisión del usuario (T015): descarga y conservación del original → auditoría → selección del tratamiento de incidencias en el frontend → depuración conforme a las decisiones seleccionadas → carga de datos validados en DuckDB.
+
+Alcance para un mes (T017): mantener el recorrido automatizado completo del original, cuadre, ausencias, fechas, calidad textual, duplicados exactos entre lotes, cobertura e informes. La revisión semántica y contextual usa muestras o candidatos y declara su cobertura. Auditar todos los registros no implica interpretar manualmente cada incidencia ni calcular sentimiento en todo FNSPID: este se limita a la muestra analítica seleccionada por criterios previos de disponibilidad, nunca por rendimientos.
+
+Quedan aplazadas la búsqueda exhaustiva de duplicados semánticos y la resolución automática de toda la identidad histórica; conservar controles disponibles, incidencias y casos indeterminados. Los extremos no se eliminan automáticamente: una noticia o rentabilidad extraordinaria puede formar parte del fenómeno. Las exclusiones requieren motivo y regla previa, sin seleccionar para favorecer las hipótesis.
 
 ### 15.7 Configuración, ejecuciones y reproducibilidad
 
-Propuesta: configuración TOML versionada con rutas relativas a la raíz del proyecto, fuentes, empresas, periodo, calendario, reglas de limpieza, versión del diccionario, revisión del checkpoint, lotes, dispositivo, semillas, controles y particiones. Los valores metodológicos pendientes permanecerán declarados como pendientes, sin introducir valores por defecto que parezcan decisiones aceptadas. Validar la configuración antes de ejecutar.
+Antecedente sustituido por T011: se propuso configuración TOML versionada con rutas relativas a la raíz del proyecto, fuentes, empresas, periodo, calendario, reglas de limpieza, versión del diccionario, revisión del checkpoint, lotes, dispositivo, semillas, controles y particiones. Los valores metodológicos pendientes permanecerán declarados como pendientes, sin introducir valores por defecto que parezcan decisiones aceptadas. Validar la configuración antes de ejecutar.
 
 Aclaración T011 (11 de noviembre de 2026): sin archivo de configuración aparte. La configuración se definirá dentro de `backend.py` (constantes y funciones documentadas) o se proporcionará desde `frontend.py`, y cada ejecución registrará la configuración efectiva en su manifiesto. Se mantiene la exigencia de no introducir valores por defecto que parezcan decisiones aceptadas y de validar la configuración antes de ejecutar.
 
@@ -331,6 +436,27 @@ Decisión T011 (11 de noviembre de 2026): el recorrido explicativo que antes se 
 El recorrido presentará, por cada tema, pregunta, entradas y procedencia, método y supuestos, ejemplo concreto, resultados y comprobaciones, interpretación y límites. Los pasos costosos se ejecutan en `backend.py`; `frontend.py` los lanza y examina sus productos.
 
 Los ejemplos seguirán titulares desde origen hasta puntuación y agregación; después mostrarán cómo esas observaciones entran en el panel. No atribuir una predicción individual al modelo de regresión de forma causal. Mostrar desacuerdos, ausencias y errores junto a ejemplos correctos; no seleccionar únicamente casos que favorezcan un sistema. Las conclusiones permanecerán pendientes hasta revisar resultados reales.
+
+**Vista de auditoría en el frontend (T014)**
+
+Por petición del usuario, frontend.py mostrará la ejecución de la auditoría y sus resultados detallados. Diseño propuesto por la IA:
+
+- Ejecución: seleccionar el CSV y la carpeta de salida, lanzar inspección o auditoría completa, y mostrar progreso, registros leídos, estado final y errores. Permitir abrir informes guardados.
+- Resumen: fuente, huella, modo, alcance, totales reconciliados y denominadores. Mostrar por separado el estado de la auditoría y la aptitud para medir sentimiento o asignar sesión bursátil.
+- Detalle: tablas filtrables por empresa, fuente, periodo y tipo de incidencia cuando el informe contenga esos desgloses. Mostrar integridad, ausencias, fechas ambiguas, duplicados, posibles republicaciones, vínculos con empresas, cobertura, calidad textual y atípicos. Distinguir métricas exhaustivas, revisiones por muestra y comprobaciones pendientes.
+- Evidencia e impacto: consultar las muestras aleatoria y dirigida con sus referencias al original, mostrar el efecto individual y combinado de las reglas y dar acceso a los informes JSON y CSV generados.
+- Responsabilidades: backend.py calcula métricas, progreso e impacto; frontend.py presenta sus resultados en CustomTkinter. La interfaz consulta resultados resumidos y páginas de ejemplos para mantener la respuesta durante el procesamiento.
+
+**Selección de tratamientos tras la auditoría (T015)**
+
+El usuario requiere que el frontend ofrezca opciones para decidir qué hacer con cada tipo de incidencia y con casos concretos. Diseño propuesto por la IA:
+
+- Mostrar recuentos, ejemplos y referencias al CSV. Permitir una regla por tipo de incidencia y excepciones por registro o grupo. Señalar conflictos cuando una fila tenga varias incidencias.
+- Ofrecer acciones según el caso: conservar y marcar huecos de cobertura; conservar o excluir del análisis de sentimiento un titular ausente; mantener, agrupar o retirar copias exactas del conjunto analítico; revisar posibles republicaciones y conservar las asociaciones legítimas con varias empresas; marcar horas ambiguas o excluirlas de análisis que requieran hora; revisar valores extremos antes de decidir su tratamiento.
+- Previsualizar los efectos individuales y combinados con recuentos de registros conservados, marcados y excluidos, y cambios de cobertura por empresa, fuente y periodo. Mostrar decisiones pendientes antes de aplicar el plan.
+- Guardar las reglas y excepciones confirmadas junto con la referencia y huella de la auditoría. El backend calcula el impacto y aplica las decisiones. El frontend permite seleccionarlas y revisar sus efectos.
+
+Prioridad vigente T017: para la entrega de un mes, el frontend permitirá ejecutar auditoría, consultar resumen y detalle filtrable, ver ejemplos trazables, elegir reglas por tipo de incidencia, previsualizar su impacto y guardar las decisiones aplicadas. Quedan aplazados el editor sofisticado de excepciones individuales, el acabado visual y las opciones avanzadas. Las propuestas T015 anteriores se conservan como antecedente de alcance ampliado; no obligan a revisar manualmente cada caso ni a construir ese editor en el primer mes. Los conflictos sin regla válida se señalan como pendientes y no se resuelven silenciosamente. Al día 14, si falta un panel validado, simplificar interfaz sin perder informes ni trazabilidad.
 
 ### 15.9 Explicabilidad en tres niveles
 
@@ -357,16 +483,18 @@ Todo truncamiento, descarte o transformación relevante deberá ser observable. 
 
 Son criterios de pruebas futuras, no comprobaciones ya superadas. Priorizar los riesgos de alineación, fuga de información, escalas y uniones frente a pruebas que solo reproduzcan el código.
 
+Comprobaciones adicionales T017: noticias de sábado y domingo que comparten apertura producen una sola unidad empresa–sesión; la trazabilidad permite recuperar sus noticias; las escalas e incrementos del contraste coinciden con el protocolo; la prueba de comprensión humana no se mezcla con la evaluación; ambos puntos de entrada resuelven sus dependencias reales. Todas estas comprobaciones están pendientes de ejecución.
+
 ### 15.11 Fases y condiciones de cierre
 
 1. Cerrar diseño y stack; comprobar entorno local. Entregable: configuración de dependencias fijada, instrucciones y diagnóstico de compatibilidad.
-2. Auditar una muestra y su licencia. Entregable: cobertura, incidencias y decisiones de muestra y precios justificadas, antes de descargar o procesar innecesariamente todo el conjunto.
+2. Verificar acceso y licencia, descargar y conservar el original, y auditar todos sus registros por lotes (T012–T013). La inspección muestral es preliminar, no cierra la auditoría. Entregable: recorrido completo y cuadre verificable, incidencias y cobertura; selección de tratamientos en el frontend, depuración documentada y carga validada en DuckDB (T015).
 3. Implementar preparación, calendario y sentimiento. Entregable: salidas trazables sobre una muestra común y comprobaciones críticas superadas.
-4. Obtener validación humana y fijar medición. Entregable: etiquetas, acuerdo, errores y criterio de medida principal sin consultar asociaciones bursátiles.
-5. Cerrar inferencia, controles, multiplicidad y particiones. Entregable: especificación versionada antes de examinar resultados de hipótesis y prueba predictiva.
+4. Evaluar la medición prefijada mediante validación humana independiente. Entregable: etiquetas, acuerdo y errores; método principal fijado previamente (T017).
+5. Comprobar antes de ejecutar que inferencia, controles y multiplicidad se han fijado al llegar a esta etapa (T018); cerrar también particiones si se activa Ridge. Entregable: especificación versionada antes de examinar resultados de hipótesis y prueba predictiva. La numeración organiza responsabilidades, no retrasa estas decisiones hasta después de la validación humana.
 6. Ejecutar y explicar. Entregable: ejecuciones identificadas, resultados completos, recorrido explicativo del frontend y registro de limitaciones y desviaciones.
 
-Pendientes que impiden cerrar toda la especificación: hardware y versiones; licencia y acceso real a datos; empresas y periodo; calendario y reglas de fechas no bursátiles; referencia de mercado y ajustes; diccionario y checkpoint exactos; negación, agregación y comparabilidad de intensidades; disponibilidad del segundo evaluador; estimador e inferencia con unas diez empresas y ventanas solapadas; controles, particiones y multiplicidad. Ninguno se presenta como resuelto por esta redacción.
+Pendientes que impiden cerrar toda la especificación: revalidar la compatibilidad del entorno con dependencias inline a partir de la referencia histórica T010; licencia y acceso real a datos; empresas y periodo; calendario y reglas de fechas no bursátiles; referencia de mercado y ajustes; diccionario y checkpoint exactos; negación, agregación y comparabilidad de intensidades; disponibilidad del segundo evaluador; estimador e inferencia con unas diez empresas y ventanas solapadas; controles, particiones y multiplicidad. Ninguno se presenta como resuelto por esta redacción.
 
 ### 15.12 Revisión técnica documental · T007 · 9 de noviembre de 2026
 
@@ -385,7 +513,533 @@ No se certifica ausencia de errores ni compatibilidad del stack: no hay datos au
 
 La revisión independiente confirma además tres decisiones de contrato por cerrar: Panel en formato ancho con objetivos diferenciados o largo con horizonte en la clave; población de filas y ponderación cuando varias fechas comparten apertura, para evitar ponderar accidentalmente más un mismo evento; y política Ridge de intercepto, codificación de empresa y reentrenamiento final. La elección de alpha por variante y horizonte y cualquier reajuste con entrenamiento más validación deberán quedar fijados antes de acceder a prueba, preservando la purga temporal correspondiente. No se selecciona ninguna de estas alternativas mediante esta revisión.
 
+Actualización T017: de los pendientes históricos del párrafo anterior, queda resuelta la agrupación de fechas que comparten apertura: una observación empresa–sesión de entrada. Antecedente T017: seguían pendientes formato de objetivos, población de sesiones y decisiones Ridge. Actualización T018: formato ancho definido técnicamente en 15.20; población de sesiones y decisiones Ridge continúan pendientes, estas últimas solo si se activa el componente secundario. La auditoría completa no garantiza por sí sola aptitud de los datos para la investigación.
 
+### 15.13 Alcance y calendario de un mes · T017
+
+Actualización T018: por decisión del usuario, los pendientes se resuelven según avance la implementación, antes de su etapa consumidora. La tabla temporal es orientativa y no obliga a cerrar toda la metodología la primera semana; prevalece D01–D11 de 15.14.
+
+Ajuste aceptado el 12 de noviembre de 2026 mediante «ajusta con todas estas sugerencias». Objetivo: TFM defendible con análisis principal reproducible, validación lingüística, auditoría completa y frontend funcional acotado. La entrega no depende de confirmar las hipótesis. Se mantiene ejecución local y arquitectura de dos archivos.
+
+El calendario expresa días relativos desde el inicio efectivo del trabajo, no una fecha de inicio o entrega ya confirmada. Supone dedicación regular, acceso a datos utilizables y segundo evaluador disponible. Horas semanales, número efectivo de participantes, fecha de inicio y plazo académico exacto siguen sin confirmar; no se garantiza la terminación por esta planificación.
+
+| Plazo | Entregable verificable | Condición de avance |
+|---|---|---|
+| Días 1–7 | Entorno ejecutable, acceso y condiciones de uso revisados, auditoría determinista completa, muestra provisional, precios y ventanas viables | Verificar acceso, cobertura y viabilidad de las ventanas. Resolver solo las decisiones que consuma el trabajo de esta etapa y comprobar temprano la disponibilidad de los evaluadores |
+| Días 8–14 | Datos depurados en DuckDB, puntuaciones de ambos métodos, anotación humana y panel validado | Ejecución pequeña completa y trazable; comprobaciones críticas superadas |
+| Días 15–21 | Análisis principal, intervalos, robustez acotada y tablas definitivas | Decisiones congeladas; ninguna búsqueda de variantes por significación; Ridge solo si queda capacidad tras lo esencial |
+| Días 22–26 | Memoria integrada, discusión, figuras y limitaciones | No añadir funcionalidades; introducción y metodología redactándose desde la primera semana |
+| Días 27–30 | Reproducción final, correcciones y preparación de defensa | Reservar margen para fallos; no iniciar desarrollos nuevos |
+
+Reglas de reducción de alcance: si al día 7 no hay datos/ventanas viables o no puede justificarse la medición o inferencia, revisar muestra, fuente o alcance antes de producir resultados; no improvisar datos ni declarar auditoría completa si no hay cuadre verificable. Si al día 14 falta un panel validado, aplazar Ridge y las funciones avanzadas del frontend. Incluso con panel validado, Ridge no debe desplazar el análisis principal o la redacción. La exclusión por plazo no depende de resultados predictivos.
+
+No se rebajan para cumplir el calendario la alineación temporal, la validación humana, el tratamiento de dependencia, la conservación de originales ni la trazabilidad. Si falta el segundo evaluador o un requisito científico esencial, declarar el bloqueo y revisar el alcance con el usuario/tutor; no sustituir una revisión independiente por etiquetas automáticas o por precios posteriores.
+
+Fuentes técnicas de apoyo: tarjeta oficial de ProsusAI/finbert (https://huggingface.co/ProsusAI/finbert), documentación de scripts de uv (https://docs.astral.sh/uv/guides/scripts/) y Petersen, Estimating Standard Errors in Finance Panel Data Sets: Comparing Approaches (https://www.nber.org/papers/w11280). Su consulta no constituye una prueba del entorno ni una auditoría del dataset.
+
+### 15.14 Guía del agente y decisiones progresivas · T018
+
+Leer AGENTS.md, secciones 1–9, 15.13 y 15.14–15.25 antes de implementar. Esta guía concreta contratos y entregables; no describe software existente. Las elecciones operativas siguientes son propuestas de implementación concretadas por la IA bajo la petición de desarrollar minuciosamente las especificaciones. Las decisiones científicas no resueltas siguen pendientes y no reciben valores por defecto.
+
+**Decisión del usuario:** «las resolvemos segun avance la implementacion del codigo». Resolver cada pendiente al llegar a su etapa consumidora y antes de observar resultados que pudieran condicionar la decisión. Sustituye la obligación de cerrar toda la metodología durante la primera semana. La descarga y la auditoría no esperan al estimador. Cuando una decisión bloquee, presentar evidencia, alternativas y consecuencias, registrar la elección y continuar; mientras se responde pueden avanzar tareas independientes.
+
+| ID | Decisión | Bloquea | Trabajo independiente permitido |
+|---|---|---|---|
+| D01 | Fichero, revisión y condiciones de uso | Adquisición/uso de fuente no identificada | Adaptador y fixtures |
+| D02 | Codificación, dialecto y mapeo real | Auditoría completa del archivo | Inspección preliminar |
+| D03 | Tratamientos y conflictos | Publicación depurada | Auditoría y simulación |
+| D04 | Empresas, periodo y población de sesiones | Panel definitivo | Cobertura y almacenamiento válido |
+| D05 | Calendario, zonas y disponibilidad | Asignación definitiva a sesiones | Diagnóstico temporal |
+| D06 | Precios, benchmark, ajustes y tipo de retorno | Objetivos bursátiles | Auditoría de precios |
+| D07 | Revisiones de modelos, tokenización, negación y multiempresa | Puntuación oficial | Adaptadores y pruebas |
+| D08 | Agregación, escalas, denominadores y método principal | Agregados/análisis | Puntuaciones nativas con D07 resuelta |
+| D09 | Protocolo, muestreo y dos evaluadores | Evaluación humana final | Importador y piloto |
+| D10 | Estimador, controles, covarianza, contrastes y multiplicidad | Inferencia | Integridad del panel |
+| D11 | Activación Ridge, particiones, alpha y reajuste | Predicción | Ningún desarrollo avanzado obligatorio |
+
+null significa pendiente. No resolver un bloqueo usando valores científicos implícitos. Cambios después de observar resultados crean revisión nueva y declaran ese hecho. No atribuirles carácter preespecificado. Fecha de inicio, dedicación y participantes siguen desconocidos. Los valores operativos pueden ajustarse registrándolos sin nueva confirmación científica.
+
+### 15.15 Organización, rutas y configuración
+
+Solo dos archivos de código. Orden interno de backend.py: PEP 723; imports ligeros; tipos/errores; configuración; manifiestos; adquisición/lector; auditoría; tratamientos; persistencia; calendario/precios; sentimiento; anotación; panel/análisis; exportación; coordinador; CLI y autoverificación. Importar backend no descarga, no crea carpetas, no abre ventanas ni carga modelos. Imports pesados al entrar en su etapa; entrada protegida por if __name__ == '__main__'. Frontend contiene widgets y coordinación, nunca fórmulas científicas.
+
+Raíz del proyecto = Path(__file__).resolve().parent.parent, independiente del cwd. Raíz de trabajo operativa inicial <raiz>/trabajo/, configurable y registrada. Resolver rutas antes de escribir; no sobrescribir original ni guardar datos en software/.
+
+| Ruta | Contenido |
+|---|---|
+| trabajo/originales/<sha256>/ | Original descargado validado e inmutable |
+| trabajo/descargas/<download_id>/ | .part y estado, no consumibles |
+| trabajo/auditorias/<audit_id>/ | JSON, índice SQLite y muestras CSV |
+| trabajo/planes/<plan_id>.json | Plan confirmado ligado a auditoría |
+| trabajo/publicacion.sqlite | Registro de revisiones, revisión activa y coordinación de escrituras entre procesos |
+| trabajo/bases/<revision_id>/estudio.duckdb | Revisión analítica publicada |
+| trabajo/temporales/<run_id>/ | Staging incompleto |
+| output/runs/<run_id>/ | Manifiesto, configuración efectiva, logs y referencias |
+
+Son artefactos, no archivos de código adicionales. JSON de configuración es evidencia generada, no archivo externo de configuración del proyecto. No añadir TOML, notebooks, pyproject o lockfiles. Excluir datos, bases, pesos, cachés y productos voluminosos de Git al implementar. No eliminar resultados anteriores automáticamente.
+
+Dataclasses y Enum para contratos. Path para rutas; date para sesiones; datetime con zona solo para instantes conocidos; recuentos int no negativos; cálculos float finitos. Desconocido None/NULL. No compartir DataFrames mutables entre UI y worker.
+
+| Tipo | Campos mínimos |
+|---|---|
+| SourceSpec | source_id, uri, revision?, filename, license_evidence?, expected_size?, expected_sha256? |
+| InspectionConfig | encoding?, delimiter?, quotechar?, escapechar?, doublequote?, header?, column_map?, sample_limit; las opciones ausentes se exploran con una muestra acotada |
+| CsvSpec | encoding, delimiter, quotechar, escapechar?, doublequote, header, column_map |
+| AuditConfig | csv:CsvSpec, mode:inspection/full, batch_size, seed, sample_per_stratum, max_field_chars, sample_limit? |
+| Decision | id, status:pending/resolved, value:JSON/null, reason, source, resolved_at? |
+| StudyConfig | schema_version, decisions:dict[str,Decision], technical; validar claves reconocidas |
+| ExecutionContext | run_id, output_dir:Path, cancel_event:threading.Event, emit:Callable; sin widgets |
+| ArtifactRef | path:Path, sha256, schema_version, producer_run_id, status:complete/partial |
+| StageResult | run_id, status, artifacts, warnings, blockers; referencias, no tablas completas |
+| Filters | company_id?, source?, date_from?, date_to?, issue_code?, severity? |
+| Page | columns, rows limitadas, total, offset, limit |
+
+? indica nullable. Tipos de IDs/texto str, colecciones tuple/list/dict, tamaños int y flags bool. Iniciales técnicos ajustables: lectura 10 000 registros/lote; UI 200 filas, máximo 1 000; sondeo 100 ms; 5 eventos de progreso/s; muestra de auditoría 20 por estrato año–fuente. No son tamaños de muestra científica. Semilla explícita, no reloj. sample_limit solo en inspección. Límite de campo superado genera incidencia/error, nunca truncamiento silencioso. Medir recursos y disco con lote pequeño antes de procesamiento completo.
+
+### 15.16 API, estados y manifiestos
+
+Definir las siguientes funciones en backend.py, con precondiciones, productos e invariantes documentados. Plan e ImpactReport se detallan en 15.19. UI y CLI usan la misma API.
+
+    validar_configuracion(stage: str, config: StudyConfig) -> tuple[str, ...]
+    descargar_original(source: SourceSpec, work_root: Path, ctx: ExecutionContext) -> StageResult
+    inspeccionar_csv(csv_path: Path, config: InspectionConfig, ctx: ExecutionContext) -> StageResult
+    auditar_noticias(csv_path: Path, output_dir: Path, seed: int, *, config: AuditConfig, ctx: ExecutionContext) -> StageResult
+    consultar_incidencias(audit: ArtifactRef, filters: Filters, offset: int, limit: int) -> Page
+    simular_tratamientos(audit: ArtifactRef, plan: Plan, ctx: ExecutionContext) -> ImpactReport
+    confirmar_plan(plan: Plan, impact: ImpactReport, ctx: ExecutionContext) -> ArtifactRef
+    cargar_datos_validados(audit: ArtifactRef, plan: ArtifactRef, config: StudyConfig, ctx: ExecutionContext) -> StageResult
+    preparar_calendario_y_precios(database: ArtifactRef, config: StudyConfig, ctx: ExecutionContext) -> StageResult
+    puntuar_noticias(database: ArtifactRef, config: StudyConfig, ctx: ExecutionContext) -> StageResult
+    preparar_anotacion(database: ArtifactRef, config: StudyConfig, ctx: ExecutionContext) -> StageResult
+    importar_anotaciones(database: ArtifactRef, csv_path: Path, batch: ArtifactRef, config: StudyConfig, ctx: ExecutionContext) -> StageResult
+    evaluar_anotaciones(database: ArtifactRef, batch: ArtifactRef, config: StudyConfig, ctx: ExecutionContext) -> StageResult
+    construir_panel(database: ArtifactRef, config: StudyConfig, ctx: ExecutionContext) -> StageResult
+    ejecutar_analisis(panel: ArtifactRef, evaluation: ArtifactRef, config: StudyConfig, ctx: ExecutionContext) -> StageResult
+    exportar_resultados(result: StageResult, ctx: ExecutionContext) -> StageResult
+    verificar_sistema(suite: str) -> int
+
+En auditar_noticias exigir seed == config.seed. El parámetro output_dir identifica carpeta de auditoría; ctx.output_dir identifica directorio de ejecución/manifiesto. Cada ejecución de datos lo reserva en exclusiva; un directorio existente devuelve E_RUN_EXISTS y conserva el manifiesto previo. confirmar_plan corresponde a una acción del usuario en UI/CLI, no a una aprobación externa adicional.
+
+Estados: pending → running → succeeded/failed/cancelled/blocked; interrupted para ejecución abandonada detectada al reiniciar. blocked incluye decisiones faltantes. Inspección succeeded con scope=sample no equivale a auditoría completa. Aptitud separada para sentimiento y tiempo: eligible/ineligible/conditional/unknown.
+
+manifest.json: schema_version, run_id, stage, status, scope, started_at, finished_at, input_artifacts, effective_config, config_sha256, code_sha256, git_commit, git_dirty, dependencies, device, seed, outputs, counts, warnings, errors, decisions. JSON UTF-8 sin NaN/Infinity; instantes de ejecución UTC ISO 8601, sin convertir fechas de noticias sin zona a UTC. Hash de configuración con JSON canónico, claves ordenadas, separadores fijos y versión de serialización. No excluir reglas científicas del hash.
+
+Escribir temporal en misma carpeta, cerrar y reemplazar atómicamente. succeeded solo después de verificar productos/hashes. Caída entre publicación y manifiesto requiere comprobación antes de reutilizar. Reuso exige mismas entradas, reglas, código y dependencias relevantes; conservar referencia al productor real. Cambios invalidan descendientes, no borran histórico.
+
+Errores mínimos: E_CONFIG_PENDING, E_SOURCE_CHANGED, E_CSV_STRUCTURE, E_ENCODING, E_DISK_FULL, E_DATABASE_LOCKED, E_REVISION_STALE, E_PLAN_STALE, E_INVARIANT, E_MODEL_LOAD, E_CANCELLED. Incluir etapa, mensaje, referencia de origen y acción sugerida. No ocultarlos con resultados vacíos. Logs separados de UI y sin tokens/secretos.
+
+### 15.17 Descarga, lectura CSV e identidad
+
+Descargar en streaming a .part, contando bytes y SHA256. Verificar tamaño/hash esperado si existen; hash local no equivale a autenticidad certificada por proveedor. Timeouts y máximo tres intentos transitorios con cancelación; no reintentar 401/403/404 silenciosamente. Sin tamaño remoto, progreso indeterminado. MVP sin reanudación automática parcial: nuevo intento identificado. Verificar integridad de original ya existente antes de reusar. ZIP: destinos resueltos dentro de carpeta autorizada, límites de extracción y espacio disponible.
+
+CSV local de solo lectura; registrar tamaño/mtime antes/después y comprobar hash antes de carga definitiva. Si cambia, invalidar ejecución. No identificar archivo solo por nombre.
+
+Usar csv.reader con newline='', strict=True, dialecto explícito y decode estricto (T019: sin strict=True V05 puede aceptar silenciosamente comillas abiertas). No split(',') ni descarte silencioso de filas. Leer como texto; NA/N/A/NULL solo son ausencias según política por columna, nunca globalmente: preservar tickers legítimos. Pandas/PyArrow pueden transformar lotes interpretados.
+
+record_ordinal comienza en 1 después de cabecera e incluye registros delimitados con cardinalidad incorrecta. line_start/line_end son líneas físicas, con soporte multilineal. source_row_id = source_sha256 + ':' + record_ordinal, estable por lote. Comillas sin cerrar: localizar tramo desde última frontera fiable y declarar cobertura desconocida; no saltar una línea suponiendo una fila. Mapeo/cabecera obligatoria ausente bloquea controles de campos. La inspección acepta opciones parciales y propone codificación, dialecto y mapeo con evidencia y ambigüedades explícitas. Un corte muestral no cuenta como error de delimitación si interrumpe un registro. La auditoría completa exige un CsvSpec confirmado en D02. Nunca promover automáticamente una sugerencia ambigua.
+
+Cuadre: records_delimited = records_parsed + records_rejected. Parsed incluye filas con problemas semánticos y estructura correcta; rejected son registros delimitados incompatibles con esquema. Líneas físicas, cabecera y líneas vacías separadas; si parser omite vacías, no contarlas como registros interpretados. Cabeceras repetidas se marcan. audit_complete exige EOF real, cuadre y cero tramos desconocidos.
+
+source_row_id = origen; content_hash = igualdad bajo regla versionada; news_id = noticia canónica del plan; company_id distinto de ticker. Hash exacto sobre JSON canónico de todos los campos, preservando caso/espacios; igualdad de campos, no de bytes físicos. Titular normalizado solo genera candidatos; no autoriza eliminar vínculos empresariales.
+
+Implementación inicial T028: CLI `descargar` e `inspeccionar`, y autoverificación `verificar --suite fuente`. La inspección lee hasta 1 MiB y compara delimitadores candidatos. La codificación no confirmada y el dialecto propuesto requieren revisión en D02. La adquisición conserva los bytes recibidos, incluso para un ZIP. La extracción ZIP queda pendiente.
+
+Corrección T030: la adquisición HTTP exige estado 200 sin Content-Range. Original y procedencia se publican juntos bajo `trabajo/originales/<sha256>/publicados/<nombre>/`; en una reutilización se comprueba el hash y se conserva el productor registrado, referenciándolo como entrada en el nuevo manifiesto. Las copias de la estructura anterior se conservan; una nueva adquisición verificada publica su propia copia con procedencia. Inspección y lector omiten registros físicamente vacíos al buscar la cabecera o primera fila, conservando la numeración de líneas físicas.
+
+Corrección T032: una lectura HTTP fragmentada incompleta consume un intento y el agotamiento devuelve E_DOWNLOAD con manifiesto fallido. El lector ubica un registro indelimitable en la línea física donde empezó, aun tras líneas vacías. Para reutilizar un original se verifica su hash y el manifiesto del productor. La procedencia guarda la ruta de ese manifiesto; para la procedencia T030 se busca por run_id en la carpeta de ejecuciones del contexto. Si el original publicado es íntegro y el manifiesto compatible sigue en running sin salidas, reconstruir su salida y finalizarlo antes de devolver la referencia reutilizada. Si no se puede verificar o recuperar, devolver E_SOURCE_CHANGED.
+
+### 15.18 Auditoría completa y muestras
+
+Índice de auditoría en SQLite estándar, audit.sqlite; no es la base analítica ni modifica el destino DuckDB de datos validados. Tablas de filas mínimas, incidencias y grupos exactos; índices por origen/hash/filtros, transacciones por lote. No almacenar todos los titulares/IDs en un set en RAM.
+
+Incidencia: audit_id, source_row_id, code, field, severity:info/warning/error, evidence, rule_version. PK compuesta audit_id+source_row_id+code+field; field vacío para problema de fila. Una fila admite varias incidencias; contar afectadas por IDs distintos.
+
+Incidencia de cobertura: entidad separada identificada por audit_id, tipo e ID de entidad (empresa validada o ticker observado), fuente (incluido un valor explícito para desconocida), intervalo [inicio, fin) y código. Conservar estado, evidencia, versión de la regla y unidad/denominador cuando sea medible. No requiere source_row_id. El informe y consultar_incidencias permiten consultar cada granularidad de forma paginada con filtros compatibles. Un intervalo sin filas sigue siendo consultable; con evidencia insuficiente se marca como unknown.
+
+| Código | Detección | Consecuencia inicial |
+|---|---|---|
+| TITLE_MISSING | Titular vacío bajo regla de espacios | No puntuable |
+| BODY_MISSING | Cuerpo ausente si existe columna | Informativo, no excluye titular válido |
+| DATE_INVALID | Fecha incompatible con formatos aprobados | Sin sesión definitiva |
+| TIME_AMBIGUOUS | Hora/medianoche/zona sin fiabilidad | Condicional, no inventar hora |
+| TICKER_MISSING / TICKER_UNVERIFIED | Ausencia o referencia insuficiente | No inventar identidad |
+| ROW_EXACT_DUPLICATE | Todos los campos iguales a otra fila ya registrada (índice de hashes) | Grupo; retirar solo mediante plan |
+| TITLE_REPEAT_CANDIDATE | Coincidencia normalizada | Revisar, no eliminar |
+| TEXT_HTML / TEXT_ENCODING_SUSPECT | Regla determinista versionada | Conservar y marcar |
+| TEXT_LENGTH_EXTREME / VOLUME_SPIKE | Umbral explícito | No eliminar automáticamente |
+| COLUMN_COUNT_INVALID | Registro delimitado con campos incorrectos | Rechazo estructural trazable |
+
+Documentar controles ejecutados/no aplicables/pendientes. Cobertura por ticker observado rotulada como provisional. Desgloses año/fuente/ticker, ausencias y concentración. Hueco no prueba cero noticias: no_news/coverage_gap/unknown según evidencia; sin referencia, unknown. Cada métrica incluye numerador, denominador y población; denominador cero produce null. Duplicados entre primer/último lote se resuelven en disco y se confirma igualdad de campos ante hash igual, evitando fusionar colisiones.
+
+Muestreo hash_bottom_k_v1: prioridad SHA256 del JSON canónico [seed,stratum,source_row_id]; k menores por año–fuente, desempate source_row_id; ausencias como estrato explícito. Independiente del lote; selección en SQLite si exceso de estratos. Dirigida: primeras k evidencias por código/ordinal, rotulada no aleatoria. No extrapolar prevalencias de dirigida. No usar estos tamaños como protocolo de anotación humana.
+
+Productos: informe_auditoria.json, audit.sqlite, muestra_aleatoria.csv, muestra_incidencias.csv y hashes. Informe con scope, EOF, parser, cuadre, filas/incidencias, denominadores, cobertura de controles y aptitudes. Inspección usa contrato idéntico con audit_complete=false y no habilita carga final completa.
+
+#### 15.18.1 Controles de calidad y casos límite · T022
+
+Marco de referencia: [Government Data Quality Framework](https://www.gov.uk/government/publications/the-government-data-quality-framework/the-government-data-quality-framework) y [documentación de csv de Python](https://docs.python.org/3/library/csv.html). La revisión aplica las seis dimensiones al uso previsto. La auditoría completa acredita recorrido y reconciliación. La aptitud se evalúa por uso y puede quedar desconocida.
+
+| Dimensión | Comprobación exigida |
+|---|---|
+| Completitud | Medir nulos por campo y distribución por fuente, periodo y ticker. Declarar qué población se puede verificar y distinguir huecos de periodos sin noticias |
+| Unicidad | Claves de origen únicas, duplicados exactos con evidencia y candidatos editoriales separados. Mantener vínculos empresa–noticia legítimos |
+| Consistencia | Reconciliar original, auditoría, simulación y carga por granularidad. Validar relaciones, elegibilidad y procedencia |
+| Oportunidad temporal | Distinguir fecha de publicación, disponibilidad e ingesta. Registrar la precisión y los supuestos de zona. Verificar calendario solo cuando esté resuelto |
+| Validez | Comprobar esquema, formatos y valores permitidos. Preservar el dato original y señalar fallos por campo |
+| Exactitud | Comparar con evidencia independiente cuando exista. Registrar fuente y cobertura de verificación. Un dato válido en formato puede seguir sin verificar |
+
+**Lectura y estructura.** Tratar archivo de cero bytes, cabecera sola y archivo con cero filas útiles como estados distintos y visibles. La cabecera sola puede tener recorrido completo con cero registros, pero no se activa como revisión analítica vacía. Si tras aplicar un plan queda cero material elegible para un uso, informar ese resultado. Si quedan cero filas analíticas publicables, conservar la revisión activa anterior. Admitir BOM solo según codificación confirmada y tratarlo exclusivamente al inicio. Comprobar cabeceras vacías, duplicadas y colisiones tras el mapeo antes de construir diccionarios; bloquear mapeos ambiguos. Separar columnas extra, filas cortas y saltos de línea entre comillas. Una última fila válida sin salto final cuenta como registro. Ante bytes inválidos, error de delimitación o límite de campo que impida delimitar, identificar el tramo, declarar auditoría incompleta y conservar el original. Las filas cortas o largas con frontera fiable se contabilizan como rechazos localizados.
+
+**Semántica y representatividad.** Conservar texto original, símbolos, ceros iniciales y Unicode. Aplicar reglas por columna para distinguir vacío, espacios y marcadores de ausencia; conservar valores literales válidos. Marcar HTML, caracteres de control o texto sospechoso sin corregir a ciegas. Rechazar fechas imposibles y tratar formatos día/mes ambiguos, offsets contradictorios y horas ambiguas o inexistentes por cambio horario mediante evidencia o estado desconocido. Medianoche explícita y hora imputada solo se distinguen si lo permite la fuente. Comparar cobertura antes/después por estrato, con grupo desconocido visible. Advertir si el plan elimina un estrato entero o concentra pérdidas. La exclusión por calidad se justifica por el dato y el uso, sin consultar rendimientos posteriores.
+
+**Medición y publicación.** Cada control declara versión, población, recuento, denominador, resultado y motivo de ausencia de evidencia. No usar porcentajes de muestras como si fueran exhaustivos. Priorizar por impacto en el uso y alcance, conservando el recuento de filas únicas aparte del de incidencias. Aplicar controles de integridad como bloqueos y mostrar pérdidas de cobertura como advertencias para la decisión del usuario. No inventar umbrales estadísticos universales. Antes de publicar, verificar claves, relaciones, procedencia, elegibilidad por uso y cuadre contra el plan confirmado. Ante cancelación, fallo de disco o validación fallida, no activar staging. Repetir un plan idéntico para el mismo origen y versiones debe devolver o reconstruir la misma revisión lógica sin duplicar registros.
+
+Estado T033: API auditar_noticias y CLI auditar requieren confirmación explícita de D02 para el CSV de entrada. El mapeo admite campos canónicos title, body, date, ticker y source; las fechas usan solo formatos configurados. El índice conserva filas y procedencia, rechazos delimitados e incidencias, con agrupación exacta contrastada por campos y muestreo determinista. Los cuatro productos se publican juntos en una subcarpeta auditoria. Los tramos indelimitables generan productos parciales y ejecución fallida. audit_complete certifica el recorrido y cuadre; la aptitud analítica sigue desconocida. Pendientes desglose completo de ausencias, candidatos editoriales, extremos y volumen, intervalos de cobertura y consulta paginada.
+
+Corrección T035: la auditoría exige las columnas canónicas title y ticker tras el mapeo confirmado. Una repetición exacta de la cabecera original conserva ordinal y campos, cuenta como rechazo HEADER_REPEATED y queda fuera de la muestra aleatoria. Los formatos de fecha sin año mantienen el estrato de año desconocido y usan un año bisiesto auxiliar solo para validar el calendario. Un dialecto inválido devuelve E_CSV_DIALECT. Ante un error de decodificación el lector conserva los registros completos previos e indica el inicio del registro afectado.
+
+Corrección T037: una respuesta HTTP con menos bytes que Content-Length se reintenta hasta el límite habitual de tres intentos. La inspección admite únicamente codificaciones de texto. La auditoría exige tamaños enteros de lote y muestra y conserva por separado la semilla configurada y la solicitada. Una configuración no representable en JSON estricto termina con E_CONFIG y registra configuración efectiva y huella como null.
+
+Corrección T039: un puerto HTTP(S) explícito debe estar entre 1 y 65535. Un puerto inválido se rechaza antes de abrir la conexión y la ejecución termina en failed con E_INPUT. La inspección exige sample_limit entero entre 1 y 1000; fuera de ese contrato termina en failed con E_CONFIG.
+
+### 15.19 Tratamientos e impacto
+
+Plan: schema_version, plan_id, audit_id, audit_report_sha256, source_sha256, rules, status:draft/confirmed, confirmed_at, impact_ref:ArtifactRef?, plan_sha256. impact_ref es obligatorio en estado confirmed. TreatmentRule: rule_id, issue_code, action, scope, parameters, reason. Alcances sentiment/temporal/analytical_row/assignment. MVP reglas por tipo, sin editor avanzado de excepciones. Para incidencias de cobertura, admitir conservar y marcar, revisión pendiente o exclusión del alcance analítico por la clave de cobertura. Conservar los intervalos excluidos como restricciones para D04 y documentar el impacto por intervalos y, cuando D05 lo permita, por sesiones; antes de D05, el impacto por sesiones queda pendiente. Mantener aparte el impacto por filas realmente afectadas, sin inventar filas en los huecos. Obtener datos alternativos requiere nueva auditoría.
+
+Acciones: keep_and_flag, exclude_scope, deduplicate_exact, normalize_text_copy, pending_review. Sin «rellenar NaN» genérico para títulos, fechas o precios. Transformar solo copia conservando original y algoritmo. keep_and_flag no convierte título vacío o fecha inválida en utilizables.
+
+Orden: detectar → transformar según plan → revalidar → deduplicar según plan → calcular elegibilidad por alcance. Transformaciones incompatibles sin orden explícito generan conflicto. Exclusión de sentimiento no elimina automáticamente vínculo. Restricciones duras prevalecen: no puntuar título vacío. pending_review impide incluir caso requerido, o exige una exclusión explícita confirmada.
+
+**Auditoría orientada a decisiones (T021).** El informe lista los problemas principales ordenados por gravedad y alcance, con código, descripción, evidencia, filas afectadas, denominador, cobertura por empresa/fuente/periodo y aptitud afectada. Mantener accesible el detalle completo y distinguir filas únicas de incidencias. Para cada problema presentar estrategias aplicables al caso, con una recomendación razonada cuando la evidencia la permita, requisitos, consecuencias y limitaciones. Si falta evidencia, mostrar revisión pendiente. La recomendación nunca se convierte automáticamente en regla.
+
+| Problema | Estrategia recomendada cuando corresponda | Otras opciones y límites |
+|---|---|---|
+| Duplicado exacto confirmado | Consolidar en un representante, conservando procedencia y vínculos | Conservar y marcar si existe una justificación documentada. Una coincidencia de titular requiere revisión y no autoriza deduplicar |
+| Titular ausente o ilegible | Excluir de sentimiento y conservar evidencia para otros usos elegibles | Corregir desde una fuente verificable mediante nueva revisión. No inventar texto |
+| Fecha inválida u hora ambigua | Excluir de asignación temporal si no puede resolverse. Para fecha válida sin hora aplicar la regla aprobada en D05 | Conservar y marcar para otros usos. No inventar hora ni anticipar disponibilidad |
+| Ticker ausente o vínculo dudoso | Revisar con referencia verificable y excluir del panel empresarial mientras siga sin resolverse | Conservar en inventario. No asignar por similitud del nombre sin evidencia |
+| Huecos de cobertura | Marcar periodos y empresas afectados. Revisar fuente o acotar la población antes del análisis | Conservar con cobertura desconocida cuando proceda. Un hueco no equivale a cero noticias |
+| HTML o artefacto textual | Normalizar una copia y revalidarla, manteniendo el original | Conservar y marcar o excluir de sentimiento si la recuperación fiable no es posible |
+| Valor extremo o pico de volumen | Conservar y marcar mientras se contrasta con la fuente | Corregir un error verificable o excluir con motivo explícito. No recortar automáticamente observaciones plausibles |
+| Registro estructuralmente inválido o tramo indelimitable | Aislar rechazo localizado y conservar evidencia. Si el tramo no se puede delimitar, corregir fuente/lectura y repetir auditoría | Una auditoría incompleta no habilita publicación |
+
+**Flujo del usuario.** El frontend muestra problemas, ejemplos y alternativas por tipo. El usuario selecciona estrategias y puede editarlas. El backend genera un borrador y simula efectos individuales y combinados, con conteos por alcance, solapamientos y ejemplos. La interfaz distingue estimaciones de recomendaciones y cifras de la simulación efectiva. Resolver conflictos y pendientes que afecten a la publicación antes de confirmar. Una decisión de conservar una incidencia admite únicamente los usos para los que sigue siendo elegible. Tras confirmar, aplicar el plan sobre una copia, revalidar resultados y publicar en DuckDB solo la revisión validada. Conservar el original, las reglas, las exclusiones, el informe de impacto y la procedencia. Un cambio del origen o del plan invalida la simulación; un fallo de aplicación o validación conserva la revisión publicada anterior.
+
+El backend genera un catálogo versionado por código de incidencia. Cada opción define action, scope, parámetros, condición de aplicabilidad y motivo. La interfaz muestra como deshabilitadas las incompatibles y explica el requisito faltante. Estrategias que requieren obtener o corregir la fuente quedan como revisión pendiente hasta tener evidencia y repetir la auditoría. Vincular las elecciones a rule_id, audit_id y al informe de impacto confirmado. Reutilizar el motor de tratamientos para simulación y aplicación, con la misma configuración efectiva.
+
+ImpactReport: audit_id, plan_draft_sha256, source_sha256, baseline_count, kept_count, excluded_count, marked_kept_count, pending_count, conflict_count, per_scope_counts, per_rule_counts, by_company_source_period, examples, preview_sha256. Conservada/excluida/pendiente son partición; marcada es subconjunto conservado. Impactos individuales se solapan, combinado por fila, nunca sumando marginales.
+
+Cambio de regla invalida preview/confirmación. Persistir el informe de impacto como JSON inmutable y guardar en el plan confirmado su ArtifactRef, con SHA256 de los bytes del archivo. El informe conserva plan_draft_sha256. Calcular ese hash sobre el contenido estable del borrador, excluyendo status, confirmed_at, impact_ref y plan_sha256, tanto en simulación como al verificar la confirmación. plan_sha256 del plan confirmado cubre impact_ref y el estado de confirmación, excluyendo únicamente su propio campo. Antes de publicar, verificar archivo del informe, payload del plan, vínculo con el borrador, auditoría y original. Recalcular conteos por alcance y granularidad y exigir que coincidan con el informe. Ante un archivo ausente, hash discrepante o conteos distintos, devolver E_PLAN_STALE y conservar la revisión previa. Ledger por fila con reglas/motivos. Representante exacto = menor ordinal en fuente, preservando procedencia y vínculos; no fusionar noticias editoriales por título repetido. T019: copias de estructura válida pueden almacenarse como provenance_only y enlazarse al representante, sin contribución analítica adicional. Los conteos por fila fuente, noticia y asignación se verifican por separado (15.26.6).
+
+### 15.20 Persistencia y esquema DuckDB
+
+Una tarea escritora por raíz de trabajo local, compartida por frontend y CLI. Usar una conexión SQLite dedicada a publicacion.sqlite y mantener BEGIN IMMEDIATE con timeout cero durante la operación escritora completa. Un competidor recibe E_DATABASE_LOCKED sin modificar el estado. La conexión DuckDB pertenece al hilo escritor; la UI consume resultados a través del backend. Crear la revisión en staging y usar transacciones DuckDB por lote.
+
+Cerrar y validar la base, moverla a su ruta final única y verificar sus hashes y el manifiesto de revisión inmutable. Registrar revisión, referencia al manifiesto y puntero activo en la misma transacción SQLite. El commit de esa transacción es el único punto de activación. Antes del commit, una cancelación o un fallo conserva la revisión anterior; después del commit, la publicación se considera completada. Las revisiones publicadas son inmutables y las lecturas ya iniciadas conservan su referencia.
+
+Al reiniciar bajo el mismo bloqueo, una base final sin registro SQLite se considera huérfana y no se activa ni reutiliza automáticamente. Si existe registro publicado, verificar la base y su manifiesto de revisión. Si son íntegros y falta actualizar el manifiesto de ejecución tras el commit, reconstruir su estado desde el registro. Si falla la integridad, bloquear el consumo y mostrar el error; no cambiar silenciosamente el puntero. Este protocolo prima sobre el criterio genérico de recuperación de 15.16 para DuckDB.
+
+Encadenamiento: cargar_datos_validados publica la revisión inicial. Preparar calendario/precios, puntuar e importar anotaciones reciben una revisión publicada explícita, crean copia con DuckDB cerrado y devuelven la revisión hija con parent_revision_id. Para ampliar la cadena, exigir que el padre esperado siga activo al adquirir el bloqueo; si cambió, bloquear con E_REVISION_STALE y mostrar las revisiones. No fusionar ramas ni resolver dependencias por «la última base» implícita. Preparar anotación y evaluar anotaciones leen una revisión y producen artefactos. El manifiesto de tanda liga la revisión depurada y las claves seleccionadas; puede importarse a una hija si conserva esa revisión depurada, los mismos ítems y sus textos, y el protocolo coincide. construir_panel consume una sola revisión publicada que contiene los insumos compatibles de calendario, precios y medición y devuelve un artefacto de panel con esas referencias exactas. Las etapas de lectura y los manifiestos conservan la procedencia sin mover el puntero.
+
+Panel ancho como concreción técnica T018: una fila por panel_revision+company_id+entry_session+measurement_id; objetivos r_1/r_20/r_1_20 en columnas. Resuelve formato físico pendiente, no población científica. Cada método se analiza aparte sin duplicar n.
+
+Esquema v1, nombres internos, no columnas atribuidas a FNSPID. VARCHAR IDs, BIGINT recuentos/ordinales, DATE sesiones, DOUBLE finito cálculos, BOOLEAN flags, JSON metadatos. PK/obligatorios NOT NULL; desconocido NULL. Validar unicidad y relaciones mediante restricciones y anti-joins antes de publicar.
+
+| Tabla | PK | Otros campos mínimos |
+|---|---|---|
+| dataset_revision | revision_id | parent_revision_id?, schema_version, source_sha256, audit_id, plan_sha256, run_id, status |
+| source_rows | source_row_id | source_sha256, record_ordinal, line_start/end, raw_fields_json, row_hash, storage_role:analytical/provenance_only; filas de estructura válida |
+| news | news_id | title_original/clean, source_name?, date_original?, published_date/at?, time_precision, text_revision |
+| news_provenance | news_id+source_row_id | Procedencia tras deduplicar |
+| companies | company_id | name?, identity_status, identity_source? |
+| assignments | news_id+company_id | ticker_observed, assignment_source, validity_status |
+| row_dispositions | source_row_id+scope | disposition, rule_ids_json, reason_codes_json, representative_source_row_id? |
+| sessions | calendar_id+session | open_at, close_at, calendar_revision |
+| prices | price_revision+instrument_id+session | instrument_kind:company/benchmark, open, close, volume?, adjustment_policy, source_ref |
+| measurements | measurement_id | system, model_revision, tokenizer_revision?, rules_json, code_sha256 |
+| sentiment | news_id+company_id+measurement_id | label?, probabilidades?, recuentos?, token_count?, status, truncated, reason? |
+| news_sessions | news_id+company_id+mapping_revision | entry_session?, availability_rule, status, reason? |
+| aggregates | aggregate_revision+company_id+entry_session+measurement_id | positive_indicator?, negative_indicator?, neutral_indicator?, news_count, coverage_status, eligibility_status |
+| panel | panel_revision+company_id+entry_session+measurement_id | end_1/end_20, r_1/r_20/r_1_20?, indicadores, controles y elegibilidad |
+| annotations | protocol_revision+round_id+news_id+company_id+evaluator_id | label, is_pilot, comment? |
+| adjudications | protocol_revision+round_id+news_id+company_id | final_label, reason |
+
+En sentiment: p_positive/p_negative/p_neutral y positive_count/negative_count explícitos; no mismo campo para probabilidades y recuentos. row_dispositions puede referenciar excluidos existentes solo en auditoría: validar contra su índice, sin FK obligatoria a source_rows. Evidencia cruda rechazada permanece en original/auditoría. Evaluadores con IDs seudónimos.
+
+UUID para runs/planes/revisiones, SHA256 para contenido, nunca hash() de Python. news_id derivado de revisión y representante mediante algoritmo versionado. SQL parametrizado; nombres/ordenación de lista permitida; paginar con orden estable y desempate PK. Esquema incompatible exige migración explícita o reconstrucción, no ALTER silencioso.
+
+
+Detalle de tipos SQL: dates de noticia sin hora = DATE; published_at/open_at/close_at conocidos = TIMESTAMPTZ, manteniendo zona original como metadato. source_rows.record_ordinal BIGINT NOT NULL; sentiment probabilidades DOUBLE nullable, recuentos BIGINT nullable y status VARCHAR NOT NULL. Fallo de puntuación exige motivo y probabilidades/recuentos NULL. news puede conservar título vacío si el plan permite almacenar el registro para otro alcance, pero nunca puntuarlo; elegibilidad se conserva en row_dispositions. Registro de controles del panel: nombres concretos, tipos, ventanas y unidades se fijan en D10 antes de crear la matriz; no guardar controles opacos sin diccionario de variables.
+
+### 15.21 Calendario, precios, medición y anotación
+
+Asignar noticias a aperturas exige D05. Puede ejecutarse sobre registros auditados y elegibles antes de fijar la población definitiva. Calcular objetivos bursátiles exige D06 y el calendario resuelto en D05. D04 delimita empresas, periodo y población al construir el panel. Conservar fechas originales y mapa news_sessions. Día sin hora según sección 6/D05; hora conocida según política resuelta. Sesión 1 entrada, sesión 20 índice +19; no días naturales ni vigésima fila de precios con huecos. Usar festivos/jornadas cortas del calendario. Si disponibilidad no verificable, supuesto/indeterminado. Varias fechas con misma apertura se agregan.
+
+Precios positivos y finitos, volumen presente no negativo. Duplicados conflictivos bloquean, no último gana. Sin interpolación ni arrastre. r1 puede existir sin r20; comparaciones por objetivo sobre claves comunes entre sistemas. Ajustes compatibles de apertura/cierre y benchmark idénticas ventanas. Fórmula simples/log según D06; no restar retornos simples para tramo.
+
+Puntuación exige D07. Titulares, no cuerpos como sustituto silencioso. Diccionario recuentos/denominador nativos. FinBERT eval/sin gradientes, id2label por nombre, revisión/tokenizer/truncamiento fijados. Probabilidades finitas en [0,1], suma próxima a 1 con tolerancia registrada. Fallo no es neutral; denominador cero no se transforma en cero. Cache por texto realmente puntuado y revisión; expansión a empresas conforme a D07, sin suponer que el modelo es específico de empresa.
+
+Modelos se cargan al solicitar etapa. Lote inicial pequeño, medir; ante OOM reducir lote de modo acotado y registrar dispositivo efectivo. No modificar truncamiento para esconder OOM. Alternativa CPU registrada; auditoría no requiere GPU.
+
+Anotación exige D09. Exportar item_id, news_id, company_id, empresa conocida, titular, protocolo, etiqueta vacía y comentario; sin predicciones/precios posteriores ni orden revelador. Separar piloto/evaluación. Preparar anotación publica un manifiesto de tanda con batch_id, revisión de datos y protocolo, lista de item_id con sus claves, fase piloto/evaluación y referencias a plantillas. Incluir batch_id en cada fila de la plantilla y exigir coincidencia en toda la importación. Al importar, exigir ArtifactRef a ese manifiesto y verificar su hash, protocolo, revisión y fase. Validar las filas contra el mapa de esa tanda y el evaluador declarado. Rechazar IDs ajenos, duplicados y etiquetas inválidas; señalar omisiones. Conservar ambas etiquetas y adjudicación, nunca sobrescribir. Informar n por clase, acuerdo y macro F1/matriz con orden fijo; clases ausentes/precisión limitada explícitas. Muestra dirigida no sustituye evaluación representativa.
+
+evaluar_anotaciones verifica el manifiesto de tanda, su fase final, las dos etiquetas originales por ítem exigible, las adjudicaciones y las revisiones de los dos métodos. Aplicar la regla de faltantes de D09 e informar exclusiones y soportes. Publicar evaluacion_humana.json con referencia a tanda, revisión depurada, protocolo, ítems, revisiones de anotación y de ambas mediciones, estado y métricas. Si faltan requisitos del protocolo, devolver blocked. ejecutar_analisis exige un ArtifactRef completo a esa evaluación, verifica hash, compatibilidad con la revisión depurada, protocolo y mediciones del panel, y registra ambas referencias. Una tanda piloto, evaluación incompatible o incompleta bloquea la inferencia oficial.
+
+### 15.22 Panel, análisis y productos
+
+Agregados requieren D04/D05/D08. Funciones de fórmula versionadas, sin eval de código libre desde UI/JSON. Reconstruir pertenencia de cada noticia a agregado mediante mapa/revisión/reglas. Diferenciar noticias únicas/asignaciones, neutralidad/cero noticias/cobertura ausente/fallo.
+
+Verificar cardinalidad y pérdidas en cada join. Exportar universo, disponibilidad por método, intersección por objetivo y n final. Controles con fórmula, ventana y momento máximo de información; rechazar futuros en Ridge. Retorno de mercado en ventana solo ajuste descriptivo del análisis, no predictor conocido al inicio.
+
+Inferencia exige D10, medición congelada y evaluación humana final. Guardar matriz, nombres/orden de coeficientes, rango, exclusiones y covarianza con parámetros. Rango/grados de libertad insuficientes bloquean; no eliminar regresores automáticamente. Contraste c'b con SE=sqrt(c'Vc), índices por nombre y c de incrementos aprobados. Signos inesperados se informan. Conservar hipótesis, multiplicidad y robustez; no buscar variantes por significación.
+
+Ridge solo con condición 15.13/D11. Fechas completas y purga de intervalos por tiempos reales de disponibilidad, incluyendo regla explícita de igualdad de frontera. Transformaciones entrenadas solo en entrenamiento, alpha en validación; tres variantes con claves comunes. Registrar intercepto/empresa desconocida/reajuste; no mirar prueba para decidir. MAE, n y diferencias, sin prometer mejora. Disponibilidad histórica de modelo es límite independiente.
+
+Productos: resultados.json, CSV y PNG, PDF/SVG si procede, todos con run_id/unidades/población. JSON con hipótesis, estimación, intervalo, n, procedimiento e incidencias. Pendiente/no evaluable sustituye datos ficticios. CSV técnico fiel y copia segura para hoja de cálculo, cuando se ofrezca, neutralizando fórmulas en texto y declarando transformación; originales intactos.
+
+### 15.23 Frontend y CLI
+
+Una ventana CustomTkinter, navegación lateral, run/revisión/bloqueos visibles. Pantallas progresivas; lo no implementado se etiqueta y deshabilita, nunca simula éxito.
+
+| Pantalla | Acciones | Salida |
+|---|---|---|
+| Fuente | Elegir origen, inspeccionar, resolver mapeo | Columnas, ejemplos, dialecto/hash |
+| Auditoría | Modo/semilla, iniciar/cancelar, consultar problemas | Progreso, cuadre, gravedad, alcance, evidencias y estrategias razonadas |
+| Tratamientos | Elegir estrategias por código, simular, confirmar y aplicar | Impacto por alcance, pendientes, conflictos y revisión validada en DuckDB |
+| Base | Elegir revisión y tabla permitida | Recuentos y páginas |
+| Medición | Puntuar, exportar/importar anotaciones | Revisiones, fallos y evaluación válida |
+| Panel/análisis | Construir/verificar/ejecutar | n, exclusiones y bloqueos |
+| Resultados | Elegir ejecución completa/exportar | Artefactos sin mezclar revisiones |
+
+Solo hilo principal accede a Tk. Worker único de larga duración, cola de eventos inmutables y after(100,...). ProgressEvent: run_id, stage, kind:progress/warning/terminal, message, processed, total|null, unit, status|null, artifact_refs. Consolidar progreso si cola crece sin perder terminal/error. Porcentaje por bytes rotulado aproximado; 100 % tras validar/publicar, no contar líneas como registros.
+
+Cancelar activa Event entre lotes; mostrar solicitud pendiente hasta cerrar recursos. No matar hilo durante transacción. Cerrar ventana con trabajo activo permite esperar/cancelar y espera estado terminal. Hashing/SQL fuera de callbacks. No compartir conexión entre hilos; con worker ocupado mostrar resúmenes cacheados y esperar consultas. Bloquear operaciones incompatibles y explicar conflicto de otro escritor.
+
+CLI argparse: inspeccionar, auditar, simular, cargar, verificar; etapas científicas al implementarlas. --help con entradas/precondiciones/productos. Plan JSON es artefacto, no nueva configuración del proyecto.
+
+    uv run software/backend.py verificar --suite contratos
+    uv run software/backend.py verificar --suite auditoria
+    uv run software/backend.py verificar --suite integracion
+    uv run software/frontend.py
+
+Códigos: 0 completado, 2 argumentos/pendientes, 1 error técnico/invariante, 130 cancelado. Verificar genera fixtures temporales dentro de funciones de backend, sin red/modelos reales por defecto; pruebas reales opt-in y diferenciadas. Limpiar solo destino temporal resuelto/verificado. No volcar datasets en consola.
+
+### 15.24 Pruebas de aceptación
+
+Pruebas internas de backend, fixtures temporales y aserciones independientes. Son requisitos futuros, no comprobaciones ya superadas.
+
+| ID | Caso | Resultado exigido |
+|---|---|---|
+| V01 | 7 registros; 2 títulos vacíos, uno además fecha inválida | 7 parsed/0 rejected; códigos título=2/fecha=1; 2 filas afectadas y 3 incidencias para esos códigos |
+| V02 | Registro7 copia del1; lotes2/3/10 | Igual grupo, representante1, conteos/muestras idénticos |
+| V03 | Coma/comillas/salto dentro de titular | Un registro íntegro y líneas físicas correctas |
+| V04 | 3 registros delimitados, uno con campo extra | 2 parsed+1 rejected=3 |
+| V05 | Comillas sin cerrar al final | Incompleto, tramo desconocido y carga bloqueada |
+| V06 | Ticker NA, medianoche, título vacío | NA conservado, incidencias separadas, hora no inventada |
+| V07 | Decode inválido/original cambiado | Error explícito y sin publicación |
+| V08 | Dos reglas excluyen misma fila | Combinado excluye1, no2 |
+| V09 | Regla editada tras simulación | E_PLAN_STALE |
+| V10 | Copia exacta/noticia con dos empresas | Procedencia y vínculos preservados |
+| V11 | Cancelación/fallo disco en staging | Base previa intacta, sin éxito |
+| V12 | Dos fechas con misma apertura | Una unidad empresa–sesión por sistema |
+| V13 | Apertura100/cierre1=102/cierre20=110, simples en fixture | .02/.10/tramo=110/102-1 e identidad multiplicativa |
+| V14 | Falta cierre20 o ajustes incompatibles | Objetivo no elegible/bloqueo según caso |
+| V15 | id2label permutado y lotes distintos | Clases por nombre, claves y resultados equivalentes |
+| V16 | Fallo modelo/título ausente/cero tokens | Estado explícito, no neutral/0 por defecto |
+| V17 | Anotación ajena/duplicada/piloto mezclado | Rechazar hasta corregir |
+| V18 | Join duplica PK panel | E_INVARIANT antes de regresión |
+| V19 | D10 pendiente/matriz singular | blocked sin p-valor oficial |
+| V20 | b=[.2,-.3], V=diag(.04,.09), c=[1,1] | Contraste -.1, varianza .13 |
+| V21 | Etiqueta cruza frontera | Purga por intervalos y fechas completas |
+| V22 | Cambiar solo datos de prueba | Transformaciones/alpha invariantes |
+| V23 | Misma ejecución y después regla cambiada | Reuso íntegro, luego invalidar descendientes |
+| V24 | Trabajo lento/cancelación/paginación UI | Responde, páginas limitadas, sin Tk desde worker |
+| V25 | Otro cwd/segundo escritor | Rutas correctas/conflicto explicado |
+| V26 | Hash igual y campos distintos en fixture | No deduplicar colisión |
+
+V01 fija otros campos válidos y cuenta códigos concretos. V20 comprueba álgebra, no validez de estimador. V24 incluye revisión visual/manual registrada. Fixtures no prueban calidad real de FNSPID ni desempeño de FinBERT.
+
+### 15.25 Orden de construcción y definición de terminado
+
+Agente implementador: tareas secuenciales, prueba sintética significativa, implementación mínima y verificación antes de siguiente entregable. Conservar dos archivos y cambios previos. No operaciones Git destructivas; commits conforme a autorización disponible. Esta guía define el orden de implementación. Estado T027: P01 iniciado. CLI de diagnóstico y autoverificación operativas; frontend mínimo escrito, pendiente de prueba de apertura. Estado T028: P02 iniciado con adquisición local/HTTP(S), inspección muestral y lector estricto. Se verificó la vía local con fixtures. Estado T030: regresiones de T029 cubiertas en la suite fuente, con HTTP simulado. D01, verificación HTTP real, extracción ZIP y P03–P12 siguen pendientes.
+
+| Tarea | Bloques/archivo | Consume → produce | Validación |
+|---|---|---|---|
+| P01 | backend contratos/manifiesto/CLI; frontend mínimo | Config → contexto/diagnóstico | Import sin efectos, --help, V25 rutas |
+| P02 | backend fuente/lector | SourceSpec/CsvSpec → original/registros | V03–V07, V37, V46, V47 y V49 |
+| P03 | backend auditoría/SQLite | Registros → informe/índice/muestras | V01–V06, V26, V45, V48 y V56 |
+| P04 | frontend fuente/auditoría | API → vistas/cancelación | V24 |
+| P05 | ambos tratamientos | Informe → plan/impacto | V08–V10, V32, V41–V44, V50–V51 y V56 |
+| P06 | backend DuckDB/frontend base | Plan → revisión | V07, V11, V23, V25, V33, V38, V52–V54 |
+| P07 | backend calendario/precios | Base+D05 → asignación temporal; D05+D06 → objetivos | V12–V14, V36, V39 y V57–V58 |
+| P08 | ambos medición/anotación | Base+D07–D09 → puntuaciones/evaluación | V15–V17, V34, V40 y V55 |
+| P09 | backend agregados/panel | Mapeo, objetivos, medición y D04/D08 → panel ancho | V12, V18, V30 y V53 |
+| P10 | ambos análisis/resultados | Panel+D10 → resultados | V19–V20, V27–V29 y V55 |
+| P11 opcional | backend Ridge | Panel+D11 → evaluación temporal | V21–V22, V31 y V35; condición 15.13 |
+| P12 | ambos integración | Recorrido → reproducción | Suites completas V01–V58 y ejecución real diferenciada |
+
+La columna de validación enumera los casos mínimos de cada tarea; P12 ejecuta la suite completa V01–V58. Esta asignación no modifica el contenido de los casos.
+
+Terminado: API implementada, pruebas pertinentes superadas, artefactos trazables, fallos visibles y documentación fiel. P01–P06 avanzan sin decisiones estadísticas; etapas posteriores solicitan solo los pendientes necesarios. Si una respuesta tarda, continuar tareas independientes.
+
+Casos transversales: multilineal/decode (P02), original/plan obsoletos (P05–P06), cancelación/transacción (P04–P06), duplicados entre lotes/colisiones (P03), clases ausentes/cobertura/matriz singular (P08–P10). Entrega informa etapas implementadas/bloqueadas, comandos reales, versiones y límites. No placeholders exitosos ni porcentajes inventados.
+
+Fuentes oficiales para implementación: [CSV Python](https://docs.python.org/3/library/csv.html), [hilos Tkinter](https://docs.python.org/3/library/tkinter.html#threading-model), [concurrencia DuckDB](https://duckdb.org/docs/stable/connect/concurrency) y [scripts uv](https://docs.astral.sh/uv/guides/scripts/). Comprobar contra versiones instaladas; consulta documental no prueba compatibilidad.
+
+
+### 15.26 Revisión matemática y lógica previa a implementación · T019–T022
+
+**Alcance:** revisión documental, álgebra y contraejemplos sintéticos ejecutados. No certifica software inexistente, calidad de datos, potencia estadística ni validez empírica. Las decisiones D04–D11 se siguen resolviendo antes de su etapa; esta revisión corrige contratos y explicita condiciones matemáticas, sin elegir un estimador o agregación por el usuario.
+
+#### 15.26.1 Rendimientos y ventanas
+
+Para empresa i, sesión de entrada s, apertura ajustada compatible O_s y cierres C_s y C_{s+19}, todos positivos:
+
+- Simples: r1=C_s/O_s−1; r20=C_{s+19}/O_s−1; r1_20=C_{s+19}/C_s−1.
+- Identidad exacta: 1+r20=(1+r1)(1+r1_20). Por tanto r1_20=(r20−r1)/(1+r1), no r20−r1.
+- Logarítmicos: l1=log(C_s/O_s), l20=log(C_{s+19}/O_s), l1_20=log(C_{s+19}/C_s); l20=l1+l1_20.
+- r=exp(l)−1; no mezclar unidades decimales y porcentuales ni sumar retornos simples para obtener un acumulado.
+- Apertura100/cierre102/cierre110: .02, .10 y .0784313725490196; diferencia simple .08 no es el tramo.
+- El tramo cierre1–cierre20 contiene 19 intervalos cierre–cierre. La ventana principal comprende 20 sesiones, contando la entrada como primera.
+
+Si se usan precios ajustados, comprobar qué incorporan (splits/dividendos) y consistencia de apertura/cierre; no etiquetar automáticamente como rentabilidad total cualquier cociente de precios ajustados. La referencia de mercado debe admitir exactamente la ventana aprobada; si solo hay cierres, no sustituir apertura por cierre previo sin cambiar explícitamente el objetivo.
+
+Los objetivos a 1 y 20 sesiones pueden tener muestras distintas por disponibilidad. Para comparar su evolución o estimar continuación/reversión usar además una comparación sobre claves comunes y declarar su n; no atribuir a duración una diferencia causada por selección de filas. Restar coeficientes de regresiones de r20 y r1 no estima automáticamente el coeficiente del tramo simple. Para log-retornos, la identidad de coeficientes requiere mismas filas, diseño y estimador lineal; tampoco autoriza restar errores estándar.
+
+#### 15.26.2 Contraste de asimetría, signos y escalas
+
+Plantilla descriptiva, no elección definitiva de estimador:
+
+    y[i,s,h] = efecto_empresa[i] + beta_pos[h]*P[i,s]
+               + beta_neg[h]*N[i,s] + gamma[h]'X[i,s]
+               + theta[h]*mercado[s,h] + error[i,s,h]
+
+P,N se codifican no negativos. D08 define indicadores e incrementos positivos comparables delta_pos/delta_neg. Bajo beta_pos>0 y beta_neg<0:
+
+    A = beta_pos*delta_pos + beta_neg*delta_neg
+    magnitud_negativa - magnitud_positiva = -A
+
+A<0 corresponde a predominio negativo bajo esos signos; A>0 al positivo. H1 es direccional en ese sentido; H2 plantea asimetría sin dirección fijada en su redacción vigente. D10 deberá fijar pruebas unilaterales/bilaterales, umbral y multiplicidad antes de resultados. No elegir cola después de ver signos ni dividir mecánicamente por dos un p-valor bilateral sin comprobar dirección/distribución. Si los signos esperados no se cumplen, informar A pero no llamarlo diferencia de magnitudes sin matización; contrastar valores absolutos sería otro problema, no una sustitución silenciosa.
+
+Con c incorporando deltas en posiciones correctas y ceros en controles: A=c'b, Var(A)=c'Vc. Para dos coeficientes:
+
+    Var(A)=delta_pos²*Var(beta_pos)+delta_neg²*Var(beta_neg)
+           +2*delta_pos*delta_neg*Cov(beta_pos,beta_neg)
+
+V20 con covarianza cero es correcto pero insuficiente. Ejemplo adicional: b=(.2,−.3), deltas=(1,1), V=((.04,.03),(.03,.09)): A=−.1, Var=.19, SE=sqrt(.19), no sqrt(.13). No sumar SE ni descartar la covarianza. Distribución crítica y grados de libertad corresponden a D10 y al procedimiento de covarianza elegido; no asumir siempre normal/1.96.
+
+Si x se transforma a z=(x−media)/sd, el coeficiente gamma=beta*sd y un incremento original delta se representa como delta/sd. Contraste correcto gamma_pos*delta_pos/sd_pos + gamma_neg*delta_neg/sd_neg. Sumar gammas prueba simetría por desviaciones típicas, una hipótesis distinta. sd cero bloquea esa transformación. Confirmar matriz V simétrica, dimensión/nombres coincidentes y forma cuadrática no negativa salvo redondeo numérico documentado; no forzar una varianza materialmente negativa a cero.
+
+#### 15.26.3 Agregación, identificación y muestra
+
+Probabilidades FinBERT suman uno. Si las tres se promedian sobre exactamente las mismas noticias y pesos, P+N+U=1. Incluir P,N,U y constante/efectos de empresa genera colinealidad exacta. Usar una parametrización identificada decidida en D08/D10, sin eliminar columnas arbitrariamente. Con P,N y neutral como referencia, incrementar P manteniendo N fijo reduce U; no equivale a «añadir una noticia positiva» manteniendo todo lo demás constante. En sesiones con U cercano a cero, algunos incrementos no son factibles: comprobar soporte antes de interpretar contrastes.
+
+Si se usan conteos de etiquetas exhaustivas, n_pos+n_neg+n_neutral=n_total; incluir todos esos conteos y el total también es redundante. No confundir neutralidad por clasificador con cero palabras de diccionario; D07 fija el mapeo del diccionario a etiquetas para poder calcular F1.
+
+Dos agregaciones distintas: media_j(c_pos,j/tokens_j) pondera titulares por igual; sum_j(c_pos,j)/sum_j(tokens_j) pondera por longitud. Con noticias (1 término positivo/2 tokens) y (0/100), dan .25 y 1/102≈.009804. Ninguna es una corrección automática de la otra; D08 decide y documenta denominadores, noticias elegibles y pesos. Usar igual conjunto de noticias/denominador para polaridades comparadas. No calcular positiva solo entre positivas y negativa solo entre negativas sin explicitar cambio de medida y casos vacíos.
+
+Preservar diferencias entre conteo de filas originales, noticias canónicas y vínculos empresa–noticia. Evaluar cobertura e intersección de ambos sistemas tras exclusiones; un fallo de modelo no es neutral ni puede desaparecer del denominador sin registro. Rejilla de sesiones conserva categorías de ausencia; agregados con indicadores desconocidos necesitan NULL y status, no cero automático.
+
+Una muestra de empresas elegida por disponibilidad no representa necesariamente todo el mercado; registrar supervivencia/cambios de ticker y límites de selección. La elección por cobertura se hace sin rendimientos. Ventanas solapadas y errores comunes impiden tratar filas como independientes. Esta revisión no fija potencia ni garantiza inferencia con diez empresas. Si se añaden efectos fijos completos por fecha, un benchmark idéntico para todas las empresas de esa fecha queda absorbido; evitar exigir ambos coeficientes identificables.
+
+#### 15.26.4 Temporalidad, particiones y Ridge
+
+Sin hora, «terminar la jornada» significa disponibilidad al final del día calendario bajo la convención de zona aprobada, no asumir que toda noticia fechada ese día existía al cierre bursátil. Zona desconocida implica supuesto explícito/aptitud condicional, no garantía absoluta contra fuga. Antes de asignar sesiones, D05 debe fijar la zona y revisión del calendario, el instante de disponibilidad para horas conocidas, el corte previo o coincidente con la apertura, la regla de igualdad y el tratamiento de instantes sin zona fiable. Registrar la apertura elegida y el motivo de aplazamiento o indeterminación. Una apertura anterior a la disponibilidad es inválida. Si se permite igualdad, D05 debe justificar que la información podía usarse en esa apertura. La hora conocida antes de la apertura puede cambiar la sesión de entrada según la regla aprobada; hasta entonces no hay asignación definitiva.
+
+Definir para cada variable feature_available_at y para cada objetivo label_available_at, incluyendo retrasos conocidos de publicación de datos. Requisito para entrenar antes de una predicción en t_fit: etiquetas y transformaciones de ajuste usan solo información disponible estrictamente antes de t_fit, salvo igualdad justificada por protocolo. Por defecto operativo conservador, igualdad se purga hasta que D11 resuelva ese caso. Aplicar también a validación frente a prueba y a reajuste final.
+
+Para preservar «fechas completas», si una observación que se iba a usar en entrenamiento obliga a purgar su fecha, purgar todas las empresas elegibles de esa fecha en ese conjunto/horizonte. Distinguir esta purga de ausencias originales del panel; no fabricar observaciones faltantes. Usar mismas claves purgadas entre las tres variantes. La ventana histórica de un predictor puede remontarse a entrenamiento al predecir validación: no es fuga si era conocida; el problema es usar futuro.
+
+Ridge minimiza, según la convención de scikit-learn, ||y−Xw||²+alpha*||w||². No intercambiar sin conversión alpha de una implementación que divide la pérdida por n. Penalización e intercepto/codificación según D11, escalado entrenado solo en entrenamiento. Ridge puede dar solución estable con colinealidad, pero eso no valida la identificación de coeficientes del análisis principal.
+
+MAE=(1/n)sum|y−pred|, misma población por variante/horizonte. Mejora absoluta=MAE_base−MAE_texto, positiva significa menor error; mejora relativa=(MAE_base−MAE_texto)/MAE_base si MAE_base>0; si base=0, relativa NULL. Comparar pérdidas emparejadas y no muestras diferentes; incertidumbre, si se estima, respeta dependencia temporal/empresas. Un MAE menor en un conjunto no demuestra por sí solo significación ni utilidad económica.
+
+#### 15.26.5 Validación humana y métrica
+
+F1_k=2TP_k/(2TP_k+FP_k+FN_k); macro F1=media sobre las clases predefinidas por D09, no sobre las que casualmente prediga el modelo. Denominador cero se trata según regla explícita de D09 y se informa; no eliminar silenciosamente clases difíciles ni fijar desempeño perfecto. Una clase sin soporte humano limita evaluación aunque el software pueda producir un número.
+
+Calcular acuerdo entre etiquetas originales, antes de adjudicar; coincidencia con etiqueta adjudicada no es acuerdo entre evaluadores. D09 fija medida de acuerdo; no se presupone kappa ni umbral aceptable. Muestreo estratificado/desbalanceado cambia la población evaluada: informar cuotas y soportes, no presentar una muestra dirigida como desempeño poblacional. Si se pondera, justificar pesos; F1 es no lineal y no basta promediar F1 de estratos para recuperar F1 global.
+
+#### 15.26.6 Lógica de auditoría, datos y hashes
+
+El cuadre de registros prueba consistencia del lector con el dialecto aprobado, no verdad absoluta del archivo. csv.reader debe usar strict=True para que V05 no acepte silenciosamente comillas abiertas; no basta decode estricto. Configuración real se registra. Un registro con longitud excesiva o delimitación rota produce tramo desconocido y bloqueo de auditoría completa, no salto silencioso.
+
+Partición de disposiciones se calcula sobre filas fuente delimitadas y por alcance:
+baseline=kept+excluded+pending; marked_kept<=kept. Declarar si rejected está incluido en baseline; contrato vigente T019: incluir todos los registros delimitados, con rechazados estructurales como excluded para alcance analítico. Una auditoría con tramos desconocidos no permite baseline global verificable.
+
+Deduplicación exige distinguir disposition de contribución: copia retirada como observación independiente puede conservarse como evidencia y en news_provenance. Registrar reason=duplicate y representative_source_row_id. Conteo de filas fuente excluidas por duplicación no equivale a número de noticias eliminadas ni a vínculos perdidos. Carga compara con preview cada métrica de su misma granularidad, no kept_count con COUNT(news). Si se conserva la fila de procedencia duplicada en source_rows, status=provenance_only, nunca evidencia de que contribuye dos veces al panel. Las filas rechazadas estructuralmente permanecen solo en auditoría.
+
+Plan/previsualización/manifiesto pueden contener su hash; no calcular un punto fijo del propio hash. Definir payload de plan excluyendo plan_sha256; payload de preview excluyendo preview_sha256. Un ArtifactRef.sha256 externo se calcula sobre bytes finales del archivo completo. No exigir que hash del payload coincida con hash de archivo. El manifiesto no incluye su propio digest dentro de outputs: si se desea, usar sidecar externo. Filtrar timestamps/UUID de fingerprint de reutilización no permite eliminar reglas, semillas, fuentes o revisiones relevantes.
+
+Límite de fuente/revisión: schema v1 admite una fuente de noticias por revisión depurada; múltiples fuentes exigen revisión explícita del contrato, no reutilizar ordinales sin source_sha256. Calendario y revisiones de precios/mapeo/agregación quedan ligados explícitamente al panel en manifiesto y metadata; unicidad de PK por sí sola no impide mezclar revisiones incompatibles. No agrupar por ticker sin identidad validada.
+
+##### 15.26.7 Casos de aceptación añadidos en T020
+
+| ID | Caso | Resultado exigido |
+|---|---|---|
+| V37 | Inspección con codificación y columnas sin confirmar | Propuestas y ambigüedades visibles; auditoría completa bloqueada hasta D02 |
+| V38 | Simular y confirmar; modificar después informe o regla | Verificación falla con E_PLAN_STALE; revisión DuckDB previa intacta |
+| V39 | D05 resuelta y D04/D06 pendientes | Asignación temporal disponible; objetivos y panel bloqueados por sus requisitos propios |
+| V40 | CSV con batch_id de otra tanda y algunos item_id coincidentes | Rechazo por identidad de tanda, revisión o ítems; anotaciones anteriores intactas |
+
+#### 15.26.8 Casos de aceptación añadidos en T021
+
+| ID | Caso | Resultado exigido |
+|---|---|---|
+| V41 | Auditoría con duplicados, titulares vacíos, huecos y extremos | Problemas priorizados con evidencia, alcance y estrategias aplicables. Ninguna recomendación queda aplicada por defecto |
+| V42 | Usuario elige consolidar duplicados y excluir títulos vacíos solo de sentimiento | Simulación y carga reconciliadas por alcance. Procedencia preservada y elegibilidad diferenciada |
+| V43 | Cambio de selección después de simular o validación posterior fallida | Nueva simulación requerida o publicación rechazada, con revisión anterior intacta |
+| V44 | Hueco con cobertura desconocida y valor extremo plausible | Se conservan como incidencias explícitas. No se imputan noticias ni se eliminan observaciones automáticamente |
+
+#### 15.26.9 Casos límite añadidos en T022
+
+| ID | Entrada o situación | Resultado exigido |
+|---|---|---|
+| V45 | Cero bytes, cabecera sola, o todas las filas excluidas | Estados diferenciados, denominadores cero como null y revisión activa preservada |
+| V46 | BOM permitido, dos nombres de columna que colisionan al mapear, cabecera vacía | BOM tratado al inicio. Mapeos ambiguos bloqueados antes de perder campos |
+| V47 | Campo con saltos entre comillas, última fila sin salto, filas corta y larga | Registros válidos contados una vez y rechazos localizados reconciliados |
+| V48 | Bytes ilegales o campo excesivo con frontera no fiable | Tramo desconocido, auditoría incompleta y publicación bloqueada |
+| V49 | Ticker NA válido, valor vacío y espacios, literal con ceros iniciales | Clasificación por columna y original preservado |
+| V50 | Fecha imposible, día/mes ambiguo y hora ambigua o inexistente por cambio horario | Estados explícitos, ninguna sesión inferida sin evidencia |
+| V51 | Exclusiones que eliminan una fuente en un periodo | Mostrar pérdida del estrato y denominadores antes de confirmar |
+| V52 | Reintento del mismo plan y cancelación durante escritura | Sin duplicación lógica y revisión activa intacta al cancelar |
+
+#### 15.26.10 Comprobaciones y cierre de revisión
+
+Ejecutadas en runtime Node durante T019: 100 combinaciones de tres precios positivos para verificar identidades simples/logarítmicas; ocho comprobaciones adicionales de covarianza no nula, cambio de escala, restricción de simplex, agregaciones distintas, aritmética macro F1, unión/partición de incidencias, purga por fecha y signo de mejora MAE. Son comprobaciones algebraicas externas al futuro backend; no constituyen sus tests ni un backtest. Semilla no utilizada: cuadrícula determinista. Además se ejecutó en Python un CSV con comillas sin cerrar: strict=False lo aceptó y strict=True produjo csv.Error («unexpected end of data»), confirmando el fallo de contrato corregido.
+
+Casos adicionales obligatorios para implementación:
+
+Los casos V27–V36 se definieron en T019 y conservan su numeración original; las subsecciones 15.26.7–15.26.9 recogen los añadidos en T020–T022, por lo que el orden de lectura no coincide con el ordinal.
+
+| ID | Caso | Resultado |
+|---|---|---|
+| V27 | V20 con covarianza .03 | Varianza .19, no .13 |
+| V28 | Escalar P por sd=2 y N por sd=4 | Contraste en incrementos originales invariante con pesos delta/sd |
+| V29 | P+N+U=1 e intercepto | Detectar diseño singular antes de inferencia |
+| V30 | Titulares con proporciones 1/2 y 0/100 | Media .25 y razón agrupada 1/102; no confundir funciones |
+| V31 | Una empresa de fecha A termina etiqueta tras frontera | Purgar fecha A completa conforme a política, sin afectar fechas válidas |
+| V32 | Plan con plan_sha256 incluido | Hash payload reproducible excluyendo campo propio; hash de archivo independiente |
+| V33 | Dos filas fuente exactas y una noticia canónica | Procedencia de ambas, una contribución y conteos separados |
+| V34 | Matriz de confusión [[2,0,0],[0,1,0],[0,1,0]] | F1 por clase 1,2/3,0; macro=5/9 |
+| V35 | MAE base2 y texto1.5; luego base0 | Mejora .5/relativa .25; relativa NULL con base0 |
+| V36 | Fecha sin hora y titular publicado tras cierre | No asumir disponibilidad al cierre ni adelantar entrada sin D05 |
+
+Resultado: identidades principales correctas; omisiones/ambigüedades anteriores corregidas y condiciones añadidas. Se puede implementar infraestructura y auditoría; no se certifica cerrada la parte inferencial hasta resolver D08/D10 y verificar datos. Mantener la resolución progresiva decidida por el usuario.
+
+Fuentes primarias contrastadas: [contrastes lineales statsmodels](https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.RegressionResults.t_test.html), [macro F1 scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.f1_score.html), [Ridge scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) y documentación CSV de 15.25. Las definiciones algebraicas anteriores se derivan de sus fórmulas, no de resultados empíricos.
+
+
+#### 15.26.11 Casos de aceptación añadidos en T025
+
+| ID | Caso | Resultado exigido |
+|---|---|---|
+| V53 | Calendario y medición en revisiones sucesivas; intento de ampliar un padre que dejó de estar activo | Cadena e insumos explícitos; E_REVISION_STALE ante padre obsoleto; sin mezclar ramas |
+| V54 | Dos procesos intentan publicar; interrupción antes y después del commit | Solo un escritor. Antes del commit se conserva la revisión anterior; después se reconstruye el estado desde el registro si los productos son íntegros |
+| V55 | Evaluación final compatible; evaluación piloto, incompleta o con medición distinta | Solo la evaluación final íntegra y compatible habilita el análisis oficial |
+| V56 | Hueco sin filas y sin evidencia de ausencia real | Visible como unknown con clave de intervalo; simulación conserva los recuentos por fila y muestra el efecto por intervalo |
+| V57 | Instante conocido antes de la apertura, justo al corte y después del cierre | Sin D05 se bloquea la asignación definitiva. Con una regla de prueba, verificar cada frontera y que ninguna apertura preceda a disponibilidad |
+| V58 | Fecha sin hora en festivo y dos publicaciones asignadas a la misma apertura | Con calendario de prueba, usar la primera apertura posterior al fin del día local; agregar ambas en una unidad empresa–sesión |
 
 ## Biblioteca local de artículos
 

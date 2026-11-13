@@ -10,7 +10,7 @@ Por petición del usuario se han retirado las entradas retrospectivas. No se reg
 
 ## Estado
 
-Última intervención técnica: T011. El entorno quedó decidido en T010; el software se reinicia desde cero con la arquitectura de dos capas backend/frontend (T011) y sin implementar. No se reconstruirá el historial anterior.
+Última intervención técnica: T039, correcciones de T038. Especificación 0.1.29.
 
 ## Plantilla de entrada técnica
 
@@ -207,3 +207,311 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Resultados, limitaciones y pendientes: documentación coherente con el reinicio y con la arquitectura de dos archivos. Pendientes: crear `software/backend.py` y `software/frontend.py` con dependencias inline (PEP 723) y verificar que `uv` resuelve el índice cu128 de PyTorch desde metadatos inline, repetir la auditoría de acceso a FNSPID (sus productos se perdieron), decidir si se recupera o se redacta de nuevo el borrador Word de la propuesta, y las decisiones metodológicas de 15.11.
 - Decisiones humanas: borrado intencionado de `software/`, `output/` (incluido el borrador Word) y `tmp/`; arquitectura de solo dos archivos — `software/backend.py` y `software/frontend.py`, CustomTkinter en el frontend, dependencias inline PEP 723, sin `scripts/`, `notebooks/`, `pyproject.toml` ni `uv.lock` — con la documentación aparte en la raíz; identificador T011; commit al cierre.
 - Estado de cierre: cerrada en lo documental; la reconstrucción del software queda pendiente.
+
+## T012 — Inicio del módulo de ingesta y propuesta de almacenamiento
+
+- Fecha conocida: 11 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «quiero que empecemos con el desarrollo del software, el primer modulo de backend en la parte de ingestion de datos, todo lo que tiene que ver con la base de datos y el manejo de estos.Hay que decidir como se gestionan si en un csv o como».
+- Finalidad: definir el almacenamiento y el alcance del primer módulo de ingesta en `software/backend.py`.
+- Información y comprobaciones: consulta de AGENTS.md, maestro, especificaciones JSON y cierre de T011; `git status --short` limpio antes de editar y carpeta `software/` vacía. El maestro propone Parquet para datos procesados y deja pendiente repetir la auditoría de FNSPID.
+- Propuesta de la IA: conservar los ficheros originales y producir tablas Parquet mediante lectura por lotes, con un manifiesto JSON por importación. Mantener DuckDB como opción de consulta posterior. Empezar por la auditoría de noticias FNSPID y validar primero con datos sintéticos.
+- Estado: decisión de almacenamiento e implementación pendientes. Solo se modifica DIARIO_IA.md. Sin descargas, instalación ni ejecución de ingesta.
+
+- Decisión del usuario: «creo que es mejor idea descargar la info, y pasar los datos ya depurados a duckDB, que te parece?». Solicitud de registro: «registra la decision del usuario». Decisión del usuario (T012): descargar y conservar los CSV originales de FNSPID, depurarlos y cargar los datos validados en una base local DuckDB. El esquema y las reglas detalladas de depuración quedan pendientes de la auditoría.
+- Cierre documental: maestro y JSON sincronizados (0.1.5). Lectura del JSON y huella de la sección 15 verificadas. Descarga e implementación pendientes.
+- Atribución expresamente solicitada por el usuario («registra que la estructura y decisiones son del usuario»): la estructura del software en dos archivos (backend.py y frontend.py, T011) y la decisión de descargar, conservar y depurar los CSV originales de FNSPID antes de cargar los datos validados en DuckDB (T012) corresponden al usuario. La IA aportó propuestas técnicas y documentó las decisiones del usuario.
+
+- Precisión del usuario: «quiero que el pipeline sea descargar datos-procesar datos(outliners, nan etc) -duckdb». Precisión del usuario (T012): 1) descargar los datos y conservar los originales; 2) procesarlos, incluyendo detección y tratamiento documentado de valores ausentes (NaN, nulos o campos vacíos) y valores atípicos (outliers); 3) cargar los datos validados en DuckDB. Las reglas por variable se definirán tras la auditoría. La detección de un valor atípico no implica su exclusión automática.
+- Actualización documental: maestro 15.6 y JSON 0.1.6 sincronizados; lectura del JSON y huella verificadas. Implementación pendiente.
+
+- Aceptación del usuario: «me parece bien esta forma de manejarlo.despues de descargar los datos, auditoria.como hariamos la audit?» y «ok, lo dejamos asi». Diseño de auditoría aceptado por el usuario (T012): descarga y conservación de los originales → auditoría → depuración documentada → carga de datos validados en DuckDB. La auditoría empieza con una inspección muestral y continúa con un recuento por lotes sobre los CSV completos. Incluye integridad, calidad temporal y textual, valores ausentes, duplicados y republicaciones, cobertura y atípicos. La revisión manual combina una muestra aleatoria reproducible por año y fuente con una muestra dirigida de incidencias. El informe recoge recuentos, porcentajes, ejemplos trazables y el impacto previsto de las reglas de depuración. Las reglas concretas quedan pendientes de la auditoría.
+- Maestro y JSON sincronizados (0.1.7), con huella SHA-256 verificada. Descarga, auditoría e implementación pendientes.
+
+## T013 — Diseño del módulo de auditoría de noticias
+
+- Fecha conocida: 11 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «podemos diseñar el software para auditar».
+- Información utilizada: AGENTS.md, decisión de T012 y flujo del maestro (15.6); Git muestra cambios documentales de T012 y la carpeta de software está vacía.
+- Propuesta de la IA: auditoría ejecutable desde backend.py sobre el CSV local con modos de inspección y revisión completa, métricas por lotes y un índice temporal en disco para duplicados exactos entre lotes. Salidas propuestas: informe JSON y muestras CSV trazables. Las coincidencias aproximadas se evaluarán inicialmente sobre candidatos acotados. Contrato y criterios de aceptación presentados al usuario para revisión.
+- Resultado: propuesta de diseño, pendiente de aceptación. Sin código, descarga ni auditoría ejecutada.
+
+- Aprobación del usuario: «perfecto,registralo». Se aprueba el diseño de auditoría propuesto en T013, incluido el contrato de entrada, los modos de ejecución, los productos y la prueba de aceptación.
+- Cierre documental: maestro (15.6) y JSON (0.1.8) sincronizados. Lectura del JSON y huella SHA-256 comprobadas. Implementación, prueba y auditoría con datos reales pendientes.
+
+- Aclaración literal del usuario: «tiene que revisar todo». Aclaración del usuario (T013): la auditoría debe revisar todos los registros del CSV original. La inspección muestral es preliminar y las muestras sirven para la revisión manual. El recorrido automatizado por lotes debe llegar al final del fichero y cuadrar los registros interpretados e ilegibles antes de declarar la auditoría completa. La prueba de aceptación incluirá incidencias en el último lote y un duplicado entre el primero y el último. Maestro y JSON sincronizados a 0.1.9, con huella verificada. Implementación y pruebas pendientes.
+
+- Solicitud literal del usuario: «incluye todo esto». Se incorporan todos los controles propuestos en la respuesta inmediatamente anterior al diseño aprobado del módulo: integridad, validez, disponibilidad temporal, identidad, cobertura, calidad textual, atípicos, impacto de reglas y criterios de cierre y aptitud. Maestro (15.6) y JSON sincronizados a 0.1.10 con huella verificada. Implementación y pruebas pendientes.
+
+## T014 — Presentación de la auditoría en el frontend
+
+- Fecha conocida: 11 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «quiero que el frontend refleje la auitoria y los resultados detallados».
+- Decisión del usuario: mostrar la auditoría y sus resultados detallados en el frontend.
+- Información utilizada: AGENTS.md, maestro, especificaciones JSON, T013 y estado de Git.
+- Propuesta de la IA: vista de ejecución, resumen, detalle filtrable, evidencias, impacto y acceso a informes, descrita en el maestro 15.8.
+- Resultado: maestro y JSON 0.1.11 actualizados y huella verificada. Implementación pendiente.
+
+## T015 — Selección del tratamiento de incidencias en el frontend
+
+- Fecha conocida: 11 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «una vez terminada la auditoria , el pipeline deberia ser selecionar que hacer con cada caso concreto(los huecos,duplicados etc) el frontend deberia mostrar varias opciones para poder manejar los datos».
+- Decisión del usuario: incorporar una etapa de selección del tratamiento de incidencias desde el frontend después de auditar y antes de depurar y cargar.
+- Información utilizada: AGENTS.md, maestro, especificaciones JSON, T013–T014 y estado de Git.
+- Propuesta de la IA: acciones según incidencia, reglas generales y excepciones, previsualización del impacto y registro reproducible de decisiones, descritos en 15.8.
+- Resultado: maestro (15.6 y 15.8) y JSON (0.1.12) sincronizados. Lectura del JSON y huella SHA-256 verificadas. Implementación pendiente.
+
+## T016 — Revisión de coherencia del documento maestro
+
+- Fecha conocida: 12 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «podemos revisar el documento maestro y mejorarlos.»
+- Finalidad: revisar y mejorar la claridad y coherencia de la especificación vigente, conservando las decisiones y el historial del proyecto.
+- Información utilizada: AGENTS.md, DOCUMENTO_MAESTRO.md, DIARIO_IA.md y ESPECIFICACIONES_TECNICAS.json; estado y diferencias de Git. Existían modificaciones documentales de T012–T015 sin commit al iniciar; se preservan.
+- Hallazgos: referencias obsoletas a un borrador Word vigente y JSON 0.1.4; descripción incompleta de la inspección T010; encabezado técnico desactualizado; tabla de etapas y fases que todavía limitaban la auditoría a una muestra pese a T013; configuración TOML sin rotular claramente como sustituida y formulación que podía confundirse con código ya creado.
+- Trabajo ejecutado: resumen de estado vigente; corrección de esas referencias y alineación de etapas con auditoría completa, selección de tratamientos, depuración y carga en DuckDB. Nota M010 de corrección acumulativa; JSON actualizado a 0.1.13 y huella de sección 15 recalculada. Se conservan entradas históricas y decisiones pendientes.
+- Atribución: las decisiones de arquitectura y flujo son del usuario, T011–T015. La IA realiza correcciones documentales amparadas por la petición de revisión; no registra nuevas decisiones metodológicas como aceptadas.
+- Archivos afectados: DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json y DIARIO_IA.md. Sin cambios de software ni dependencias.
+- Comprobaciones ejecutadas: lectura de documentos y estado de Git; lectura del JSON con Python; coincidencia de huella inicial; comprobación literal de todos los bloques técnicos del JSON frente al maestro actualizado antes de guardar.
+- Resultado: revisión documental aplicada. Pendientes: implementación, auditoría real y cierre de decisiones de 15.11–15.12. Sin descargas, ejecución de modelos, resultados empíricos ni comprobación externa de referencias o versiones históricas.
+- Estado de cierre: revisión documental completada; no equivale a validación científica o empírica.
+
+## T017 — Aplicación del ajuste de alcance y planificación de un mes
+
+- Fecha conocida: 12 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «ajusta con todas estas sugerencias». Petición repetida durante la misma intervención, sin abrir una entrada adicional.
+- Finalidad: aplicar el ajuste autorizado al maestro y su especificación técnica. No se registra retrospectivamente la revisión anterior, que el usuario pidió no registrar.
+- Información utilizada: instrucciones AGENTS.md, maestro, diario, JSON 0.1.13 y estado de Git. Se preservan las modificaciones documentales previas sin commit.
+- Decisión del usuario: acepta aplicar las sugerencias presentadas. Se adopta asociación posterior sin atribución causal ni duración exacta, unidad empresa–sesión de entrada, método principal prefijado y validación humana independiente; auditoría completa con revisión manual acotada, frontend simplificado y Ridge condicionado al plazo. Se mantiene arquitectura de dos archivos.
+- Trabajo ejecutado: actualización de secciones 1 y 4–9, resumen vigente, contratos y flujo técnicos, dependencias de puntos de entrada, criterios de comprobación y alcance de interfaz; incorporación de 15.13 con hitos relativos de 30 días y contingencias; nota acumulativa M011 con decisiones sustituidas; sincronización JSON a 0.1.14.
+- Pendientes expresos: método principal concreto, fórmulas y escalas, población de sesiones, calendario, muestra, estimador e inferencia, disponibilidad de evaluadores, dedicación y comienzo efectivo. No se inventan decisiones ni se garantiza el plazo.
+- Fuentes de apoyo referenciadas en 15.13: tarjeta oficial FinBERT, documentación uv y trabajo de Petersen. Sin nueva descarga ni validación del entorno en esta intervención.
+- Archivos afectados: DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json y DIARIO_IA.md. Sin código ni nuevas dependencias.
+- Resultado: ajuste documental guardado; implementación y pruebas empíricas pendientes. Validación documental posterior al guardado realizada: JSON válido, coincidencia literal de las 13 subsecciones técnicas y de las secciones metodológicas 4–9, SHA256 correcto, M011 y T017 únicos y ausencia de caracteres de sustitución. No se ejecutan pruebas empíricas.
+
+## T018 — Desarrollo minucioso de las especificaciones para implementación
+
+- Fecha conocida: 12 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «desarrolla de forma minuciosa las specs técnicas en el documento para que el agente que cree el código lo tenga sencillísimo».
+- Aclaración literal del usuario: «las resolvemos segun avance la implementacion del codigo».
+- Finalidad: convertir la especificación en contratos, pasos y criterios comprobables para el agente implementador, resolviendo pendientes científicos conforme se necesiten.
+- Información utilizada: AGENTS.md, maestro, diario, JSON 0.1.14 y estado de Git. Existían cambios documentales previos sin commit; se preservan.
+- Trabajo ejecutado: secciones 15.14–15.25 con D01–D11, rutas/tipos, API, estados/manifiestos, adquisición/CSV, auditoría SQLite, tratamientos, esquema DuckDB, calendario/medición/anotación, análisis, UI/CLI, V01–V26 y P01–P12. Se sincroniza JSON 0.1.15 y se añade nota M012. Se aclara la precedencia del cierre por etapa sobre el objetivo histórico de primera semana.
+- Atribución: arquitectura y alcance previamente aceptados del usuario; resolución progresiva decidida expresamente por el usuario. La IA concreta detalles operativos y formato ancho de almacenamiento; no decide muestra, fórmulas científicas, método principal o inferencia.
+- Fuentes técnicas consultadas: documentación oficial de CSV/Tkinter de Python, concurrencia DuckDB y scripts uv, enlazadas en 15.25. Consulta documental, no prueba de compatibilidad instalada.
+- Incidencia técnica: el ejecutor PowerShell dejó de arrancar por incompatibilidad del lanzador MSIX; se utilizó acceso de archivos mediante runtime Node. Los intentos fallidos no modificaron los documentos.
+- Archivos afectados: DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json y DIARIO_IA.md. Sin código del software, instalación, descarga empírica ni ejecución de modelos.
+- Validación ejecutada: relectura de los archivos guardados; JSON válido; SHA256 de sección 15 coincidente; 25 subsecciones técnicas y 6 secciones metodológicas cotejadas literalmente; 26 casos de aceptación y 11 decisiones presentes; M012/T018 únicos, historial previo preservado y sin caracteres de sustitución. La matriz de pruebas está especificada, no ejecutada. No se repitió git diff --check debido al fallo de PowerShell.
+- Estado de cierre: especificación documental completada; implementación y comprobaciones empíricas pendientes.
+
+## T019 — Revisión matemática y lógica antes de implementar
+
+- Fecha conocida: 12 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «revisa que las matematicas del proyecto y la logica esten correctas antes de empezar la implementacion».
+- Finalidad: comprobar definiciones y contratos, corregir errores/omisiones y separar validez algebraica de decisiones inferenciales pendientes.
+- Información utilizada: AGENTS.md, maestro, diario, JSON 0.1.15 y git status; modificaciones previas preservadas. Fuentes oficiales statsmodels (contrastes) y scikit-learn (F1 y Ridge), enlazadas en 15.26.
+- Acciones: añadido 15.26, nota M013 y V27–V36; modo strict=True de CSV, recuentos por granularidad/procedencia, nullabilidad de indicadores; condiciones de signos, covarianza, escalas, simplex, agregación, purga y hashes. JSON sincronizado a 0.1.16.
+- Comprobaciones ejecutadas: 100 combinaciones deterministas de precios positivos para identidades simples y logarítmicas; ocho comprobaciones adicionales algebraicas/lógicas en Node (covarianza, escalado, simplex, agregación, media F1, unión/partición, purga y MAE); prueba Python csv.reader con comillas abiertas confirmando diferencia strict=False/True. Sin semillas aleatorias, sin librerías estadísticas ni software del proyecto ejecutados.
+- Hallazgos: las identidades y forma general del contraste eran correctas, pero faltaban condiciones que podían provocar interpretaciones o implementaciones incorrectas. Se confirmó una omisión efectiva del contrato CSV: sin strict=True el caso V05 puede pasar como válido. La inferencia, fórmulas de indicadores y población siguen sujetas a decisiones y datos reales.
+- Archivos afectados: DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json y DIARIO_IA.md. Sin implementación, instalación ni descarga empírica.
+- Atribución: revisión y correcciones técnicas de la IA autorizadas por la petición; no se atribuyen elecciones científicas pendientes al usuario.
+- Validación documental ejecutada: JSON válido, SHA256 coincidente, 26 subsecciones técnicas y 6 secciones metodológicas cotejadas literalmente; V01–V36 presentes; M013/T019 únicos; historial previo preservado y sin caracteres de sustitución.
+- Cierre: revisión documental y algebraica completada con límites explícitos; pruebas del futuro backend y validación empírica pendientes.
+
+## T020 — Corrección de contratos de implementación
+
+- Fecha: 12 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «arregla todo y registralo».
+- Alcance autorizado: corregir los cuatro hallazgos de la revisión técnica inmediatamente anterior.
+- Trabajo: configuración parcial para inspección y configuración confirmada para auditoría. Referencia verificable al informe de impacto en el plan y comprobación previa a publicación. Bloqueos separados para asignación temporal, objetivos y población analítica. Identificación y verificación de tanda en la importación de anotaciones.
+- Concreciones técnicas de la IA: manifiesto de tanda con batch_id, vínculo mediante ArtifactRef y huellas de borrador, plan e informe diferenciadas.
+- Archivos: DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json y DIARIO_IA.md. Nota M014 y casos de aceptación V37–V40.
+- Validación ejecutada: relectura, JSON válido, 26 subsecciones cotejadas, SHA256 coincidente y cuatro casos únicos. Los casos son especificaciones para la futura implementación.
+
+## T021 — Estrategias de mitigación en la auditoría
+
+- Fecha: 12 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «quiero que la auditoria refleje los principales problemas y las estrategias de mitigacion que se pueden poner en marcha mas adecuados para cada problema, una vez elegidas por el usuario se aplican y se pasan los datos a duckdb».
+- Decisión del usuario: presentar problemas y estrategias adecuadas, aplicar las elegidas y cargar los datos tratados en DuckDB.
+- Concreción técnica: catálogo versionado, recomendación razonada, evidencia por incidencia, simulación por alcance, confirmación y publicación tras validar. Se añaden casos V41–V44.
+- Archivos: DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json y DIARIO_IA.md. Nota M015 y JSON 0.1.18.
+- Validación documental ejecutada: relectura, 26 subsecciones cotejadas, SHA256 coincidente y cuatro casos únicos. Implementación y ejecución de los casos pendientes.
+
+## T022 — Revisión de calidad de datos y casos límite
+
+- Fecha: 12 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «quiero que como data analist senior revises que se cumplen en la auditoria los mejores estandares de manejo de datos y que se contemplan los casos limite».
+- Fuentes: Government Data Quality Framework y documentación csv de Python, enlazadas en 15.18.1.
+- Cambios: controles de exactitud, salidas vacías, cabeceras ambiguas, zonas horarias, pérdidas por estrato y reintentos. Se añaden V45–V52. Se conserva la selección de estrategias por el usuario.
+- Archivos: maestro, JSON 0.1.19 y diario. Nota M016.
+- Validación: 26 subsecciones cotejadas, SHA256 coincidente y 52 casos únicos. Ejecución pendiente de implementación.
+
+## T023 — Corrección de coherencia documental y de configuración
+
+- Fecha conocida: 12 de noviembre de 2026; hora no registrada. Herramienta: OpenCode; modelo de la sesión: DeepSeek V4.1 Flash 1017.
+- Prompt literal: «arregla todo».
+- Finalidad: aplicar las correcciones de la revisión de coherencia inmediatamente anterior sobre los documentos de seguimiento y la configuración de Git.
+- Hallazgos corregidos:
+  1. El estado del diario seguía indicando T011 como última intervención; se actualiza a T023.
+  2. La sección 14 del maestro priorizaba los hitos de la primera semana de 15.13; se alinea con la resolución por etapas de T018 y el carácter orientativo del calendario.
+  3. `ROW_EXACT_DUPLICATE` se definía como «iguales a fila anterior»; se aclara que la comparación es contra otra fila registrada mediante el índice de hashes, conforme a V02 y a la detección entre lotes.
+  4. `.gitignore` conservaba rutas eliminadas de `software/data/` y `software/output/runs/` y no excluía `trabajo/` ni `output/runs/`; se actualiza a las rutas de 15.15.
+  5. La sección 13 apuntaba a una ruta de Downloads inexistente; se referencia la guía en la raíz de `TFM/`.
+  6. 15.3 decía que la ubicación de las carpetas de trabajo se decidiría al implementar; se remite a la ubicación operativa ya concretada en 15.15.
+  7. La tabla P01–P12 no cubría V41–V52 y solo parcialmente V27–V36; se asigna cada caso a su tarea y se indica que P12 ejecuta la suite completa.
+  8. 15.26 se rotula T019–T022 y se aclara que V27–V36 conservan su numeración original.
+  9. El bloque `revision_documental` del JSON se identifica como histórico de T007.
+  10. El DOCX de revisión de artículos no aparecía en el inventario; se referencia en la sección 12 como documento académico ajeno al software.
+- Trabajo ejecutado: edición del maestro (secciones 13, 14, 15.3, 15.18, 15.25, 15.26 y control de cambios), actualización del diario y de `.gitignore`, y sincronización del JSON a 0.1.20 con nueva huella de la sección 15.
+- Archivos afectados: `DIARIO_IA.md`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json` y `.gitignore`. `AGENTS.md` se revisó y no requirió cambios. Sin cambios en `software/`: la carpeta sigue vacía.
+- Versiones de datos, modelos, dependencias y semillas: sin cambios; no se han descargado datos ni ejecutado modelos.
+- Comprobaciones ejecutadas: parseo JSON estricto sin claves duplicadas ni constantes no estándar; cotejo literal de las 26 subsecciones y de las 6 secciones metodológicas contra el maestro; SHA-256 de la sección 15 recalculado y coincidente con el declarado; presencia única de V01–V52, M001–M017 y T001–T023; comprobación de la ruta de la guía, de `.gitignore` y del estado de Git. No se ha ejecutado software del proyecto porque no existe en disco.
+- Resultados, limitaciones y pendientes: documentación y configuración coherentes con el alcance vigente; no se certifica calidad empírica ni se resuelven decisiones científicas. Siguen pendientes la creación de `backend.py`/`frontend.py` y la auditoría real de FNSPID.
+- Decisiones humanas: el usuario autoriza «arregla todo» tras la revisión; no se atribuyen nuevas decisiones metodológicas.
+- Estado de cierre: correcciones aplicadas y verificadas documentalmente; implementación pendiente.
+
+## T024 — Revisión del maestro y de la especificación técnica
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «puedes revisar el documento tecnico y el documento maestro».
+- Finalidad: comprobar sincronización, coherencia operativa y riesgos para la implementación.
+- Información utilizada: AGENTS.md, maestro, diario, JSON 0.1.20 y estado de Git. Se preservan las modificaciones previas.
+- Comprobaciones: parseo estricto del JSON, cotejo literal de 26 subsecciones técnicas y seis metodológicas, SHA256 de la sección 15 coincidente y presencia única de V01–V52. Sin ejecución de software ni validación de datos reales.
+- Hallazgos: integración insuficientemente definida de revisiones de DuckDB y de la evaluación humana, publicación y concurrencia entre procesos, granularidad de incidencias de cobertura, corte temporal con hora conocida, y discrepancia entre hitos orientativos y decisiones por etapa.
+- Resultado: hallazgos y propuestas comunicados al usuario. Se actualiza únicamente este diario. Las especificaciones, las decisiones metodológicas y su versión quedan como estaban. Pendiente decidir y aplicar las correcciones.
+
+## T025 — Corrección de los hallazgos de T024
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «arregla todo».
+- Alcance autorizado: aplicar las cinco correcciones de la revisión T024.
+- Trabajo ejecutado: se define la cadena de revisiones DuckDB, la evaluación humana vinculada a tanda y mediciones, la activación transaccional coordinada mediante SQLite, las incidencias de cobertura por intervalo y su impacto, y los requisitos de D05 para los cortes temporales. Se alinea el calendario con la resolución progresiva de decisiones.
+- Concreciones técnicas de la IA: registro SQLite compartido, commit como punto de activación y rechazo de padres obsoletos. La elección metodológica de D05 sigue pendiente.
+- Archivos afectados: DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json y DIARIO_IA.md. Nota M018, JSON 0.1.21 y casos V53–V58.
+- Validación documental: relectura, JSON estricto, cotejo de 26 subsecciones técnicas y seis metodológicas, huella SHA256 y numeración única de los 58 casos.
+- Resultado: correcciones documentales aplicadas. Quedan pendientes la implementación y la ejecución de los casos de aceptación.
+
+## T026 — Segunda revisión del maestro y la especificación técnica
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «puedes revisarlo otra vez».
+- Alcance: revisión documental de los contratos introducidos en T025 y su relación con las reglas anteriores. Se preservan las modificaciones previas.
+- Comprobaciones: parseo JSON estricto, cotejo literal de 26 subsecciones técnicas y seis metodológicas, huella SHA256 coincidente y numeración única V01–V58. Se razonaron escenarios de reintento y población común, sin ejecutar software del proyecto.
+- Hallazgos: efecto del reintento de carga sobre la revisión activa, identidad de las anotaciones a través de tandas y revisiones, persistencia y proyección de restricciones de cobertura y distinción entre predictores y controles para evitar recortar indebidamente la muestra común.
+- Resultado: hallazgos comunicados; solo se actualiza el diario. La especificación permanece en 0.1.21. Sin pruebas de aceptación ejecutadas.
+
+## T027 — Inicio del desarrollo, P01
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «podriamos empezar con el desarrollo?».
+- Trabajo: dos scripts PEP 723, contratos básicos de ejecución, CLI, diagnóstico con manifiesto y huella, verificación interna y ventana mínima CustomTkinter. La IA fijó CustomTkinter 5.2.2 para esta primera implementación. Se preservan los cambios previos.
+- Validación: CLI, importaciones y suite de contratos con Python 3.14.7; ejecución mediante uv 0.11.32 desde otro directorio, y cotejo de la huella del artefacto de diagnóstico. Intento de apertura de frontend bloqueado al resolver PyPI por DNS y ausencia de paquete en caché.
+- Archivos: software/backend.py, software/frontend.py, maestro, JSON 0.1.22 y diario. No se descargaron datos de estudio ni se ejecutaron modelos. Quedan pendientes la verificación visual, P02–P12 y los hallazgos de T026 para sus etapas consumidoras.
+
+## T028 — Adquisición e inspección CSV, P02
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «adelante».
+- Alcance: continuar con adquisición e inspección conforme a P02, usando el maestro, el JSON 0.1.22, el diario y backend.py.
+- Trabajo: adquisición local y HTTP(S) en streaming con verificación de tamaño y SHA256, cancelación, reintentos acotados y publicación por huella; inspección muestral y lector CSV estricto con ordinal y líneas físicas. Se añadieron CLI, manifiestos y suite fuente en backend.py. La IA eligió una muestra acotada a 1 MiB y los delimitadores coma, punto y coma, tabulador y barra vertical cuando no se indica uno.
+- Validación ejecutada: uv con Python 3.14.7, suites contratos y fuente; fixtures locales con reutilización, bloqueo D01, cancelación, tamaño incorrecto, BOM, multilineal, fila corta, última fila sin salto, codificación inválida, colisión de mapeo y dialecto ambiguo.
+- Archivos: software/backend.py, maestro, JSON 0.1.23 y diario. Sin descarga real, verificación de HTTP con FNSPID ni extracción ZIP. Fichero, revisión y condiciones de uso de FNSPID siguen pendientes de D01. Dialecto real y mapeo definitivo quedan para D02. Auditoría completa pendiente de P03.
+
+## T029 — Revisión del código de P01 y P02
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «revisa el codigo».
+- Alcance: revisar backend.py y frontend.py, con foco en adquisición, lectura CSV y trazabilidad.
+- Comprobaciones: suites contratos y fuente mediante uv; cuatro reproducciones aisladas con archivos sintéticos y una respuesta HTTP 206 simulada. No se contactó con FNSPID ni se abrió la interfaz.
+- Hallazgos reproducidos: HTTP 206 aceptado como original completo sin tamaño total esperado; reuso de contexto sobreescribe artefactos ya referenciados; discrepancia entre inspección y lector ante una línea vacía antes de la cabecera; reuso de original devuelve una referencia con un productor diferente.
+- Resultado: revisión comunicada. Solo se actualizó el diario. Correcciones pendientes.
+
+## T030 - Corrección de los cuatro hallazgos de T029
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «arregla todo».
+- Alcance: corregir los cuatro fallos reproducidos en T029. Fuentes: maestro, especificación técnica, diario, Git y código existente.
+- Trabajo: exigir HTTP 200 sin Content-Range; reservar en exclusiva el directorio de ejecución; compartir el tratamiento de líneas vacías en inspección y lectura; publicar original y procedencia juntos y registrar la reutilización como entrada conservando el productor original.
+- Decisiones de implementación: ante reuso de directorio se devuelve E_RUN_EXISTS; en el almacenamiento nuevo se publica una carpeta por nombre bajo cada hash. Las copias antiguas permanecen en su ruta y una nueva adquisición verificada puede publicar su propia copia con procedencia.
+- Validación: suites contratos y fuente con uv y Python 3.14.7. Casos sintéticos de HTTP 206/200, colisión de contexto con verificación de informe y manifiesto previos, cabecera precedida de línea vacía, reutilización secuencial y publicación concurrente con productor estable.
+- Archivos: software/backend.py, maestro (M021), JSON 0.1.24 y diario. Apertura de frontend pendiente: CustomTkinter 5.2.2 no está en la caché del entorno de prueba. Sin descarga de FNSPID ni ejecución de modelos.
+
+## T031 - Segunda revisión de backend
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «revisa de nuevo backend».
+- Alcance y fuentes: revisión de software/backend.py tras T030, cotejo con AGENTS.md, maestro, diario y estado de Git.
+- Validación ejecutada: suites contratos y fuente con uv y Python 3.14.7; reproducciones aisladas con respuesta HTTP fragmentada simulada, fallo simulado de escritura del manifiesto final y CSV sintético con líneas vacías antes de un registro mal formado.
+- Hallazgos reproducidos: una transferencia HTTP fragmentada truncada propaga IncompleteRead al primer intento y deja el manifiesto en running; un reintento tras fallo de escritura final reutiliza el original y devuelve succeeded aunque el productor siga en running; el lector atribuye a la línea 2 un registro mal formado que comienza en la línea 4 al mediar dos líneas vacías.
+- Resultado: hallazgos pendientes de corrección. Solo se actualiza el diario. Sin descarga real, cambios de código ni cambios de especificación.
+
+## T032 - Corrección de los hallazgos de T031
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «arregla todo».
+- Alcance: corregir los tres hallazgos de T031 en backend.py, según el maestro y la especificación técnica.
+- Trabajo: reintentar IncompleteRead y cerrar el manifiesto si se agotan los intentos; verificar el original y recuperar el manifiesto de su productor antes de reutilizarlo; localizar los errores CSV tras líneas vacías. Durante las pruebas se reprodujo un fallo intermitente al crear carpetas compartidas simultáneamente en Windows, corregido con reintentos breves de creación.
+- Decisión de implementación: persistir la ruta del manifiesto del productor en la procedencia; para originales T030 buscarlo bajo el directorio de ejecuciones del contexto. Una publicación íntegra puede recuperar un manifiesto compatible en running.
+- Validación: suite fuente superada 15 veces consecutivas, incluyendo tres intentos HTTP simulados y fallo final, recuperación tras fallo de escritura, línea física 4 y publicación concurrente; suite contratos superada con Python 3.14.7 mediante uv.
+- Archivos: software/backend.py, maestro (M022), JSON 0.1.25 y diario. Descarga de FNSPID y prueba de apertura del frontend pendientes.
+
+## T033 - Inicio de auditoría por lotes, P03
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «vamos a continuar con el desarrollo».
+- Alcance: iniciar P03 conforme al maestro y la especificación técnica. Se reutiliza el lector CSV estricto.
+- Trabajo: API y CLI de auditoría; índice SQLite con commits por lote, IDs estables y duplicados exactos comprobados por campos; incidencias de estructura y controles básicos de campos, informe y muestras por estrato y código. Los errores indelimitables conservan informe parcial con estado fallido.
+- Decisiones de implementación: publicación conjunta en subcarpeta auditoria, confirmación explícita de D02 en la CLI y uso de formatos de fecha declarados. No se eligió dialecto ni mapeo para FNSPID.
+- Validación: suites contratos, fuente y auditoria con uv y Python 3.14.7; lotes de uno y diez registros, rechazos delimitados, duplicado exacto, muestra invariante, archivo vacío, cabecera sola, comillas sin cerrar y bloqueo de formato sin confirmar.
+- Archivos: software/backend.py, maestro (M023), JSON 0.1.26 y diario. Quedan pendientes los controles adicionales descritos en 15.18, la consulta paginada y la auditoría real. No se descargaron datos de estudio.
+
+## T034 - Revisión del backend tras el inicio de P03
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «revisa el codigo de backend en busca de bugs, y otros errores».
+- Alcance: revisión del backend frente al maestro, con foco en la lectura, auditoría SQLite y trazabilidad. Fuentes: AGENTS.md, maestro, diario, código y estado de Git.
+- Validación: suites contratos, fuente y auditoria superadas con uv y Python 3.14.7. Pruebas aisladas con CSV sintéticos y consulta de la base producida.
+- Hallazgos reproducidos: delimitador de dos caracteres propaga TypeError y deja manifiesto running; confirmación D02 sin mapeo canónico permite una auditoría sin controles de titular o ticker; cabecera intercalada se registra como noticia ordinaria; un formato sin año imputa 1900 y no interpreta 29 de febrero; un byte inválido hace que el lector pierda el prefijo válido del bloque y sitúe el tramo desde la línea 1.
+- Resultado: hallazgos pendientes de corrección. Solo se actualizó este diario. Sin cambios de código, descarga real ni cambios de especificación.
+
+## T035 - Corrección de los cinco hallazgos de T034
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «corrige todos los errores».
+- Alcance y fuentes: corregir T034 en backend.py conforme al maestro, las especificaciones, el diario y las instrucciones del proyecto.
+- Trabajo: bloqueo D02 sin title y ticker, rechazo trazable de cabecera repetida, año desconocido para formatos parciales, error de dialecto trazable y conservación del prefijo CSV válido ante un error de codificación.
+- Decisiones de implementación: reconocer repeticiones exactas de la cabecera original y usar el año 2000 solo para validar formatos sin año. El año auxiliar no se guarda como dato.
+- Validación: suites contratos, fuente y auditoria con uv y Python 3.14.7. Regresiones sintéticas de los cinco hallazgos, incluida codificación inválida dentro de un registro multilínea.
+- Archivos: backend.py, maestro (M024), especificaciones 0.1.27 y diario. Siguen pendientes la auditoría real de FNSPID y los controles adicionales de P03.
+
+## T036 - Revisión del backend tras T035
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «revisa el codigo con otra pasada».
+- Alcance y fuentes: revisión del backend frente al maestro, diario e instrucciones del proyecto. Estado de Git comprobado.
+- Validación: suites contratos, fuente y auditoria superadas con uv y Python 3.14.7. Reproducciones aisladas con CSV sintéticos y respuesta HTTP simulada.
+- Hallazgos: rot_13 en inspección propaga TypeError y deja el manifiesto running; la descarga con Content-Length superior a los bytes recibidos falla tras un intento; la API admite un tamaño muestral fraccionario y NaN impide crear el manifiesto; una discrepancia entre semillas bloquea la auditoría pero el manifiesto pierde la semilla configurada.
+- Resultado: solo se modifica el diario. Hallazgos pendientes de corrección. Sin auditoría de FNSPID ni cambios de especificación.
+
+## T037 - Corrección de los hallazgos de T036
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «arregla los errores».
+- Trabajo: validar codificación textual, reintentar HTTP truncado según Content-Length, validar tamaños enteros y conservar ambas semillas en el manifiesto. Para configuraciones no serializables como JSON estricto se registra E_CONFIG sin configuración efectiva ni huella.
+- Validación: suites contratos, auditoria y fuente con uv. Regresiones con códecs no textuales, recuperación y agotamiento HTTP simulado, tamaños fraccionarios, booleano y NaN, y semillas discordantes.
+- Archivos: backend.py, maestro (M025), especificaciones 0.1.28 y diario. Sin descarga real de FNSPID.
+
+## T038 - Revisión de backend tras T037
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «revisa el codigo con otra pasada».
+- Alcance: revisar backend.py, con foco en errores de entrada y cierre de ejecución. Se cotejaron el maestro, el diario y el estado de Git.
+- Validación: suites contratos, fuente y auditoria superadas con uv y Python 3.14.7. Reproducciones con CSV sintético y URL de prueba con puerto inválido.
+- Hallazgos: un puerto HTTP no numérico propaga InvalidURL y deja el manifiesto running. La inspección acepta sample_limit=1.5 por API y devuelve dos registros en el caso reproducido.
+- Resultado: solo se actualiza el diario. Hallazgos pendientes de corrección. Sin cambios de especificación ni descarga real de FNSPID.
+
+## T039 - Corrección de los hallazgos de T038
+
+- Fecha conocida: 13 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «arregla los errores».
+- Trabajo: validar el host y el puerto HTTP(S) antes de conectar, registrar InvalidURL como E_INPUT y exigir un límite de inspección entero entre 1 y 1000 con E_CONFIG.
+- Validación: suites fuente, contratos y auditoria superadas con uv. Regresiones con puertos no numérico, fuera de rango, cero y vacío, y límites fraccionario, booleano y fuera de rango. Se verificó el estado final de los manifiestos y la ausencia de intento de conexión para los puertos inválidos.
+- Archivos: backend.py, maestro (M026), especificaciones 0.1.29 y diario. Sin descarga real de FNSPID.
