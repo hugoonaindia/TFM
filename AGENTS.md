@@ -11,8 +11,10 @@ Estas instrucciones se aplican a toda la carpeta y sus subcarpetas. Al iniciar c
 
 ## Estado actual
 
+Actualización T040 (13 de noviembre de 2026): los dos puntos T011 siguientes se conservan como antecedente del reinicio. Actualmente existen `software/backend.py` y `software/frontend.py`; P03 se ha ampliado y probado sobre los primeros 100.000 registros reales de FNSPID. `All_external.csv` está descargado íntegramente y verificado por tamaño/SHA256 en `trabajo/originales/`. El recorrido completo del original, DuckDB y los análisis siguen pendientes. Estado y límites vigentes en el maestro, sección 15.18; prueba en `output/runs/T040-muestra-100000-validada/`.
+
 - El software se reinicia desde cero por decisión del usuario (T011): los árboles anteriores de `software/`, `output/` y `tmp/` se eliminaron deliberadamente y no deben restaurarse sin petición expresa. La auditoría de FNSPID de T010 debe repetirse: sus productos no versionados se perdieron con el reinicio.
-- No hay código empírico, datos descargados ni resultados. Las versiones del entorno decididas en T010 (uv 0.13.7, Python 3.14.7, torch 2.11.0+cu128, CUDA verificada en RTX 5070 Ti) permanecen como referencia para las dependencias.
+- Tras T040 existen implementación parcial (P01–P03) y una prueba real sobre 100.000 registros; no hay aún resultados del estudio. Las versiones del entorno decididas en T010 (uv 0.13.7, Python 3.14.7, torch 2.11.0+cu128, CUDA verificada en RTX 5070 Ti) permanecen como referencia para las dependencias.
 
 ## Arquitectura decidida (T011): dos archivos
 

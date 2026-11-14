@@ -9,21 +9,23 @@ from __future__ import annotations
 import argparse
 import codecs
 import csv
-import io
 import errno
+import hashlib
+import io
+import json
 import os
+import platform
 import re
 import sqlite3
-from contextlib import closing
+import unicodedata
 from collections.abc import Callable, Iterator
-from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from contextlib import closing
+from dataclasses import asdict, dataclass, field
+from datetime import date, datetime, timedelta, timezone
 from enum import StrEnum
-import hashlib
+from functools import lru_cache
 from http.client import IncompleteRead, InvalidURL
-import json
 from pathlib import Path
-import platform
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from threading import Event
 from time import monotonic, sleep
@@ -32,7 +34,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 from uuid import uuid4
-
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_WORK_ROOT = PROJECT_ROOT / "trabajo"
@@ -119,6 +120,14 @@ class CsvRecord:
 
 
 @dataclass(frozen=True)
+class CoverageWindow:
+    ticker: str
+    source: str | None
+    start: str
+    end: str
+
+
+@dataclass(frozen=True)
 class AuditConfig:
     csv: CsvSpec
     seed: int = 42
@@ -126,6 +135,32 @@ class AuditConfig:
     sample_per_stratum: int = 20
     date_formats: tuple[str, ...] = ()
     csv_confirmed: bool = False
+    title_min_chars: int | None = None
+    title_max_chars: int | None = None
+    daily_volume_threshold: int | None = None
+    missing_markers: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    coverage_windows: tuple[CoverageWindow, ...] = ()
+    input_scope: str = "full"
+    parent_source_sha256: str | None = None
+    sample_method: str | None = None
+
+
+@dataclass(frozen=True)
+class Filters:
+    granularity: str = "row"
+    code: str | None = None
+    severity: str | None = None
+    year: int | None = None
+    source: str | None = None
+    ticker: str | None = None
+
+
+@dataclass(frozen=True)
+class Page:
+    items: tuple[dict[str, Any], ...]
+    total: int
+    offset: int
+    limit: int
 
 
 class StageError(RuntimeError):
@@ -640,19 +675,49 @@ def inspect_sample(path: Path, config: InspectionConfig, ctx: ExecutionContext) 
 
 
 def auditar_noticias(csv_path: Path, output_dir: Path, seed: int, *, config: AuditConfig, ctx: ExecutionContext) -> StageResult:
-    return run_data_stage(ctx, "auditar", "full", {**asdict(config), "requested_seed": seed},
+    return run_data_stage(ctx, "auditar", config.input_scope, {**asdict(config), "requested_seed": seed},
                           lambda: audit_csv(csv_path.resolve(strict=True), output_dir.resolve(), seed, config, ctx))
 
 
 def audit_csv(path: Path, directory: Path, seed: int, config: AuditConfig, ctx: ExecutionContext) -> tuple[ArtifactRef, ...]:
     if not config.csv_confirmed:
         raise StageError("E_CONFIG_PENDING", "Confirme el formato y el mapeo CSV de D02.", Status.BLOCKED)
+    if config.input_scope not in ("full", "sample"):
+        raise StageError("E_CONFIG", "El alcance debe ser full o sample.")
+    if config.input_scope == "sample" and (
+        not isinstance(config.parent_source_sha256, str) or
+        re.fullmatch(r"[0-9a-f]{64}", config.parent_source_sha256) is None or
+        not isinstance(config.sample_method, str) or not config.sample_method.strip()
+    ):
+        raise StageError("E_CONFIG", "Una muestra requiere huella del original y método de selección declarado.")
     if type(seed) is not int or type(config.seed) is not int or seed != config.seed:
         raise StageError("E_CONFIG", "La semilla solicitada y la configurada deben ser enteros coincidentes.")
     if type(config.batch_size) is not int or config.batch_size < 1:
         raise StageError("E_CONFIG", "El tamaño del lote debe ser un entero positivo.")
     if type(config.sample_per_stratum) is not int or not 1 <= config.sample_per_stratum <= 1000:
         raise StageError("E_CONFIG", "El tamaño de muestra debe ser un entero entre 1 y 1000.")
+    for value in (config.title_min_chars, config.title_max_chars, config.daily_volume_threshold):
+        if value is not None and (type(value) is not int or value < 1):
+            raise StageError("E_CONFIG", "Los umbrales deben ser enteros positivos explícitos.")
+    if config.title_min_chars is not None and config.title_max_chars is not None and config.title_min_chars > config.title_max_chars:
+        raise StageError("E_CONFIG", "El mínimo de longitud supera al máximo.")
+    if not isinstance(config.missing_markers, dict) or any(
+        not isinstance(key, str) or not isinstance(markers, (tuple, list)) or
+        any(not isinstance(marker, str) for marker in markers) for key, markers in config.missing_markers.items()
+    ):
+        raise StageError("E_CONFIG", "Marcadores de ausencia inválidos.")
+    if not isinstance(config.coverage_windows, (tuple, list)):
+        raise StageError("E_CONFIG", "Las ventanas de cobertura deben ser una colección.")
+    for window in config.coverage_windows:
+        if (not isinstance(window, CoverageWindow) or not isinstance(window.ticker, str) or not window.ticker.strip()
+                or (window.source is not None and not isinstance(window.source, str))):
+            raise StageError("E_CONFIG", "Ventana de cobertura inválida.")
+        try:
+            start, end = date.fromisoformat(window.start), date.fromisoformat(window.end)
+        except (TypeError, ValueError):
+            raise StageError("E_CONFIG", "Intervalos de cobertura requieren fechas ISO.") from None
+        if start >= end or start.isoformat() != window.start or end.isoformat() != window.end:
+            raise StageError("E_CONFIG", "Intervalo de cobertura vacío o no canónico.")
     before = fingerprint(path)
     source_hash = hashlib.sha256()
     with path.open("rb") as stream:
@@ -662,7 +727,7 @@ def audit_csv(path: Path, directory: Path, seed: int, config: AuditConfig, ctx: 
     check_unchanged(path, before)
     digest = source_hash.hexdigest()
     directory.mkdir(parents=True, exist_ok=True)
-    names = ("audit.sqlite", "informe_auditoria.json", "muestra_aleatoria.csv", "muestra_incidencias.csv")
+    names = ("audit.sqlite", "informe_auditoria.json", "muestra_aleatoria.csv", "muestra_incidencias.csv", "desgloses.csv")
     published = directory / "auditoria"
     if published.exists():
         raise StageError("E_RUN_EXISTS", "Ya existen productos de auditoría en el destino.")
@@ -672,6 +737,13 @@ def audit_csv(path: Path, directory: Path, seed: int, config: AuditConfig, ctx: 
         with closing(sqlite3.connect(staged / names[0])) as db:
             report = index_audit(db, path, digest, seed, config, ctx)
             export_audit_samples(db, staged, config.sample_per_stratum, ctx)
+            with (staged / "desgloses.csv").open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(("year", "source", "ticker", "records", "missing_by_field"))
+                for stratum, count, missing in db.execute("SELECT stratum, records, missing FROM profiles ORDER BY stratum"):
+                    check_cancelled(ctx)
+                    writer.writerow((*json.loads(stratum), count,
+                                     json.dumps(dict(zip(report["columns"], json.loads(missing))), ensure_ascii=False)))
         check_unchanged(path, before)
         check_cancelled(ctx)
         write_json(staged / names[1], report)
@@ -680,7 +752,8 @@ def audit_csv(path: Path, directory: Path, seed: int, config: AuditConfig, ctx: 
             with (staged / name).open("rb") as stream:
                 checksum = hashlib.file_digest(stream, "sha256").hexdigest()
             refs.append(ArtifactRef(published / name, checksum, 1, ctx.run_id,
-                                    "complete" if report["audit_complete"] else "partial"))
+                                    "partial" if report["parser_error"] else
+                                    "sample" if config.input_scope == "sample" else "complete"))
         check_cancelled(ctx)
         staged.rename(published)
     return tuple(refs)
@@ -697,24 +770,56 @@ def index_audit(db, path, digest, seed, config, ctx):
             FOREIGN KEY (representative) REFERENCES audit_rows(ordinal)
         );
         CREATE INDEX exact_rows ON audit_rows(content_hash, ordinal);
+        CREATE TABLE title_candidates (
+            normalized TEXT PRIMARY KEY, first_ordinal INTEGER NOT NULL
+        );
+        CREATE INDEX row_filters ON audit_rows(year, source, ticker, ordinal);
+        CREATE TABLE profiles (stratum TEXT PRIMARY KEY, records INTEGER NOT NULL, missing TEXT NOT NULL);
+        CREATE TABLE observed_dates (ordinal INTEGER PRIMARY KEY, day TEXT NOT NULL, ticker TEXT, source TEXT);
+        CREATE INDEX daily_groups ON observed_dates(day, ticker, source);
+        CREATE INDEX coverage_dates ON observed_dates(ticker, source, day);
+        CREATE TABLE coverage_issues (
+            audit_id TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL,
+            source_key TEXT NOT NULL, interval_start TEXT NOT NULL, interval_end TEXT NOT NULL,
+            code TEXT NOT NULL, status TEXT NOT NULL, evidence TEXT NOT NULL,
+            rule_version INTEGER NOT NULL, observed_records INTEGER NOT NULL, denominator INTEGER,
+            unit TEXT NOT NULL,
+            PRIMARY KEY(audit_id, entity_type, entity_id, source_key, interval_start, interval_end, code)
+        );
         CREATE TABLE issues (
             audit_id TEXT NOT NULL, source_row_id TEXT NOT NULL REFERENCES audit_rows(source_row_id),
             code TEXT NOT NULL, field TEXT NOT NULL, severity TEXT NOT NULL,
             evidence TEXT NOT NULL, rule_version INTEGER NOT NULL,
             PRIMARY KEY (audit_id, source_row_id, code, field)
         );
+        CREATE INDEX issue_filters ON issues(code, severity, source_row_id);
     """)
     spec = config.csv
     header = []
     original_header = []
     parser_error = None
     next_progress = 0.0
+    profiles = {}
+    db.create_function("add_missing", 2, lambda a, b: json.dumps(
+        [x + y for x, y in zip(json.loads(a), json.loads(b))]))
+
+    def flush_profiles():
+        db.executemany("""INSERT INTO profiles VALUES (?, ?, ?) ON CONFLICT(stratum) DO UPDATE SET
+                          records = records + excluded.records, missing = add_missing(missing, excluded.missing)""",
+                       ((key, count, json.dumps(missing)) for key, (count, missing) in profiles.items()))
+        profiles.clear()
     try:
         for record in iter_csv_records(path, spec, ctx, header_out=header, repeated_header=original_header,
                                        required_columns=("title", "ticker")):
             is_repeated = bool(original_header) and tuple(original_header) == record.fields
-            index_audit_record(db, record, header, digest, seed, config, ctx.run_id, is_repeated)
+            profile = index_audit_record(db, record, header, digest, seed, config, ctx.run_id, is_repeated)
+            if profile is not None:
+                stratum, missing = profile
+                key = json_bytes(stratum).decode()
+                count, previous = profiles.get(key, (0, [0] * len(header)))
+                profiles[key] = (count + 1, [x + y for x, y in zip(previous, missing)])
             if record.ordinal % config.batch_size == 0:
+                flush_profiles()
                 db.commit()
                 if monotonic() >= next_progress:
                     ctx.emit(f"{record.ordinal} registros auditados")
@@ -723,11 +828,23 @@ def index_audit(db, path, digest, seed, config, ctx):
         if error.code not in ("E_CSV_STRUCTURE", "E_ENCODING"):
             raise
         parser_error = {"code": error.code, "message": str(error)}
+    flush_profiles()
+    index_coverage(db, config, ctx)
+    if config.daily_volume_threshold is not None:
+        db.execute("""INSERT INTO issues
+            SELECT ?, r.source_row_id, 'VOLUME_SPIKE', 'date', 'warning',
+                   'source_calendar_day_v1; count=' || g.n || '; threshold=' || ?, 1
+            FROM observed_dates d JOIN audit_rows r ON r.ordinal = d.ordinal
+            JOIN (SELECT day, ticker, source, count(*) n FROM observed_dates
+                  GROUP BY day, ticker, source HAVING count(*) > ?) g
+            ON d.day = g.day AND d.ticker IS g.ticker AND d.source IS g.source""",
+                   (ctx.run_id, config.daily_volume_threshold, config.daily_volume_threshold))
     db.commit()
     counts = db.execute("SELECT count(*), coalesce(sum(parsed), 0) FROM audit_rows").fetchone()
     total, parsed = counts
     rejected = total - parsed
-    populations = {"COLUMN_COUNT_INVALID": total, "ROW_EXACT_DUPLICATE": parsed}
+    populations = {"COLUMN_COUNT_INVALID": total, "ROW_EXACT_DUPLICATE": parsed,
+                   "TITLE_REPEAT_CANDIDATE": parsed}
     if spec.header:
         populations["HEADER_REPEATED"] = total
     names = set(header)
@@ -737,28 +854,75 @@ def index_audit(db, path, digest, seed, config, ctx):
     ) if field in names})
     if "date" in names and config.date_formats:
         populations.update(DATE_INVALID=parsed, TIME_AMBIGUOUS=parsed)
+        if config.daily_volume_threshold is not None:
+            populations["VOLUME_SPIKE"] = db.execute("SELECT count(*) FROM observed_dates").fetchone()[0]
+    if config.title_min_chars is not None or config.title_max_chars is not None:
+        populations["TEXT_LENGTH_EXTREME"] = parsed
     issues = {}
-    observed = dict(db.execute("SELECT code, count(*) FROM issues GROUP BY code"))
+    observed = dict(db.execute("SELECT code, count(DISTINCT source_row_id) FROM issues GROUP BY code"))
     for code, denominator in populations.items():
         numerator = observed.get(code, 0)
         issues[code] = {"numerator": numerator, "denominator": denominator,
                         "ratio": numerator / denominator if denominator else None,
-                        "population": "delimited" if code in ("COLUMN_COUNT_INVALID", "HEADER_REPEATED") else "parsed",
+                        "population": "delimited" if code in ("COLUMN_COUNT_INVALID", "HEADER_REPEATED") else
+                                      "dated_records" if code == "VOLUME_SPIKE" else "parsed",
                         "rule_version": 1}
     affected, incident_count = db.execute("SELECT count(DISTINCT source_row_id), count(*) FROM issues").fetchone()
+    missing_totals = [0] * len(header)
+    breakdowns, missing_by_stratum = [], []
+    stratum_count = 0
+    for stratum, count, missing in db.execute("SELECT stratum, records, missing FROM profiles ORDER BY stratum"):
+        check_cancelled(ctx)
+        year, source, ticker = json.loads(stratum)
+        values = json.loads(missing)
+        missing_totals = [a + b for a, b in zip(missing_totals, values)]
+        stratum_count += 1
+        group = {"year": year, "source": source, "ticker": ticker, "records": count}
+        if len(breakdowns) < 1000:
+            breakdowns.append(group)
+            missing_by_stratum.append({**group, "denominator": count, "population": "parsed",
+                                       "missing": dict(zip(header, values))})
+    missingness = {name: {"numerator": missing, "denominator": parsed,
+                         "ratio": missing / parsed if parsed else None,
+                         "rule": "strip_and_explicit_markers_v1", "population": "parsed"}
+                   for name, missing in zip(header, missing_totals)}
+    concentration = {}
+    for position, dimension in enumerate(("year", "source", "ticker")):
+        group_count = largest = 0
+        largest_group = None
+        for label, count in db.execute("SELECT json_extract(stratum, ?), sum(records) FROM profiles GROUP BY 1",
+                                       (f"$[{position}]",)):
+            check_cancelled(ctx)
+            group_count += 1
+            if count > largest:
+                largest, largest_group = count, label
+        concentration[dimension] = {"groups_including_unknown": group_count, "largest_group": largest_group,
+                                    "largest_group_count": largest, "denominator": parsed,
+                                    "largest_group_share": largest / parsed if parsed else None,
+                                    "population": "parsed", "rule_version": 1}
     return {
-        "schema_version": 1, "audit_id": ctx.run_id, "scope": "full", "source_sha256": digest,
-        "audit_complete": parser_error is None, "eof": parser_error is None,
+        "schema_version": 1, "audit_id": ctx.run_id, "scope": config.input_scope, "source_sha256": digest,
+        "parent_source_sha256": config.parent_source_sha256, "sample_method": config.sample_method,
+        "audit_complete": parser_error is None and config.input_scope == "full", "eof": parser_error is None,
         "parser_error": parser_error, "columns": header, "parser": asdict(spec),
         "input_state": "empty_file" if path.stat().st_size == 0 else "incomplete" if parser_error else
                        "header_only" if not total else "no_parsed_rows" if not parsed else "parsed_rows",
         "counts": {"records_delimited": total, "records_parsed": parsed, "records_rejected": rejected,
                    "affected_rows": affected, "incidences": incident_count},
-        "issues": issues, "sampling": {"seed": seed, "method": "hash_bottom_k_v1", "k": config.sample_per_stratum},
-        "coverage": {"status": "unknown", "reason": "Sin referencia de cobertura confirmada"},
+        "issues": issues, "missingness": missingness, "breakdowns": breakdowns,
+        "concentration": concentration,
+        "missingness_by_stratum": missing_by_stratum,
+        "breakdowns_detail": {"total_strata": stratum_count, "returned_strata": len(breakdowns),
+                              "truncated": stratum_count > len(breakdowns),
+                              "full_csv": "desgloses.csv", "full_sqlite_table": "profiles"},
+        "sampling": {"seed": seed, "method": "hash_bottom_k_v1", "k": config.sample_per_stratum},
+        "coverage": {"status": "unknown", "reason": "Sin referencia de cobertura confirmada",
+                     "entity_type": "observed_ticker", "provisional": True,
+                     "intervals": db.execute("SELECT count(*) FROM coverage_issues").fetchone()[0],
+                     "unit": "source_calendar_day; no equivale a sesión bursátil"},
         "aptitudes": {"status": "unknown", "reason": "Pendiente de controles y plan"},
-        "pending_controls": ["TITLE_REPEAT_CANDIDATE", "TEXT_LENGTH_EXTREME", "VOLUME_SPIKE",
-                             "coverage_intervals", "independent_accuracy", "full_missingness_breakdowns"],
+        "pending_controls": ["independent_accuracy"] + [
+            code for code in ("TEXT_LENGTH_EXTREME", "VOLUME_SPIKE") if code not in populations],
         "inactive_controls": {
             code: "Requiere columna canónica o formatos de fecha confirmados"
             for code in ("TITLE_MISSING", "BODY_MISSING", "TICKER_MISSING", "TICKER_UNVERIFIED",
@@ -766,6 +930,34 @@ def index_audit(db, path, digest, seed, config, ctx):
             if code not in populations
         },
     }
+
+
+def index_coverage(db, config, ctx):
+    """Intervalos observados y huecos interiores; nunca infiere ausencia real de noticias."""
+    def insert(ticker, source, start, end, count, reason):
+        check_cancelled(ctx)
+        db.execute("INSERT OR IGNORE INTO coverage_issues VALUES (?, 'observed_ticker', ?, ?, ?, ?,"
+                   "'COVERAGE_UNKNOWN', 'unknown', ?, 1, ?, NULL, 'source_records')",
+                   (ctx.run_id, ticker, json.dumps(source, ensure_ascii=False), start, end, reason, count))
+
+    for ticker, source, start, end, count in db.execute(
+            "SELECT ticker, source, min(day), max(day), count(*) FROM observed_dates WHERE ticker IS NOT NULL GROUP BY ticker, source"):
+        end_day = date.fromisoformat(end)
+        if end_day < date.max:
+            insert(ticker, source, start, (end_day + timedelta(days=1)).isoformat(), count,
+                   "Extensión observada provisional; sin evidencia de completitud ni identidad empresarial verificada.")
+    gaps = db.execute("""SELECT ticker, source, previous_day, day FROM (
+        SELECT ticker, source, day, lag(day) OVER(PARTITION BY ticker, source ORDER BY day) previous_day
+        FROM (SELECT DISTINCT ticker, source, day FROM observed_dates WHERE ticker IS NOT NULL))
+        WHERE julianday(day) - julianday(previous_day) > 1""")
+    for ticker, source, previous, following in gaps:
+        insert(ticker, source, (date.fromisoformat(previous) + timedelta(days=1)).isoformat(), following, 0,
+               "Sin registros observados entre fechas; no prueba cero noticias. Incluye días no bursátiles.")
+    for window in config.coverage_windows:
+        count = db.execute("SELECT count(*) FROM observed_dates WHERE ticker = ? AND source IS ? AND day >= ? AND day < ?",
+                           (window.ticker, window.source, window.start, window.end)).fetchone()[0]
+        insert(window.ticker, window.source, window.start, window.end, count,
+               "Intervalo solicitado explícitamente; sin referencia externa de cobertura.")
 
 
 def parse_audit_date(value: str, formats: tuple[str, ...]) -> tuple[int | None, bool] | None:
@@ -780,6 +972,8 @@ def parse_audit_date(value: str, formats: tuple[str, ...]) -> tuple[int | None, 
                 date = datetime.strptime(value + "|2000", date_format + "|%Y")
         except ValueError:
             continue
+        if "Z" in directives and re.search(r"\b(?:UTC|GMT)\b", value):
+            date = date.replace(tzinfo=timezone.utc)
         # isoformat distingue representaciones con offsets distintos del mismo instante.
         matches.add((date.isoformat(), date.year if has_year else None,
                      date.tzinfo is None or not any((date.hour, date.minute, date.second, date.microsecond))))
@@ -805,27 +999,59 @@ def index_audit_record(db, record, header, digest, seed, config, audit_id, is_re
             representative = duplicate[0]
             incidences.append(("ROW_EXACT_DUPLICATE", "", "warning", f"ordinal={representative}"))
         values = dict(zip(header, record.fields))
-        source = values.get("source", "").strip() or None
-        ticker = values.get("ticker", "").strip() or None
+        unknown = {name: not value.strip() or value.strip() in config.missing_markers.get(name, ())
+                   for name, value in values.items()}
+        source = None if unknown.get("source", True) else values["source"].strip()
+        ticker = None if unknown.get("ticker", True) else values["ticker"].strip()
         for field, code, severity in (("title", "TITLE_MISSING", "error"), ("body", "BODY_MISSING", "info"),
                                       ("ticker", "TICKER_MISSING", "warning")):
-            if field in values and not values[field].strip():
-                incidences.append((code, field, severity, "vacío o espacios"))
+            if field in values and unknown[field]:
+                incidences.append((code, field, severity, "vacío, espacios o marcador explícito de ausencia"))
         if ticker:
             incidences.append(("TICKER_UNVERIFIED", "ticker", "info", "sin referencia confirmada"))
         title = values.get("title", "")
-        if re.search(r"</?[a-zA-Z][^<>]*>", title):
-            incidences.append(("TEXT_HTML", "title", "warning", "etiqueta HTML aparente"))
-        if "\ufffd" in title or any(ord(char) < 32 and char not in "\r\n\t" for char in title):
-            incidences.append(("TEXT_ENCODING_SUSPECT", "title", "warning", "carácter de control o sustitución"))
+        normalized = " ".join(unicodedata.normalize("NFKC", title).casefold().split())
+        if normalized and not unknown.get("title", True):
+            previous = db.execute("SELECT first_ordinal FROM title_candidates WHERE normalized = ?",
+                                  (normalized,)).fetchone()
+            if previous:
+                incidences.append(("TITLE_REPEAT_CANDIDATE", "title", "info",
+                                   f"NFKC_casefold_whitespace_v1; ordinal={previous[0]}; no autoriza eliminar"))
+            else:
+                db.execute("INSERT INTO title_candidates VALUES (?, ?)", (normalized, record.ordinal))
+        if ((config.title_min_chars is not None and len(title) < config.title_min_chars) or
+                (config.title_max_chars is not None and len(title) > config.title_max_chars)):
+            incidences.append(("TEXT_LENGTH_EXTREME", "title", "warning", f"characters={len(title)}; explicit_threshold_v1"))
+        for field_name in ("title", "body"):
+            text = values.get(field_name, "")
+            if re.search(r"</?[a-zA-Z][^<>]*>", text):
+                incidences.append(("TEXT_HTML", field_name, "warning", "etiqueta HTML aparente"))
+            if "\ufffd" in text or any(ord(char) < 32 and char not in "\r\n\t" for char in text):
+                incidences.append(("TEXT_ENCODING_SUSPECT", field_name, "warning", "carácter de control o sustitución"))
         if "date" in values and config.date_formats:
-            parsed_date = parse_audit_date(values["date"].strip(), config.date_formats)
+            parsed_date = None if unknown["date"] else parse_audit_date(values["date"].strip(), config.date_formats)
             if parsed_date is None:
                 incidences.append(("DATE_INVALID", "date", "error", "fecha inválida o ambigua"))
             else:
                 year, ambiguous_time = parsed_date
                 if ambiguous_time:
                     incidences.append(("TIME_AMBIGUOUS", "date", "warning", "zona ausente o medianoche"))
+                if year is not None:
+                    days = set()
+                    for fmt in config.date_formats:
+                        directives = set(re.findall(r"%([A-Za-z%])", fmt))
+                        complete_day = ({"m", "d"} <= directives or {"b", "d"} <= directives or
+                                        {"B", "d"} <= directives or "j" in directives or
+                                        {"G", "V", "u"} <= directives or bool(directives & {"c", "x"}))
+                        if not complete_day:
+                            continue
+                        try:
+                            days.add(datetime.strptime(values["date"].strip(), fmt).date().isoformat())
+                        except ValueError:
+                            pass
+                    if len(days) == 1:
+                        db.execute("INSERT INTO observed_dates VALUES (?, ?, ?, ?)",
+                                   (record.ordinal, days.pop(), ticker, source))
         priority = sha256(json_bytes([seed, [year, source], row_id]))
     elif is_repeated:
         incidences.append(("HEADER_REPEATED", "", "error", "coincide con la cabecera original"))
@@ -837,6 +1063,66 @@ def index_audit_record(db, record, header, digest, seed, config, audit_id, is_re
                 content_hash, representative, year, source, ticker, priority))
     db.executemany("INSERT INTO issues VALUES (?, ?, ?, ?, ?, ?, 1)",
                    ((audit_id, row_id, *item) for item in incidences))
+    if parsed:
+        return (year, source, ticker), [int(unknown[name]) for name in header]
+
+
+@lru_cache(maxsize=8)
+def verify_audit_index(path: Path, expected: str, stamp: tuple[int, int, int, int]) -> None:
+    """Reutiliza verificación mientras identidad, tamaño y mtime del archivo no cambien."""
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if digest != expected:
+        raise StageError("E_SOURCE_CHANGED", "El índice de auditoría no coincide con su huella.")
+    check_unchanged(path, stamp)
+
+
+def consultar_incidencias(audit: ArtifactRef, filters: Filters, offset: int, limit: int) -> Page:
+    """Consulta de solo lectura; verifica el artefacto y pagina en orden de origen."""
+    if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 1000:
+        raise StageError("E_CONFIG", "Paginación inválida: offset >= 0 y limit entre 1 y 1000, enteros.")
+    if filters.granularity not in ("row", "coverage"):
+        raise StageError("E_CONFIG", "Granularidad desconocida.")
+    if filters.granularity == "coverage" and (filters.year is not None or filters.severity is not None):
+        raise StageError("E_CONFIG", "Los filtros año y gravedad no son aplicables a intervalos.")
+    path = audit.path.resolve(strict=True)
+    before = fingerprint(path)
+    verify_audit_index(path, audit.sha256, before)
+    where, parameters = [], []
+    if filters.granularity == "coverage":
+        for column, value in (("code", filters.code), ("entity_id", filters.ticker), ("json_extract(source_key, '$')", filters.source)):
+            if value is not None:
+                if not isinstance(value, str):
+                    raise StageError("E_CONFIG", "Filtro de cobertura inválido.")
+                where.append(column + " = ?")
+                parameters.append(value)
+        clause = " WHERE " + " AND ".join(where) if where else ""
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            total = db.execute("SELECT count(*) FROM coverage_issues" + clause, parameters).fetchone()[0]
+            items = tuple(dict(row) for row in db.execute("SELECT * FROM coverage_issues" + clause +
+                " ORDER BY entity_type, entity_id, source_key, interval_start, interval_end, code LIMIT ? OFFSET ?",
+                (*parameters, limit, offset)))
+        check_unchanged(path, before)
+        return Page(items, total, offset, limit)
+    for name, table in (("code", "i"), ("severity", "i"), ("year", "r"), ("source", "r"), ("ticker", "r")):
+        value = getattr(filters, name)
+        if value is not None:
+            if (name == "year" and type(value) is not int) or (name != "year" and not isinstance(value, str)):
+                raise StageError("E_CONFIG", f"Filtro inválido: {name}.")
+            where.append(f"{table}.{name} = ?")
+            parameters.append(value)
+    clause = " WHERE " + " AND ".join(where) if where else ""
+    relation = " FROM issues i JOIN audit_rows r USING(source_row_id)" + clause
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro" , uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        total = db.execute("SELECT count(*)" + relation, parameters).fetchone()[0]
+        rows = db.execute("SELECT i.*, r.ordinal, r.line_start, r.line_end, r.year, r.source, r.ticker, r.fields"
+                          + relation + " ORDER BY r.ordinal, i.code, i.field LIMIT ? OFFSET ?",
+                          (*parameters, limit, offset))
+        items = tuple(dict(row) for row in rows)
+    check_unchanged(path, before)
+    return Page(items, total, offset, limit)
 
 
 def export_audit_samples(db, directory, limit, ctx):
@@ -884,6 +1170,16 @@ def verificar_sistema(suite: str) -> int:
                 assert report["counts"]["records_parsed"] == 3
                 assert report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"] == 1
                 assert report["issues"]["TITLE_MISSING"]["numerator"] == 1
+                assert report["issues"]["TITLE_REPEAT_CANDIDATE"]["numerator"] == 1
+                assert report["missingness"]["title"]["numerator"] == 1
+                assert {row["ticker"]: row["records"] for row in report["breakdowns"]} == {"NA": 2, "ABC": 1}
+                assert report["concentration"]["ticker"]["largest_group_count"] == 2
+                assert report["concentration"]["ticker"]["denominator"] == 3
+                page = consultar_incidencias(files["audit.sqlite"], Filters(code="TICKER_UNVERIFIED"), 0, 1)
+                assert page.total == 3 and len(page.items) == 1 and page.items[0]["ordinal"] == 1
+                second = consultar_incidencias(files["audit.sqlite"], Filters(code="TICKER_UNVERIFIED"), 1, 1)
+                assert second.items[0]["ordinal"] == 3
+                assert consultar_incidencias(files["audit.sqlite"], Filters(ticker="NA' OR 1=1 --"), 0, 10).total == 0
                 reports.append(files["muestra_aleatoria.csv"].path.read_bytes())
             assert reports[0] == reports[1]
             config = AuditConfig(spec, csv_confirmed=True)
@@ -911,6 +1207,72 @@ def verificar_sistema(suite: str) -> int:
                 context = ExecutionContext(name, root / name, Event(), lambda _: None)
                 result = auditar_noticias(source, context.output_dir, 42, config=settings, ctx=context)
                 return result, {ref.path.name: ref.path for ref in result.artifacts}
+
+            extended = replace(config, title_max_chars=8, daily_volume_threshold=1,
+                               date_formats=("%Y-%m-%d",), missing_markers={"body": ("N/A",)})
+            success, files = audit_fixture("quality", b"title;ticker;date;body\nLong headline;NA;2020-01-01;N/A\n"
+                                           b"long   HEADLINE;ABC;2020-01-01;ok\nthird;NA;2020-01-01;", extended)
+            assert success.status == Status.SUCCEEDED, success.blockers
+            report = json.loads(files["informe_auditoria.json"].read_bytes())
+            assert report["issues"]["TEXT_LENGTH_EXTREME"]["numerator"] == 2
+            assert report["issues"]["TITLE_REPEAT_CANDIDATE"]["numerator"] == 1
+            assert report["issues"]["VOLUME_SPIKE"]["numerator"] == 2
+            assert report["issues"]["VOLUME_SPIKE"]["population"] == "dated_records"
+            assert report["missingness"]["body"]["numerator"] == 2
+            assert report["missingness"]["ticker"]["numerator"] == 0
+            assert report["missingness_by_stratum"][0]["missing"]["body"] == 0
+            sample_config = replace(config, input_scope="sample", parent_source_sha256="a" * 64,
+                                    sample_method="first_records; technical_test")
+            sampled, sampled_files = audit_fixture("sample_scope", b"title;ticker\na;A", sample_config)
+            assert sampled.status == Status.SUCCEEDED
+            sample_report = json.loads(sampled_files["informe_auditoria.json"].read_bytes())
+            assert sample_report["scope"] == "sample" and sample_report["audit_complete"] is False
+            assert sample_report["eof"] is True and all(ref.status == "sample" for ref in sampled.artifacts)
+            assert json.loads((root / "sample_scope/manifest.json").read_bytes())["scope"] == "sample"
+            gaps_config = replace(config, date_formats=("%Y-%m-%d",), coverage_windows=(
+                CoverageWindow("EMPTY", None, "2020-01-01", "2020-01-04"),))
+            success, files = audit_fixture("coverage", b"title;ticker;date\none;NA;2020-01-01\ntwo;NA;2020-01-04", gaps_config)
+            assert success.status == Status.SUCCEEDED
+            ref = next(ref for ref in success.artifacts if ref.path.name == "audit.sqlite")
+            gaps = consultar_incidencias(ref, Filters(granularity="coverage", ticker="NA"), 0, 10)
+            assert any(row["interval_start"] == "2020-01-02" and row["interval_end"] == "2020-01-04"
+                       and row["observed_records"] == 0 and row["status"] == "unknown" for row in gaps.items)
+            empty = consultar_incidencias(ref, Filters(granularity="coverage", ticker="EMPTY"), 0, 10)
+            assert empty.total == 1 and empty.items[0]["observed_records"] == 0
+            for name, settings, payload in (
+                ("year_only", replace(config, date_formats=("%Y",)), b"title;ticker;date\na;A;2020\nb;A;2022"),
+                ("missing_date", replace(config, date_formats=("%Y-%m-%d",), missing_markers={"date": ("2020-01-01",)}),
+                 b"title;ticker;date\na;A;2020-01-01"),
+            ):
+                result, products = audit_fixture(name, payload, settings)
+                assert result.status == Status.SUCCEEDED
+                with closing(sqlite3.connect(products["audit.sqlite"])) as db:
+                    assert db.execute("SELECT count(*) FROM observed_dates").fetchone()[0] == 0
+            result, _ = audit_fixture("null_windows", b"title;ticker\na;A", replace(config, coverage_windows=None))
+            assert result.status == Status.FAILED
+            assert parse_audit_date("2020-01-01 12:00:00 UTC", ("%Y-%m-%d %H:%M:%S %Z",)) == (2020, False)
+            many = "title;ticker;source\n" + "".join(f"news;A;s{i}\n" for i in range(1001))
+            result, products = audit_fixture("many_strata", many.encode())
+            report = json.loads(products["informe_auditoria.json"].read_bytes())
+            assert len(report["breakdowns"]) == 1000 and report["breakdowns_detail"]["total_strata"] == 1001
+            assert report["breakdowns_detail"]["truncated"] is True
+            with products["desgloses.csv"].open(encoding="utf-8", newline="") as stream:
+                assert len(list(csv.DictReader(stream))) == 1001
+            result, products = audit_fixture("text_fields", b"title;ticker;body\n<b>news</b>;A;<i>body</i>\nclean;A;ok")
+            report = json.loads(products["informe_auditoria.json"].read_bytes())
+            assert report["issues"]["TEXT_HTML"]["numerator"] == 1
+            with closing(sqlite3.connect(products["audit.sqlite"])) as db:
+                assert db.execute("SELECT count(*) FROM issues WHERE code='TEXT_HTML'").fetchone()[0] == 2
+            ref = next(ref for ref in result.artifacts if ref.path.name == "audit.sqlite")
+            consultar_incidencias(ref, Filters(), 0, 1)
+            with ref.path.open("ab") as stream:
+                stream.write(b"changed")
+            try:
+                consultar_incidencias(ref, Filters(), 0, 1)
+            except StageError as error:
+                assert error.code == "E_SOURCE_CHANGED"
+            else:
+                raise AssertionError("La consulta aceptó un índice modificado")
 
             blocked, _ = audit_fixture("mapping", b"Headline;Symbol\nnews;NA")
             assert blocked.status == Status.BLOCKED
@@ -1018,7 +1380,7 @@ def verificar_sistema(suite: str) -> int:
             reused = context()
             first = inspeccionar_csv(original, config, reused)
             assert first.status == Status.SUCCEEDED
-            assert list(iter_csv_records(original, spec, context()))[0].line_start == 3
+            assert next(iter(iter_csv_records(original, spec, context()))).line_start == 3
             manifest = (reused.output_dir / "manifest.json").read_bytes()
             original.write_bytes(b'a;b\n3;4\n')
             second = inspeccionar_csv(original, config, reused)
@@ -1133,7 +1495,7 @@ def verificar_sistema(suite: str) -> int:
     with TemporaryDirectory(prefix="tfm-contratos-") as directory:
         path = Path(directory) / "manifest.json"
         digest = write_json(path, {"z": 2, "a": "diagnóstico"})
-        expected = '{"a":"diagnóstico","z":2}'.encode("utf-8")
+        expected = '{"a":"diagnóstico","z":2}'.encode()
         if path.read_bytes() != expected or digest != sha256(expected):
             raise RuntimeError("El JSON canónico o su huella no coinciden")
         try:
@@ -1177,6 +1539,23 @@ def main() -> int:
     audit.add_argument("--confirmar-d02", action="store_true")
     audit.add_argument("--seed", required=True, type=int)
     audit.add_argument("--batch-size", type=int, default=10_000)
+    audit.add_argument("--title-min-chars", type=int)
+    audit.add_argument("--title-max-chars", type=int)
+    audit.add_argument("--daily-volume-threshold", type=int)
+    audit.add_argument("--missing-markers", default="{}", help="JSON: campo canónico a lista de marcadores")
+    audit.add_argument("--input-scope", choices=("full", "sample"), default="full")
+    audit.add_argument("--parent-source-sha256")
+    audit.add_argument("--sample-method")
+    query = commands.add_parser("incidencias", help="Consultar el índice referenciado por un manifiesto")
+    query.add_argument("manifest", type=Path)
+    query.add_argument("--granularity", choices=("row", "coverage"), default="row")
+    query.add_argument("--code")
+    query.add_argument("--ticker")
+    query.add_argument("--source")
+    query.add_argument("--year", type=int)
+    query.add_argument("--severity")
+    query.add_argument("--offset", type=int, default=0)
+    query.add_argument("--limit", type=int, default=200)
     verify = commands.add_parser("verificar", help="Ejecutar comprobaciones internas")
     verify.add_argument("--suite", required=True, choices=("contratos", "fuente", "auditoria", "integracion"))
     args = parser.parse_args()
@@ -1186,6 +1565,16 @@ def main() -> int:
         elif args.command == "verificar":
             verificar_sistema(args.suite)
             print(f"Comprobaciones de {args.suite} superadas.")
+        elif args.command == "incidencias":
+            manifest = json.loads(args.manifest.read_bytes())
+            indexes = [item for item in manifest.get("outputs", []) if Path(item["path"]).name == "audit.sqlite"]
+            if len(indexes) != 1:
+                raise ValueError("El manifiesto no contiene un único índice de auditoría.")
+            item = indexes[0]
+            ref = ArtifactRef(Path(item["path"]), item["sha256"], item["schema_version"], item["producer_run_id"], item["status"])
+            page = consultar_incidencias(ref, Filters(args.granularity, args.code, args.severity,
+                                                      args.year, args.source, args.ticker), args.offset, args.limit)
+            print(json.dumps(asdict(page), ensure_ascii=True))
         else:
             run_id = uuid4().hex
             ctx = ExecutionContext(run_id, PROJECT_ROOT / "output" / "runs" / run_id, Event(), print)
@@ -1200,7 +1589,11 @@ def main() -> int:
                 spec = CsvSpec(args.encoding, args.delimiter, args.quotechar, args.escapechar,
                                not args.sin_comilla_doble, not args.sin_cabecera, mapping)
                 config = AuditConfig(spec, seed=args.seed, batch_size=args.batch_size,
-                                     date_formats=tuple(args.date_format), csv_confirmed=args.confirmar_d02)
+                                     date_formats=tuple(args.date_format), csv_confirmed=args.confirmar_d02,
+                                     title_min_chars=args.title_min_chars, title_max_chars=args.title_max_chars,
+                                     daily_volume_threshold=args.daily_volume_threshold,
+                                     missing_markers=json.loads(args.missing_markers), input_scope=args.input_scope,
+                                     parent_source_sha256=args.parent_source_sha256, sample_method=args.sample_method)
                 result = auditar_noticias(args.csv, ctx.output_dir, args.seed, config=config, ctx=ctx)
             else:
                 config = InspectionConfig(encoding=args.encoding, delimiter=args.delimiter, sample_limit=args.sample_limit)

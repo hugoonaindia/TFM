@@ -2,7 +2,7 @@
 
 Fecha de apertura: 9 de noviembre de 2026. Estado: especificación técnica en revisión; investigación empírica no iniciada. Registro asociado: `DIARIO_IA.md`.
 
-### Resumen vigente · revisión del 13 de noviembre de 2026 (T025)
+### Resumen vigente · revisión del 13 de noviembre de 2026 (T040)
 
 | Aspecto | Estado y referencia |
 |---|---|
@@ -11,7 +11,7 @@ Fecha de apertura: 9 de noviembre de 2026. Estado: especificación técnica en r
 | Flujo decidido por el usuario | Descargar y conservar original → auditar todos los registros → seleccionar tratamientos en el frontend → depurar → cargar datos validados en DuckDB (T012–T015) |
 | Plazo y alcance | Plan relativo de 30 días; frontend acotado, Ridge condicionado al panel validado al día 14; dedicación y fecha de inicio pendientes (15.13) |
 | Guía de implementación | Contratos y tareas P01–P12 en 15.14–15.25; decisiones científicas D01–D11 resueltas antes de su etapa, según avance el código (T018) |
-| Implementación | P01 iniciado en T027. P02 iniciado en T028: adquisición e inspección CSV verificadas con archivos sintéticos. Descarga real pendiente de D01 y apertura del frontend pendiente por acceso a PyPI |
+| Implementación | P01/P02 implementados inicialmente. P03 ampliado en T040: controles, desgloses y consulta paginada; All_external.csv descargado íntegramente y prueba sobre sus primeros 100.000 registros. Auditoría del original completo y apertura del frontend pendientes |
 | Medición y análisis pendientes | Muestra y periodo, calendario, ajustes de precios, agregación de sentimiento, validación humana, inferencia y particiones (5–9 y 15.11–15.12) |
 
 Lectura del documento: los apartados de estado vigente y las decisiones posteriores prevalecen sobre propuestas históricas expresamente sustituidas. Se conserva el historial para trazabilidad. Esta revisión corrige incoherencias documentales; no elige nuevas reglas científicas ni atribuye al usuario las propuestas de la IA.
@@ -142,6 +142,8 @@ Según la guía aportada, el trabajo es grupal de 3–5 personas, original, con 
 
 ## 12 Estado técnico y archivos
 
+Estado vigente T040 (13 de noviembre de 2026): existen backend.py y frontend.py. Se conserva localmente el original All_external.csv de FNSPID (5.731.397.037 bytes; revisión y SHA256 en 15.17). P03 se ha ampliado y probado con 100.000 registros reales iniciales, expresamente como muestra técnica no aleatoria. No se ha recorrido el CSV original completo; no hay depuración, base DuckDB ni resultados del estudio. Los estados anteriores de esta sección se conservan como historial.
+
 | Elemento | Estado real |
 |---|---|
 | Definición y borrador Word | Definición vigente; el borrador Word se eliminó deliberadamente en el reinicio (T011) y queda en el historial de Git (`ad672f1`); nueva redacción pendiente de decisión |
@@ -268,9 +270,11 @@ M025 — 13 de noviembre de 2026 — T037: corrección de los cuatro hallazgos d
 
 M026 — 13 de noviembre de 2026 — T039: corrección de los dos hallazgos de T038. JSON 0.1.29.
 
-## 15 Especificación técnica del software · versión revisada · T005–T028
+M027 — 13 de noviembre de 2026 — T040: ampliación de P03, descarga íntegra de All_external.csv y prueba técnica de 100.000 registros. JSON 0.1.30; no equivale a auditoría exhaustiva del original.
 
-Apertura: 9 de noviembre de 2026. Última revisión documental: 12 de noviembre de 2026 (T023). Esta sección desarrolla el diseño técnico, no describe software ya construido. Son requisitos confirmados la ejecución íntegramente local, la arquitectura de dos archivos con la ejecución en `backend.py` y la presentación en `frontend.py` (T011), la modularidad, la explicabilidad y SOLID. Las decisiones expresas T011–T015 prevalecen sobre las propuestas históricas: dos archivos, DuckDB para datos depurados, auditoría completa y selección de tratamientos desde el frontend. Los detalles identificados como propuestas o pendientes no se consideran aprobados. El entorno T010 fue instalado y posteriormente eliminado en T011; no hay implementación empírica actual ni análisis ejecutado.
+## 15 Especificación técnica del software · versión revisada · T005–T040
+
+Apertura: 9 de noviembre de 2026. Última revisión documental: 13 de noviembre de 2026 (T040). Esta sección desarrolla el diseño técnico; las notas de implementación identifican expresamente lo ejecutado. Son requisitos confirmados la ejecución íntegramente local, la arquitectura de dos archivos con la ejecución en `backend.py` y la presentación en `frontend.py` (T011), la modularidad, la explicabilidad y SOLID. Las decisiones expresas T011–T015 prevalecen sobre las propuestas históricas: dos archivos, DuckDB para datos depurados, auditoría completa y selección de tratamientos desde el frontend. Los detalles identificados como propuestas o pendientes no se consideran aprobados. El entorno T010 fue instalado y posteriormente eliminado en T011. En T040 existen adquisición, inspección y auditoría parcial implementadas y pruebas con datos reales; no se ha ejecutado el análisis del estudio.
 
 Aclaración T011 (11 de noviembre de 2026): el usuario decide reiniciar el software desde cero (el esqueleto T009–T010 se elimina deliberadamente; historial en el commit `ad672f1`) y fija la organización en dos archivos dentro de `software/`: `backend.py` para la ejecución de toda la lógica científica, con las responsabilidades de esta sección organizadas internamente, y `frontend.py` para la presentación y explicación con CustomTkinter (punto de entrada `uv run software/frontend.py`). El software completo son solo esos dos archivos; no habrá `scripts/`, `notebooks/`, `pyproject.toml`, `uv.lock` ni README, y las dependencias se declararán inline (PEP 723) dentro de cada archivo. La ejecución reside en `backend.py` y los resultados se muestran en `frontend.py`; este requisito sustituye al de scripts y notebooks confirmado en T002 y al soporte de entorno por `pyproject.toml`/`uv.lock` de T010. La documentación del proyecto vive aparte, en la raíz de `TFM/`. La decisión es de arquitectura, no un estado implementado.
 
@@ -648,6 +652,10 @@ Corrección T030: la adquisición HTTP exige estado 200 sin Content-Range. Origi
 
 Corrección T032: una lectura HTTP fragmentada incompleta consume un intento y el agotamiento devuelve E_DOWNLOAD con manifiesto fallido. El lector ubica un registro indelimitable en la línea física donde empezó, aun tras líneas vacías. Para reutilizar un original se verifica su hash y el manifiesto del productor. La procedencia guarda la ruta de ese manifiesto; para la procedencia T030 se busca por run_id en la carpeta de ejecuciones del contexto. Si el original publicado es íntegro y el manifiesto compatible sigue en running sin salidas, reconstruir su salida y finalizarlo antes de devolver la referencia reutilizada. Si no se puede verificar o recuperar, devolver E_SOURCE_CHANGED.
 
+Adquisición real T040 (complementa 15.17): `Zihan1004/FNSPID/Stock_news/All_external.csv`, revisión Hugging Face `bf9189c41527198897d1af3e17b1a0095279fc45`, 5.731.397.037 bytes, SHA256 `5d4c018036bd82ca821da71b7a9c0c7db3289642e0fc6f897ea69f4a0c5135c3`. Descargado mediante el backend con HTTP real y coincidencia de tamaño/huella esperados. Original bajo `trabajo/originales/<sha256>/publicados/All_external.csv/datos/All_external.csv`; manifiesto productor `output/runs/56df4ab0d4134b20a805e33b64a388c6/manifest.json`. La API de Hugging Face no declara SPDX; se consultó el README de `https://github.com/Zdong104/FNSPID_Financial_News_Dataset`, cuya nota de 24/07/2025 permite uso de investigación. Evidencia registrada, no dictamen jurídico ni decisión de redistribución. La selección del archivo menor es una decisión técnica de la IA para esta prueba, no la selección definitiva del estudio.
+
+Lectura real T040: UTF-8, coma, comillas dobles y cabecera; mapeo `Date→date`, `Article_title→title`, `Stock_symbol→ticker`, `Publisher→source`, `Article→body`; resto de columnas conservadas. Formato observado `%Y-%m-%d %H:%M:%S %Z`. D01 y D02 quedan concretados para la prueba de este archivo, sin confirmar aptitud del conjunto entero. `Publisher` se conserva como etiqueta de origen sin validar: contiene nombres de autores y no acredita una fuente editorial. UTC/GMT explícitos se reconocen; medianoche sigue siendo ambigua. No se ha resuelto D05.
+
 ### 15.18 Auditoría completa y muestras
 
 Índice de auditoría en SQLite estándar, audit.sqlite; no es la base analítica ni modifica el destino DuckDB de datos validados. Tablas de filas mínimas, incidencias y grupos exactos; índices por origen/hash/filtros, transacciones por lote. No almacenar todos los titulares/IDs en un set en RAM.
@@ -701,6 +709,14 @@ Corrección T035: la auditoría exige las columnas canónicas title y ticker tra
 Corrección T037: una respuesta HTTP con menos bytes que Content-Length se reintenta hasta el límite habitual de tres intentos. La inspección admite únicamente codificaciones de texto. La auditoría exige tamaños enteros de lote y muestra y conserva por separado la semilla configurada y la solicitada. Una configuración no representable en JSON estricto termina con E_CONFIG y registra configuración efectiva y huella como null.
 
 Corrección T039: un puerto HTTP(S) explícito debe estar entre 1 y 65535. Un puerto inválido se rechaza antes de abrir la conexión y la ejecución termina en failed con E_INPUT. La inspección exige sample_limit entero entre 1 y 1000; fuera de ese contrato termina en failed con E_CONFIG.
+
+Ampliación de P03 en T040 (complementa 15.18): candidatos por NFKC, casefold y espacios normalizados, sin deduplicación automática; ausencias por campo con marcadores explícitos por columna y preservación de tickers literales como NA; controles HTML/caracteres de sustitución o control en titular y cuerpo; concentración y desgloses año–etiqueta de origen–ticker. Las incidencias se cuentan por filas distintas, separando su número de evidencias por campo. Longitud del titular y volumen por día civil de origen requieren umbrales positivos explícitos, quedan pendientes si no se configuran y no activan exclusiones. El denominador de volumen incluye solo registros con día interpretable; una fecha parcial o declarada ausente no genera días imputados.
+
+Cobertura T040: SQLite conserva extensiones observadas, huecos interiores y ventanas solicitadas mediante `CoverageWindow`; todos quedan `unknown`, con ticker observado provisional, fuente desconocida explícita, límites [inicio, fin), unidad y denominador externo desconocido. Los huecos incluyen fines de semana y no prueban falta de noticias ni equivalen a sesiones bursátiles. La exactitud e identidad empresarial requieren contraste externo pendiente. `consultar_incidencias` y CLI `incidencias` consultan filas o cobertura, con paginación de hasta 1.000 resultados, filtros parametrizados y orden estable. La primera consulta verifica SHA256; una caché de ocho verificaciones por proceso reutiliza el resultado mientras ruta, huella esperada, identidad del archivo, tamaño y mtime no cambien. No protege frente a alteraciones deliberadas que falsifiquen esos atributos.
+
+Escala T040: perfiles acumulados por lotes y almacenados en SQLite. El JSON muestra hasta 1.000 estratos, indicando total y truncamiento; el nuevo quinto producto `desgloses.csv` conserva todos los grupos, además de la tabla `profiles`. Índices específicos de cobertura y filtros. Algunas sentencias SQL largas solo atienden cancelación al volver al código Python; no se declara validación de cancelación inmediata a escala completa.
+
+Muestras T040: `AuditConfig.input_scope=sample` exige huella del original padre y método de selección declarados; manifiesto e informe indican `sample`, referencias de salida `sample`, `audit_complete=false`, incluso con EOF del derivado. Un error de parser sigue produciendo artefactos parciales y ejecución fallida. La prueba vigente `output/runs/T040-muestra-100000-validada/` usa los primeros 100.000 registros, semilla 42 para las muestras internas de auditoría y procedencia en `trabajo/pruebas/T040/`. No es muestra aleatoria del original ni habilita carga final. Se observan 0 rechazos estructurales, 20.734 candidatos de titular repetido, 96.314 horas ambiguas y cuerpo ausente en los 100.000 registros; cifras limitadas a ese tramo, sin extrapolación. No se han aplicado umbrales de extremos/volumen a datos reales ni tratamientos. Pendientes: recorrido completo de All_external.csv, validación de las referencias externas y etapas P04–P12.
 
 ### 15.19 Tratamientos e impacto
 
