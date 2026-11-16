@@ -1061,3 +1061,21 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Archivos: `software/backend.py`, `.gitignore`, `AGENTS.md`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json` y este diario.
 - Resultado posterior con confirmación expresa del usuario: se eliminaron `output/runs/ff71642ad1af493c9cc7821301de684a` y `output/runs/T075-fnspid-completo`; `output/runs/` pasó de ~107 GB a ~37 GB. Se conservan T088, la verificación de 5.000 y los pilotos T080–T084. Documentación (AGENTS, maestro y JSON 0.1.77 con nueva huella) actualizada y commiteada.
 - Pendiente: la suite `integracion` sigue siendo la tarea P12; y continúan pendientes del estudio la confirmación del borrador de T088, DuckDB, modelos de sentimiento, validación humana y análisis.
+
+## T099 - Revisión con superrevisión y correcciones
+
+- Fecha: 16 de noviembre de 2026. Herramienta: OpenCode (LongCat 2.5 Free) con PowerShell, Python 3.11.9 y ruff vía uvx.
+- Petición literal: «puedes revisar con @superrevision».
+- Método: revisión en tres pasadas con las seis lentes (arquitectura, calidad, corrección, tests, DevOps y documentación) sobre `backend.py` y `frontend.py`, con lectura completa del backend y dirigida del frontend, suites internas, ruff y reprodución de fallos.
+- Hallazgos y resolución:
+  - REV-1-001 🔴 Tests: el pipeline de tratamientos (borrador → simular → confirmar → normalizar → propuestas de empresa) carecía de cobertura automatizada; solo existían comprobaciones ad hoc (T087, T096). Corregido con la nueva suite interna `tratamientos` en `verificar_sistema`: auditado sintético de cuatro filas, borrador con mitigación de empresa y deduplicación, catálogo y Qwen3 simulados, una sola consulta al modelo ante varias candidatas, recuentos de impacto y propuestas, rechazo de un impacto manipulado, plan confirmado con huella de propuestas, informe de normalización con recuentos exactos, `company_id`/`ticker_inferred` por fila, pendientes por fila y copia exacta con representante en `exclusiones_analiticas.jsonl`.
+  - REV-1-002 🔴 Corrección: un cursor de sqlite3 iterado parcialmente retiene el bloqueo del fichero en Windows incluso tras `Connection.close()` (reproducido con un caso mínimo). Una interrupción a mitad de `preview_company_assignments`, `normalizar_auditoria` o `export_audit_samples` dejaba el directorio temporal sin borrar y enmascara el error original. Corregido cerrando expresamente el cursor en los tres recorridos; la suite verifica implícitamente la limpieza al terminar sin residuos.
+  - REV-2-001 ⚠ Tests: el fixture de catálogo debe entregar los alias ordenados por longitud, como exige el contrato de `load_company_catalog`; el primer fixture no los ordenaba y producía falsas multicandidatas. Corregido dentro de REV-1-001.
+  - REV-2-002 ⚠ Calidad: `except Exception` en el worker del frontend (BLE001) registra y muestra el error al usuario; justificado como frontera de interfaz.
+  - REV-2-003 🟢 Corrección: B023 sobre la lambda de `parse_calendar_value` se evalúa dentro de la misma iteración; sin defecto real.
+  - REV-2-004 🟢 Arquitectura: funciones de pipeline con más de 50 líneas (`index_audit`, `simular_impacto`, `normalizar_auditoria`), justificadas por la arquitectura de dos archivos (T011).
+  - REV-2-005 🟢 DevOps: sin CI ni pytest; la verificación interna por suites y los manifiestos con estado Git (T098) cubren la trazabilidad local.
+  - REV-2-006 🟢 Corrección: la caché de verificación del índice por (ruta, huella, mtime/tamaño) no protege ante falsificación deliberada; ya documentado en 15.18.
+- Validación ejecutada: `py_compile` correcto; suites internas `contratos`, `fuente`, `auditoria` y `tratamientos` superadas; ruff (selectores de errores reales E9/F63/F7/F82/F401/F811) sin hallazgos; `git diff --check` sin errores; sin directorios temporales residuales tras las suites.
+- Archivos: `software/backend.py`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json`, `AGENTS.md` y este diario.
+- Pendiente: la suite `integracion` (P12) y las pendientes del estudio (confirmación del borrador de T088, DuckDB, modelos, validación humana, análisis). La cobertura cuantitativa no se mide por la ausencia deliberada de pytest (arquitectura de dos archivos).

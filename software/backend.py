@@ -632,13 +632,6 @@ def preview_company_assignments(db, report, ctx, runtime=None):
     if "title" not in report["columns"]:
         raise ValueError("La auditoría debe tener una columna mapeada como titular.")
     title_index = report["columns"].index("title")
-    rows = db.execute("""
-        SELECT r.ordinal, r.source_row_id, r.fields, d.day, r.ticker, r.year, r.source
-        FROM issues i JOIN audit_rows r USING(source_row_id)
-        LEFT JOIN observed_dates d USING(ordinal)
-        WHERE i.audit_id = ? AND i.code = 'COMPANY_ROLE_UNVERIFIED' AND r.parsed = 1
-        ORDER BY r.ordinal
-    """, (report["audit_id"],))
     ctx.output_dir.mkdir(parents=True, exist_ok=True)
     output = ctx.output_dir / "propuestas_empresa.jsonl"
     counts = dict(examined=0, queried=0, proposed=0, pending=0, proposed_by_model=0)
@@ -650,7 +643,16 @@ def preview_company_assignments(db, report, ctx, runtime=None):
     digest = hashlib.sha256()
     temporary = None
     try:
-        with NamedTemporaryFile(dir=output.parent, delete=False) as stream:
+        # El cursor se cierra aunque el recorrido se interrumpa: sin ello, Windows
+        # mantiene el bloqueo del fichero tras cerrar la conexión y enmascara el error.
+        with closing(db.execute("""
+                SELECT r.ordinal, r.source_row_id, r.fields, d.day, r.ticker, r.year, r.source
+                FROM issues i JOIN audit_rows r USING(source_row_id)
+                LEFT JOIN observed_dates d USING(ordinal)
+                WHERE i.audit_id = ? AND i.code = 'COMPANY_ROLE_UNVERIFIED' AND r.parsed = 1
+                ORDER BY r.ordinal
+            """, (report["audit_id"],))) as rows, \
+                NamedTemporaryFile(dir=output.parent, delete=False) as stream:
             temporary = Path(stream.name)
             for ordinal, row_id, fields, day, original_ticker, year, source in rows:
                 check_cancelled(ctx)
@@ -994,8 +996,11 @@ def normalizar_auditoria(manifest: Path, preview_path: Path, ctx: ExecutionConte
             exclusions = stack.enter_context((folder / "exclusiones_analiticas.jsonl").open("wb"))
             proposals = stack.enter_context(Path(proposal_ref["path"]).open("rb")) if proposal_ref else None
             proposal = read_proposal(proposals) if proposals else None
-            for ordinal, row_id, fields, representative, ticker, year, source, issues in db.execute(
-                    query, (report["audit_id"], *codes)):
+            # El cursor se cierra antes que la conexión (orden inverso del ExitStack)
+            # para liberar el bloqueo del fichero en Windows ante una interrupción.
+            cursor = stack.enter_context(closing(db.execute(
+                query, (report["audit_id"], *codes))))
+            for ordinal, row_id, fields, representative, ticker, year, source, issues in cursor:
                 check_cancelled(ctx)
                 values = dict(zip(report["columns"], json.loads(fields)))
                 marks, pending, excluded = set(), set(), set()
@@ -2323,8 +2328,8 @@ def export_audit_samples(db, directory, limit, ctx):
         """,
     }
     for filename, query in queries.items():
-        rows = db.execute(query, (limit,))
-        with (directory / filename).open("w", encoding="utf-8", newline="") as stream:
+        with closing(db.execute(query, (limit,))) as rows, \
+                (directory / filename).open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream)
             writer.writerow([column[0] for column in rows.description])
             for row in rows:
@@ -2684,6 +2689,109 @@ def verificar_sistema(suite: str) -> int:
             assert producer_manifest["status"] == Status.SUCCEEDED
             assert producer_manifest["outputs"][0]["sha256"] == sha256(payload)
         return 0
+    if suite == "tratamientos":
+        from unittest.mock import patch
+
+        with TemporaryDirectory(prefix="tfm-tratamientos-") as temporary:
+            root = Path(temporary)
+            source = root / "news.csv"
+            payload = (b"title;ticker;date\n"
+                       b"Apple Inc reports record quarter;AAPL;2020-05-01\n"
+                       b"Apple Inc reports record quarter;AAPL;2020-05-01\n"
+                       b"Apple and Microsoft both raise guidance;MSFT;2020-05-01\n"
+                       b"Weekend sports results;NA;2020-05-02\n")
+            source.write_bytes(payload)
+            spec = CsvSpec("utf-8", ";", '"', None, True, True,
+                           {"title": "title", "ticker": "ticker", "date": "date"})
+            ctx = ExecutionContext("trat", root / "audit", Event(), lambda _: None)
+            config = AuditConfig(spec, csv_confirmed=True, date_formats=("%Y-%m-%d",))
+            result = auditar_noticias(source, ctx.output_dir, 42, config=config, ctx=ctx)
+            assert result.status == Status.SUCCEEDED, result.blockers
+            files = {ref.path.name: ref for ref in result.artifacts}
+            report = json.loads(files["informe_auditoria.json"].path.read_bytes())
+            assert report["counts"]["records_parsed"] == 4
+            assert report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"] == 1
+            assert report["issues"]["COMPANY_ROLE_UNVERIFIED"]["numerator"] == 4
+
+            date_min, date_max = date.min, date.max
+            listing = (date(2020, 1, 1), date(2020, 12, 31))
+            aliases = {"apple": {(("apple", "inc"), "sec:1", date_min, date_max),
+                                 (("apple",), "sec:2", date_min, date_max)},
+                       "microsoft": {(("microsoft",), "sec:3", date_min, date_max)}}
+            listings = {"sec:1": {("AAPL", "XNAS", *listing)},
+                        "sec:2": {("AAPL", "XNAS", *listing)},
+                        "sec:3": {("MSFT", "XNAS", *listing)}}
+            reference = {"sec:1": ("AAPL",)}
+
+            def fake_catalog(path):
+                # Mismo contrato que load_company_catalog: alias ordenados por longitud descendente.
+                ordered = {first: sorted(entries, key=lambda item: (-len(item[0]), item))
+                           for first, entries in aliases.items()}
+                return "fake", "0" * 64, ordered, listings, reference
+
+            class FakeRuntime:
+                def start(self, ctx):
+                    pass
+
+                def close(self):
+                    pass
+
+            queries = []
+
+            def fake_infer(runtime, title, candidates):
+                queries.append(title)
+                return "sec:3", "Microsoft both raise"
+
+            draft = {"COMPANY_ROLE_UNVERIFIED": {"action": "disambiguate_company_llama",
+                                                 "reason": "Mitigación global de la revisión."},
+                     "ROW_EXACT_DUPLICATE": {"action": "deduplicate_exact", "reason": "Copias exactas."}}
+            validated = borrador_auditoria(files["informe_auditoria.json"], report, draft)
+            simulate_ctx = ExecutionContext("sim", root / "sim", Event(), lambda _: None)
+            with patch(f"{__name__}.load_company_catalog", side_effect=fake_catalog), \
+                 patch(f"{__name__}.infer_company_llama", side_effect=fake_infer):
+                preview = simular_impacto(files["audit.sqlite"], files["informe_auditoria.json"],
+                                          report, simulate_ctx, expected_rules=validated,
+                                          company_runtime=FakeRuntime())
+            assert len(queries) == 1, "Qwen solo ante varias candidatas"
+            assert preview["baseline_count"] == 4
+            assert preview["excluded_count"] == 1 and preview["consolidated_count"] == 1
+            company = preview["company_disambiguation"]
+            assert company["candidate_counts"] == {"none": 1, "one": 2, "multiple": 1}
+            assert company["queried"] == 1 and company["proposed"] == 3 and company["pending"] == 1
+            assert company["proposed_by_model"] == 1
+
+            tampered = simulate_ctx.output_dir / "impacto_tratamientos.json"
+            payload_text = tampered.read_text(encoding="utf-8").replace('"baseline_count":4', '"baseline_count":5')
+            assert payload_text != tampered.read_text(encoding="utf-8")
+            broken = simulate_ctx.output_dir / "roto.json"
+            broken.write_text(payload_text, encoding="utf-8")
+            confirm_ctx = ExecutionContext("conf", root / "conf", Event(), lambda _: None)
+            try:
+                confirmar_plan(ctx.output_dir / "manifest.json", broken, confirm_ctx)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("La confirmación aceptó un impacto alterado.")
+
+            plan_path = confirmar_plan(ctx.output_dir / "manifest.json", tampered, confirm_ctx)
+            plan = json.loads(plan_path.read_bytes())
+            assert plan["status"] == "confirmed" and plan["company_proposals_ref"]["sha256"]
+            normalizar_auditoria(ctx.output_dir / "manifest.json", tampered, confirm_ctx)
+            folder = confirm_ctx.output_dir / "normalizacion"
+            summary = json.loads((folder / "informe_normalizacion.json").read_bytes())
+            assert summary["counts"] == {"rows": 4, "written": 3, "consolidated": 1, "excluded": 1,
+                                         "pending_rows": 2, "changed_text": 0}
+            rows = [json.loads(line) for line in
+                    (folder / "datos_normalizados.jsonl").read_bytes().splitlines()]
+            by_ordinal = {row["ordinal"]: row for row in rows}
+            assert by_ordinal[1]["company_id"] == "sec:1" and by_ordinal[1]["ticker_inferred"] == "AAPL"
+            assert by_ordinal[3]["company_id"] is None and by_ordinal[3]["pending"] == ["assignment"]
+            assert by_ordinal[4]["company_proposal"]["reason"] == "no_candidate"
+            exclusions = [json.loads(line) for line in
+                          (folder / "exclusiones_analiticas.jsonl").read_bytes().splitlines()]
+            assert len(exclusions) == 1 and exclusions[0]["representative"] == 1
+            assert exclusions[0]["company_id"] == "sec:1"
+        return 0
     if suite != "contratos":
         raise ValueError(f"Suite pendiente de implementación: {suite}")
     if PROJECT_ROOT != Path(__file__).resolve().parent.parent:
@@ -2761,7 +2869,8 @@ def main() -> int:
     confirm = commands.add_parser("confirmar-plan", help="Confirmar una simulación vigente sin aplicar tratamientos")
     confirm.add_argument("manifest", type=Path)
     confirm.add_argument("impact", type=Path)
-    verify.add_argument("--suite", required=True, choices=("contratos", "fuente", "auditoria", "integracion"))
+    verify.add_argument("--suite", required=True,
+                        choices=("contratos", "fuente", "auditoria", "tratamientos", "integracion"))
     args = parser.parse_args()
     try:
         if args.command == "diagnostico":
