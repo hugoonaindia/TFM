@@ -1098,3 +1098,10 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Validación ejecutada: `py_compile` correcto; suites `contratos`, `fuente`, `auditoria`, `tratamientos` (Python local) y `duckdb` (uv, CPython 3.14.7, duckdb 2.0.0) superadas; ruff con selectores de errores reales sin hallazgos; JSON estricto, bloques 15.20 e introducción idénticos al maestro y huella de sección 15 recalculada y verificada.
 - Archivos: `software/backend.py`, `software/frontend.py`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json`, `AGENTS.md` y este diario.
 - Pendiente: conexión de la carga al frontend (P06 parcial), la suite `integracion` (P12), simular/confirmar el plan de T088 para la carga real, y las etapas P07–P12 del estudio.
+
+## T101 - Revisión y correcciones de la carga inicial a DuckDB
+
+- Fecha: 16 de noviembre de 2026. Petición literal: «revisa los nuevos cambios, arregla los bugs que encuentres y commit».
+- Se consultaron AGENTS, Git, maestro, diario y especificaciones. La revisión partió de T100, commit 3e722c2, con árbol limpio. Con Codex, PowerShell, Python y uv se revisaron normalización, confirmación y carga inicial.
+- Corregido en backend.py: respetar la acción de duplicados del plan, admitir cero empresas, conservar el alcance de revisiones analíticas, distinguir fechas inválidas o desconocidas, verificar la huella del impacto e integridad de los ficheros, rechazar diferencias de longitud y limpiar una revisión movida si su registro falla. Solo se clasifica como bloqueo SQLite la contención real.
+- Ampliada la suite existente duckdb con rechazo de impacto alterado y carga sin empresas con duplicados pendientes de revisión. Pasaron tratamientos, duckdb y compilación de ambos módulos. Especificaciones 0.1.80 sincronizadas y huella verificada. No se cargaron datos reales.

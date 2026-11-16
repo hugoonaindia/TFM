@@ -1160,19 +1160,27 @@ def _hash_archivo(path: Path) -> str:
 def _verificar_carga(manifest: Path, normalizacion_dir: Path) -> tuple:
     """Verifica auditoría, plan confirmado, propuestas e informe de normalización."""
     index, report_ref, report = abrir_auditoria(manifest)
-    verify_audit_index(index.path, index.sha256, fingerprint(index.path))
     if not report["audit_complete"]:
         raise ValueError("La carga a DuckDB exige una auditoría completa.")
     folder = normalizacion_dir.resolve(strict=True)
+    data = folder / "datos_normalizados.jsonl"
+    exclusions = folder / "exclusiones_analiticas.jsonl"
+    stamps = {path: fingerprint(path) for path in (index.path, data, exclusions)}
+    verify_audit_index(index.path, index.sha256, stamps[index.path])
     plan = json.loads((folder / "plan_confirmado.json").read_bytes())
     rules = borrador_auditoria(report_ref, report)
     if (plan.get("status") != "confirmed" or plan.get("audit_id") != report["audit_id"]
             or plan.get("source_sha256") != report["source_sha256"]
+            or plan.get("audit_report_sha256") != report_ref.sha256
             or plan.get("audit_index_sha256") != index.sha256
             or plan.get("plan_draft_sha256") != sha256(json_bytes(impact_draft(report_ref, report, rules)))
             or plan.get("rules") != [rules[code] for code in sorted(rules)]
             or plan.get("plan_sha256") != sha256(json_bytes({k: v for k, v in plan.items() if k != "plan_sha256"}))):
         raise ValueError("El plan confirmado no coincide con la auditoría y su borrador.")
+    impact = plan.get("impact_ref")
+    if (not isinstance(impact, dict) or impact.get("sha256") != plan.get("impact_file_sha256")
+            or _hash_archivo(Path(impact["path"])) != impact["sha256"]):
+        raise ValueError("El impacto cambió desde la confirmación del plan.")
     if proposals := plan.get("company_proposals_ref"):
         if _hash_archivo(Path(proposals["path"])) != proposals["sha256"]:
             raise ValueError("Las propuestas empresariales cambiaron desde la confirmación.")
@@ -1182,10 +1190,12 @@ def _verificar_carga(manifest: Path, normalizacion_dir: Path) -> tuple:
         raise ValueError("El informe de normalización no corresponde al plan confirmado.")
     if summary["counts"]["rows"] != report["counts"]["records_parsed"]:
         raise ValueError("Las filas normalizadas no cuadran con la auditoría.")
-    if (summary.get("data_sha256") != _hash_archivo(folder / "datos_normalizados.jsonl")
-            or summary.get("exclusions_sha256") != _hash_archivo(folder / "exclusiones_analiticas.jsonl")):
+    if (summary.get("data_sha256") != _hash_archivo(data)
+            or summary.get("exclusions_sha256") != _hash_archivo(exclusions)):
         raise ValueError("Los datos normalizados no coinciden con su huella.")
-    return index, report_ref, report, plan, summary, folder
+    for path, stamp in stamps.items():
+        check_unchanged(path, stamp)
+    return index, report_ref, report, plan, summary, folder, stamps
 
 
 def _iterar_normalizados(folder: Path) -> Iterator[dict]:
@@ -1223,14 +1233,15 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
         for statement in BASE_DDL.split(";"):
             if statement.strip():
                 con.execute(statement)
-        pending_by_scope = {"temporal": "temporal", "assignment": "assignment"}
+        deduplicate = any(rule["issue_code"] == "ROW_EXACT_DUPLICATE" and rule["action"] == "deduplicate_exact"
+                          for rule in plan["rules"])
         with closing(sqlite3.connect(index.path.as_uri() + "?mode=ro", uri=True)) as audit_db, \
                 closing(audit_db.execute("""
                     SELECT r.ordinal, r.source_row_id, r.fields, r.line_start, r.line_end, r.content_hash,
                            r.representative, d.day,
                            (SELECT i.code FROM issues i WHERE i.audit_id = ?
                               AND i.source_row_id = r.source_row_id AND i.field = 'date'
-                              AND i.code IN ('TIME_DAY_UNKNOWN', 'TIME_CLOCK_MISSING', 'TIME_MIDNIGHT',
+                              AND i.code IN ('DATE_INVALID', 'TIME_DAY_UNKNOWN', 'TIME_CLOCK_MISSING', 'TIME_MIDNIGHT',
                                              'TIME_ZONE_UNKNOWN', 'TIME_MIDNIGHT_ZONE_UNKNOWN')
                              LIMIT 1) AS time_cause
                     FROM audit_rows r LEFT JOIN observed_dates d USING(ordinal)
@@ -1247,8 +1258,9 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
             }
             total = 0
             for item, (ordinal, source_row_id, fields, line_start, line_end, content_hash,
-                       representative, day, time_cause) in zip(_iterar_normalizados(folder), cursor):
+                       audited_representative, day, time_cause) in zip(_iterar_normalizados(folder), cursor, strict=True):
                 check_cancelled(ctx)
+                representative = audited_representative if deduplicate else None
                 if item["ordinal"] != ordinal or item["source_row_id"] != source_row_id \
                         or item["representative"] != representative:
                     raise ValueError("Los datos normalizados no corresponden al índice auditado.")
@@ -1267,7 +1279,7 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                     buffers["news"][1].append((
                         news_id, title, clean if clean != title else None, item["source"],
                         original.get("date") if date_column is not None else None,
-                        day, time_cause or "complete", 1 if clean != title else 0))
+                        day, time_cause or ("complete" if day else "unknown"), 1 if clean != title else 0))
                 company = item["company_id"]
                 proposal = item["company_proposal"] or {}
                 if company:
@@ -1287,13 +1299,13 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                         raise ValueError("Asignaciones contradictorias para la misma noticia.")
                     if existing is binding:
                         buffers["assignments"][1].append(binding)
-                pending_scopes = {pending_by_scope.get(code, "sentiment") for code in item["pending"]}
+                pending_scopes = {code if code in DISPOSITION_SCOPES else "sentiment" for code in item["pending"]}
                 for scope in DISPOSITION_SCOPES:
                     excluded = scope in item["excluded_scopes"]
                     if not excluded and scope not in pending_scopes:
                         continue
                     reasons = sorted(code for code in item["pending"]
-                                     if pending_by_scope.get(code, "sentiment") == scope)
+                                     if (code if code in DISPOSITION_SCOPES else "sentiment") == scope)
                     buffers["row_dispositions"][1].append((
                         source_row_id, scope, "excluded" if excluded else "pending",
                         json.dumps(item["rules"]), json.dumps(reasons),
@@ -1306,13 +1318,14 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                 _vaciar(con, sql, buffer, ctx)
         if total != report["counts"]["records_parsed"]:
             raise ValueError("Las filas cargadas no cuadran con la auditoría.")
-        con.executemany("INSERT INTO companies VALUES (?, NULL, ?, ?)",
-                        ((company, identity, source) for company, (identity, source) in sorted(companies.items())))
+        if companies:
+            con.executemany("INSERT INTO companies VALUES (?, NULL, ?, ?)",
+                            ((company, identity, source) for company, (identity, source) in sorted(companies.items())))
         counts = con.execute("""
             SELECT (SELECT count(*) FROM source_rows), (SELECT count(*) FROM news),
                    (SELECT count(*) FROM news_provenance), (SELECT count(*) FROM assignments)
         """).fetchone()
-        duplicates = report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"]
+        duplicates = report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"] if deduplicate else 0
         if counts[:3] != (total, total - duplicates, total):
             raise ValueError("Los recuentos de la base no cuadran con la auditoría.")
         if con.execute("SELECT count(*) FROM news_provenance p WHERE NOT EXISTS "
@@ -1338,8 +1351,9 @@ def _publicar_revision(manifest: Path, normalizacion_dir: Path, ctx: ExecutionCo
         raise StageError("E_CONFIG_PENDING",
                          "DuckDB no está disponible. Ejecuta con uv: uv run software/backend.py cargar …",
                          Status.BLOCKED)
-    index, report_ref, report, plan, summary, folder = _verificar_carga(manifest, normalizacion_dir)
+    index, report_ref, report, plan, summary, folder, stamps = _verificar_carga(manifest, normalizacion_dir)
     root = (work_root or DEFAULT_WORK_ROOT).resolve()
+    root.mkdir(parents=True, exist_ok=True)
     bases = root / "bases"
     registry = root / "publicacion.sqlite"
     revision_id = uuid4().hex
@@ -1350,11 +1364,14 @@ def _publicar_revision(manifest: Path, normalizacion_dir: Path, ctx: ExecutionCo
     try:
         registry_conn = sqlite3.connect(registry, timeout=0, isolation_level=None)
         registry_conn.execute("BEGIN IMMEDIATE")
-    except sqlite3.OperationalError:
+    except sqlite3.OperationalError as error:
         if registry_conn is not None:
             registry_conn.close()
+        if getattr(error, "sqlite_errorcode", None) not in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:
+            raise
         raise StageError("E_DATABASE_LOCKED",
                          "Otra carga mantiene bloqueado el registro de publicaciones.") from None
+    moved = False
     try:
         registry_conn.execute("CREATE TABLE IF NOT EXISTS revisions ("
                               "revision_id TEXT PRIMARY KEY, status TEXT NOT NULL, path TEXT NOT NULL,"
@@ -1369,6 +1386,8 @@ def _publicar_revision(manifest: Path, normalizacion_dir: Path, ctx: ExecutionCo
             staging_dir.mkdir()
             counts = _construir_base(staging_dir / "datos.duckdb", index, report, plan, summary,
                                      folder, revision_id, ctx)
+            for path, stamp in stamps.items():
+                check_unchanged(path, stamp)
             revision_manifest = {
                 "schema_version": BASE_SCHEMA_VERSION, "revision_id": revision_id, "status": "complete",
                 "audit_id": report["audit_id"], "source_sha256": report["source_sha256"],
@@ -1384,8 +1403,10 @@ def _publicar_revision(manifest: Path, normalizacion_dir: Path, ctx: ExecutionCo
                 "created_at": datetime.now(timezone.utc).isoformat(),
             }
             digest = write_json(staging_dir / "revision_manifest.json", revision_manifest)
+            check_cancelled(ctx)
             bases.mkdir(parents=True, exist_ok=True)
             staging_dir.rename(target)
+            moved = True
         registry_conn.execute("INSERT INTO revisions VALUES (?, 'active', ?, ?, ?, ?, ?, ?)",
                               (revision_id, str(target), digest, datetime.now(timezone.utc).isoformat(),
                                report["audit_id"], report["source_sha256"], plan["plan_sha256"]))
@@ -1398,6 +1419,10 @@ def _publicar_revision(manifest: Path, normalizacion_dir: Path, ctx: ExecutionCo
             registry_conn.execute("ROLLBACK")
         except sqlite3.Error:
             pass
+        if moved:
+            (target / "revision_manifest.json").unlink(missing_ok=True)
+            (target / "datos.duckdb").unlink(missing_ok=True)
+            target.rmdir()
         raise
     finally:
         registry_conn.close()
@@ -3197,6 +3222,34 @@ def verificar_sistema(suite: str) -> int:
             assert cancelled.status == Status.CANCELLED
             with closing(sqlite3.connect(root / "publicacion.sqlite")) as registry:
                 assert registry.execute("SELECT count(*) FROM revisions").fetchone()[0] == 2
+
+            impact_ref = json.loads((flow["normalizacion"] / "plan_confirmado.json").read_bytes())["impact_ref"]
+            impact_path = Path(impact_ref["path"])
+            original_impact = impact_path.read_bytes()
+            try:
+                impact_path.write_bytes(original_impact + b"\n")
+                bad_impact = ExecutionContext("bad-impact", root / "bad-impact", Event(), lambda _: None)
+                rejected = cargar_datos_validados(flow["manifest"], flow["normalizacion"], bad_impact, work_root=root)
+                assert rejected.status == Status.FAILED and "impacto cambió" in rejected.blockers[0]
+            finally:
+                impact_path.write_bytes(original_impact)
+
+            index, report_ref, report = abrir_auditoria(flow["manifest"])
+            previous = borrador_auditoria(report_ref, report)
+            revised = {"ROW_EXACT_DUPLICATE": {"action": "pending_review", "reason": "Revisión manual"}}
+            borrador_auditoria(report_ref, report, revised, expected_rules=previous)
+            sim = ExecutionContext("keep-sim", root / "keep-sim", Event(), lambda _: None)
+            simular_impacto(index, report_ref, report, sim)
+            norm = ExecutionContext("keep-norm", root / "keep-norm", Event(), lambda _: None)
+            normalized = normalizar_auditoria(flow["manifest"], sim.output_dir / "impacto_tratamientos.json", norm)
+            keep = ExecutionContext("keep-load", root / "keep-load", Event(), lambda _: None)
+            kept = cargar_datos_validados(flow["manifest"], normalized.parent, keep, work_root=root)
+            assert kept.status == Status.SUCCEEDED, kept.blockers
+            with closing(duckdb.connect(str(kept.artifacts[0].path), read_only=True)) as con:
+                assert con.execute("SELECT count(*) FROM news").fetchone() == (4,)
+                assert con.execute("SELECT count(*) FROM companies").fetchone() == (0,)
+                assert con.execute("SELECT scope, disposition FROM row_dispositions").fetchall() == [
+                    ("analytical_row", "pending")]
         return 0
     if suite != "contratos":
         raise ValueError(f"Suite pendiente de implementación: {suite}")
