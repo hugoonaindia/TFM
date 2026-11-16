@@ -90,6 +90,8 @@ Ajuste T017: agregar las noticias de distintas fechas que correspondan a la mism
 
 Aclaración matemática y temporal T019: aplicar las definiciones, signos y condiciones de 15.26, en particular la disponibilidad de fechas sin hora y la comparación de horizontes sobre claves comunes.
 
+Decisión del usuario (T110, 16 de noviembre de 2026): una hora 00:00:00 con zona reconocida se interpreta como fin de la jornada del día anterior. La noticia con marca «D 00:00:00 UTC» pertenece al día civil anterior (D−1) y queda disponible al terminar esa jornada, sin reabrir esta interpretación. La opción de tratamiento que materializa esta regla es «Asignar tras el fin del día» (use_documented_day_end); su asignación a la primera apertura posterior exige el calendario de D05, por lo que mientras no exista calendario estas filas siguen pendientes de cruce temporal en la cadena actual. El índice conserva la marca literal del original y la reatribución del día civil se aplica en la resolución temporal, no en la auditoría.
+
 Antes del panel definitivo se decidirá si la población analítica comprende solo sesiones con noticias o todas las sesiones elegibles. Mantener una rejilla de cobertura para distinguir ausencia de noticias, falta de cobertura y fallo de puntuación; nunca rellenar todos esos casos con cero. Esta elección sigue pendiente y no se resolverá observando rendimientos.
 
 ## 7 Medición del sentimiento
