@@ -90,6 +90,7 @@ class TfmWindow(ctk.CTk):
         self.report = self.index = self.report_ref = None
         self.rules = {}
         self.selected_code = None
+        self.normalizacion_dir = None
         self.controls = []
         self.action_values = {}
         self.detail_window = None
@@ -157,6 +158,7 @@ class TfmWindow(ctk.CTk):
         row = self.line(impact)
         self.simulate = self.button(row, "Simular impacto", self.simulate_impact)
         self.normalize = self.button(row, "Ejecutar normalización", self.run_normalization)
+        self.load_base = self.button(row, "Cargar a DuckDB", self.run_load)
         self.impact = ctk.CTkTextbox(impact, wrap="word", state="disabled")
         self.impact.pack(fill="both", expand=True, padx=5, pady=8)
         self.reset_impact()
@@ -276,6 +278,7 @@ class TfmWindow(ctk.CTk):
         self.action.configure(state=state if self.selected_code else "disabled")
         self.simulate.configure(state=state if self.rules else "disabled")
         self.normalize.configure(state=state if self.impact_path and self.report["audit_complete"] else "disabled")
+        self.load_base.configure(state=state if self.normalizacion_dir else "disabled")
 
     @property
     def decision_codes(self):
@@ -299,6 +302,7 @@ class TfmWindow(ctk.CTk):
     def known_records(self):
         return {
             FNSPID_CSV: ("Archivo completo", "All_external.csv · FNSPID"),
+            backend.PROJECT_ROOT / "20000.csv": ("Archivo completo", "20000.csv · muestra FNSPID (primeros 20000)"),
         }
 
     def choose_csv(self):
@@ -800,6 +804,7 @@ class TfmWindow(ctk.CTk):
 
     def reset_impact(self):
         self.impact_path = None
+        self.normalizacion_dir = None
         self.normalize.configure(state="disabled")
         self.show_text(self.impact, "Guarda tus decisiones y pulsa Simular impacto para revisar el borrador vigente.")
 
@@ -825,12 +830,35 @@ class TfmWindow(ctk.CTk):
     def show_normalization(self, path):
         report = json.loads(path.read_bytes())
         counts = report["counts"]
+        self.normalizacion_dir = path.parent
         message = (f"Normalización terminada. {counts['rows']:,} filas · "
                    f"{counts['consolidated']:,} duplicados separados · "
                    f"{counts['pending_rows']:,} con revisión pendiente.\n{path.parent}")
         self.log_operation(message)
         self.status.set(message.splitlines()[0])
+        self.refresh_controls()
         messagebox.showinfo("Normalización terminada", message, parent=self)
+
+    def run_load(self):
+        if not self.normalizacion_dir or self.finished:
+            return
+        manifest = self.report_ref.path.parent.parent / "manifest.json"
+        target = self.normalizacion_dir
+        ctx = self.context()
+        self.start("Cargando la revisión en DuckDB…",
+                   lambda: backend.cargar_datos_validados(manifest, target, ctx),
+                   self.show_load, cancellable=True)
+
+    def show_load(self, result):
+        revision = json.loads(result.artifacts[1].path.read_bytes())
+        counts = revision["counts"]
+        message = (f"Revisión {revision['revision_id'][:12]} publicada. "
+                   f"{counts['source_rows']:,} filas fuente · {counts['news']:,} noticias · "
+                   f"{counts['assignments']:,} asignaciones · {counts['companies']:,} empresas.\n"
+                   f"{result.artifacts[0].path}")
+        self.log_operation(message)
+        self.status.set(message.splitlines()[0])
+        messagebox.showinfo("Carga a DuckDB terminada", message, parent=self)
 
     def show_impact(self, result, path):
         self.impact_path = path

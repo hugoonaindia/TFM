@@ -16,6 +16,9 @@ output/modelo/
 # Materiales de pruebas técnicas: muestra T107, productos y guiones (se conservan localmente)
 pruebas/
 
+# Muestra derivada para la prueba e2e del usuario (primeros 20000 registros de FNSPID)
+/20000.csv
+
 # Copias locales de herramientas de agentes (no son productos del proyecto)
 .agents/
 
