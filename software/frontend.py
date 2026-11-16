@@ -933,7 +933,7 @@ class TfmWindow(ctk.CTk):
                 f"Catálogo {company['catalog_version']} · {company['artifact']}",
                 *(f"Fila {item['ordinal']} · {item['company_id']} · "
                   f"{item['ticker'] or 'ticker histórico pendiente'}"
-                  + (f" (referencia actual: {', '.join(item.get('reference_tickers', []))})"
+                  + (f" (símbolos de referencia: {', '.join(item.get('reference_tickers', []))})"
                      if not item["ticker"] and item.get("reference_tickers") else "")
                   + f" · {item['evidence']}"
                   for item in company["examples"]),
