@@ -13,6 +13,9 @@ output/runs/*
 !output/runs/.gitkeep
 output/modelo/
 
+# Materiales de pruebas técnicas: muestra T107, productos y guiones (se conservan localmente)
+pruebas/
+
 # Copias locales de herramientas de agentes (no son productos del proyecto)
 .agents/
 

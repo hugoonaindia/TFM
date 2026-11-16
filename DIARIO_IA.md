@@ -1140,6 +1140,20 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Con Codex, búsqueda web y PowerShell se consultaron Git, AGENTS, maestro, diario y especificaciones. Se comprobó descarga directa del JSON público YLiu95/delisted-equity-data (HTTP 200, 1.267.579 bytes), con 514 registros de mercado US. Es una colección de bajas, con fecha de salida cuando se conoce, sin inicio de vigencia general.
 - Se recuperaron los resultados de las demostraciones Alpha Vantage de T104 y se verificó HTTP 403 de la lista SEC de nombres, símbolos y mercados en esta sesión. No se incorporaron fuentes al catálogo ni se guardaron archivos del proveedor. Cobertura histórica total pendiente.
 
+## T108 - Carpeta de pruebas y limpieza del repositorio
+
+- Fecha: 16 de noviembre de 2026. Herramienta: OpenCode (LongCat 2.5 Free) con PowerShell.
+- Petición literal: «crea una carpeta con las pruebas que se llame pruebas, mantengamos el repositorio lo mas limpio posible».
+- Trabajo ejecutado:
+  - Creada `<raiz>/pruebas/` y trasladado a ella el material de la prueba real T107: `pruebas/T101-muestra-real-duckdb/` (57,3 MB en 16 ficheros: muestra, auditoría, simulación, confirmación, normalización, base DuckDB, registro de publicaciones y registro de operaciones). La carpeta conserva el nombre `T101-muestra-real-duckdb`, creado antes de la renumeración a T107.
+  - Copiados a `pruebas/scripts/` los tres guiones de prueba usados (extraer muestra, estimación de candidatas y controlador del flujo), tal como se ejecutaron; son registro histórico, no código del proyecto, y las rutas absolutas que registran corresponden a la ubicación de origen.
+  - Añadida `pruebas/` a `.gitignore`: ni datos ni guiones entran en el repositorio, conforme a la petición de limpieza.
+  - Corregido en 15.15 la ruta de la base publicada (`datos.duckdb`, como implementa T100) donde la tabla decía `estudio.duckdb`.
+  - Las rutas absolutas registradas en manifiestos y en el registro de publicaciones describen la ubicación de origen; tras el traslado la identidad sigue siendo la huella, que no cambia. No se re-ejecutó nada.
+- Validación ejecutada: traslado íntegro verificado por recuento de ficheros (16) y ausencia del origen; `.gitignore` actualizado; JSON estricto y huella de la sección 15 recalculada y verificada. Sin cambios de código; no se ejecutaron suites (nada de código modificado).
+- Archivos: `.gitignore`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json`, este diario y el traslado de los materiales bajo `pruebas/`.
+- Pendiente: conexión de la carga al frontend; simular/confirmar el plan de T088 y su normalización/carga reales; P07–P12 del estudio.
+
 ## T107 - Prueba real del pipeline completo con muestra de 20.000 registros
 
 - Nota de numeración: esta entrada se registró primero como T101 y se renumeró a T107 al detectar la colisión con la intervención paralela de corrección de la carga (diario T101, JSON 0.1.80, commit 8dea4d8). La carpeta de la prueba conserva el nombre `T101-muestra-real-duckdb`, creado antes de detectar la colisión. La prueba se ejecutó con el código de T100 (commit 3e722c2), antes de las correcciones de carga de las intervenciones T101 y T102 paralelas; los recuentos corresponden a esa versión.

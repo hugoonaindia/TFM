@@ -340,6 +340,8 @@ M053 · 16 de noviembre de 2026 · T100: implementación de la carga inicial a D
 
 M054 · 16 de noviembre de 2026 · T107: prueba real del pipeline completo con una muestra técnica de 20.000 registros iniciales del original: auditoría, borrador de tres decisiones, simulación real con catálogo y Qwen3 (870 consultas), plan confirmado, normalización y revisión DuckDB aislada en la carpeta de la prueba. Registrada primero como T101 y renumerada por colisión con la corrección paralela de la carga (T101, commit 8dea4d8). Sin cambios de código ni de alcance metodológico.
 
+M055 · 16 de noviembre de 2026 · T108: carpeta `pruebas/` para materiales de pruebas técnicas, excluida de Git; traslado de la prueba T107 y sus guiones; corrección documental de la ruta de base (`datos.duckdb`) en 15.15. JSON 0.1.84.
+
 ## 15 Especificación técnica del software (T005-T103)
 
 Apertura: 9 de noviembre de 2026. Última revisión documental: 16 de noviembre de 2026 (T100). Esta sección desarrolla el diseño técnico; las notas de implementación identifican expresamente lo ejecutado. Son requisitos confirmados la ejecución íntegramente local, la arquitectura de dos archivos con la ejecución en `backend.py` y la presentación en `frontend.py` (T011), la modularidad, la explicabilidad y SOLID. Las decisiones expresas T011–T015 prevalecen sobre las propuestas históricas: dos archivos, DuckDB para datos depurados, auditoría completa y selección de tratamientos desde el frontend. Los detalles identificados como propuestas o pendientes no se consideran aprobados. El entorno T010 fue instalado y posteriormente eliminado en T011. En T100 la auditoría completa del original está ejecutada (T088), el pipeline previo a DuckDB incluye mitigación de empresa con catálogo y Qwen, borrador de tratamientos y normalización, y la carga inicial a DuckDB está implementada (P06); la carga real espera el plan confirmado y el análisis del estudio sigue pendiente.
@@ -647,9 +649,11 @@ Raíz del proyecto = Path(__file__).resolve().parent.parent, independiente del c
 | output/auditorias/<audit_id>/ | JSON, índice SQLite y muestras CSV |
 | output/planes/<plan_id>.json | Plan confirmado ligado a auditoría |
 | output/publicacion.sqlite | Registro de revisiones, revisión activa y coordinación de escrituras entre procesos |
-| output/bases/<revision_id>/estudio.duckdb | Revisión analítica publicada |
+| output/bases/<revision_id>/datos.duckdb | Revisión analítica publicada |
 | output/temporales/<run_id>/ | Staging incompleto |
 | output/runs/<run_id>/ | Manifiesto, configuración efectiva, logs y referencias |
+
+Reorganización T108: los materiales de pruebas técnicas viven en `<raiz>/pruebas/`, excluida de Git: la muestra y los productos de la prueba real T107 (movidos desde `output/runs/T101-muestra-real-duckdb/`, que conserva ese nombre de carpeta por haberse creado antes de la renumeración) y los guiones de prueba usados en `pruebas/scripts/`. Las rutas absolutas registradas en manifiestos y en el registro de publicaciones describen la ubicación de origen; tras el traslado siguen verificándose por huella, que es su identidad. No añadir más material de prueba al repositorio.
 
 Reorganización T074: FNSPID se movió a `datos/All_external.csv` con huella intacta. Los siete XZ originales de Yahoo se convirtieron a CSV con cabecera común de 169 columnas y se verificaron sus 70.974 registros antes de eliminar la jerarquía `trabajo/`. Las listas y objetos se guardaron como JSON válido en celdas; los 30.726 valores no finitos se convirtieron a NULL conforme al tratamiento previsto para DuckDB en T070. `datos/procedencia.json` conserva huellas comprimidas originales, salidas, fuente, licencia declarada y tratamiento; `datos/yahoo_exploracion_preliminar.json` conserva el informe. Se mantiene `output/runs/.gitkeep` y el manifiesto de adquisición FNSPID, que documenta la ruta de la adquisición original. La conversión no es una auditoría P03 ni valida licencia de los artículos.
 
