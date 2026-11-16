@@ -1175,6 +1175,20 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Sin cambios de código. El usuario continúa la prueba (normalización y carga).
 - Pendiente: normalización y carga por el usuario; la regla de medianoche se aplicará en la resolución temporal (D05) y puede registrarse en el borrador cuando se repita la cadena.
 
+## T111 - La revisión se alinea con la política de identificación
+
+- Fecha: 16 de noviembre de 2026. Herramienta: OpenCode (LongCat 2.5 Free) con PowerShell, Python 3.11.9 y uv (CPython 3.14.7).
+- Petición literal: «vamos a revisar las decisiones de diseño, las que se identifican bien no deberian marcarse para revision, son las que necesitan del diccionario?».
+- Decisión de diseño del usuario aceptada e implementada: las filas que el catálogo resuelve limpiamente (una candidata con ticker histórico resuelto en la fecha) no deben marcarse para revisión; la revisión queda para lo que necesita el desambiguador (Qwen) y lo que no se resuelve. Elimina la incoherencia entre la normalización (que ya aceptaba el catálogo) y la simulación (que marcaba a todas las filas como pendientes).
+- Cambios en `backend.py`:
+  - `preview_company_assignments` escribe además sus resultados por fila en una tabla temporal `company_proposals` (ordinal, company_id, ticker, method) de la misma conexión, con volcado por lotes.
+  - `simular_impacto` ejecuta el previsualizador **antes** del cálculo SQL; la marca de revisión de la regla de empresa consulta esa tabla y solo cubre filas sin resolución limpia (Qwen, sin candidata, sin ticker fechado); nueva columna `company_assigned` y métrica `company_assigned_count`; `pending_count` = estrictamente pendiente de revisión o sin resolución; `kept_count` incluye lo resuelto limpio.
+- Cambios en `frontend.py`: el informe de impacto muestra los resueltos por catálogo sin revisión.
+- Suites actualizadas y superadas: `tratamientos` añade aserciones del nuevo diseño (pendientes 2 de 4: la propuesta de Qwen y la sin candidata; 2 resueltas por catálogo, una de ellas además consolidada); `contratos`, `fuente`, `auditoria` y `duckdb` en verde. `py_compile`, ruff (selectores reales) y `git diff --check` correctos. JSON 0.1.86 con huella de sección 15 recalculada y verificada.
+- Implicación para el usuario: la simulación que ya había terminado queda desactualizada con el nuevo diseño; hay que reiniciar la ventana y volver a simular (las consultas a Qwen se repiten, ~30 minutos para esta muestra; las propuestas son deterministas con semilla y temperatura 0).
+- Archivos: `software/backend.py`, `software/frontend.py`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json`, `AGENTS.md` y este diario.
+- Pendiente: re-simulación del usuario, normalización y carga; la cadena real de T088; P07–P12.
+
 ## T107 - Prueba real del pipeline completo con muestra de 20.000 registros
 
 - Nota de numeración: esta entrada se registró primero como T101 y se renumeró a T107 al detectar la colisión con la intervención paralela de corrección de la carga (diario T101, JSON 0.1.80, commit 8dea4d8). La carpeta de la prueba conserva el nombre `T101-muestra-real-duckdb`, creado antes de detectar la colisión. La prueba se ejecutó con el código de T100 (commit 3e722c2), antes de las correcciones de carga de las intervenciones T101 y T102 paralelas; los recuentos corresponden a esa versión.

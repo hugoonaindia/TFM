@@ -716,6 +716,10 @@ def preview_company_assignments(db, report, ctx, runtime=None):
     digest = hashlib.sha256()
     temporary = None
     try:
+        # El impacto consulta estas propuestas por fila: las resueltas por catálogo
+        # dejan de contar como revisión y las demás conservan su pendencia.
+        db.execute("CREATE TEMP TABLE IF NOT EXISTS company_proposals ("
+                   "ordinal INTEGER PRIMARY KEY, company_id TEXT, ticker TEXT, method TEXT)")
         # El cursor se cierra aunque el recorrido se interrumpa: sin ello, Windows
         # mantiene el bloqueo del fichero tras cerrar la conexión y enmascara el error.
         with closing(db.execute("""
@@ -727,6 +731,14 @@ def preview_company_assignments(db, report, ctx, runtime=None):
             """, (report["audit_id"],))) as rows, \
                 NamedTemporaryFile(dir=output.parent, delete=False) as stream:
             temporary = Path(stream.name)
+            proposals_buffer = []
+
+            def vaciar_proposals():
+                if proposals_buffer:
+                    db.executemany("INSERT OR REPLACE INTO company_proposals VALUES (?, ?, ?, ?)",
+                                   proposals_buffer)
+                    proposals_buffer.clear()
+
             for ordinal, row_id, fields, day, original_ticker, year, source in rows:
                 check_cancelled(ctx)
                 title = json.loads(fields)[title_index]
@@ -764,10 +776,14 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                 data = json_bytes(item) + b"\n"
                 stream.write(data)
                 digest.update(data)
+                proposals_buffer.append((ordinal, company, ticker, method))
+                if len(proposals_buffer) >= 20000:
+                    vaciar_proposals()
                 if company and len(samples[method]) < 10:
                     samples[method].append(item)
                 if counts["examined"] % 100 == 0:
                     ctx.emit(f"Vínculo empresarial · {counts['examined']:,} filas examinadas")
+            vaciar_proposals()
         check_cancelled(ctx)
         temporary.replace(output)
     finally:
@@ -812,9 +828,17 @@ def simular_impacto(index: ArtifactRef, report_ref: ArtifactRef, report: dict, c
     row_rules = [rule for rule in stable_draft["rules"] if rule["issue_code"] != "COVERAGE_UNKNOWN"]
     rule_counts = {}
     flags, parameters = [], []
+    company_rule_active = False
     for number, rule in enumerate(row_rules):
         name = f"r{number}"
         code = rule["issue_code"]
+        if code == "COMPANY_ROLE_UNVERIFIED" and rule["action"] == "disambiguate_company_llama":
+            # Diseño T111: solo quedan en revisión las filas sin resolución limpia.
+            company_rule_active = True
+            flags.append(f"EXISTS (SELECT 1 FROM company_proposals p WHERE p.ordinal = r.ordinal"
+                         f" AND NOT (p.method = 'catalog_rule' AND p.ticker IS NOT NULL)) AS {name}")
+            rule_counts[code] = {"action": rule["action"], "scope": rule["scope"], "unit": "parsed_rows"}
+            continue
         predicate = "i.audit_id = ? AND i.source_row_id = r.source_row_id AND i.code = ?"
         parameters.extend((report["audit_id"], code))
         if rule["action"] == "deduplicate_exact":
@@ -836,10 +860,13 @@ def simular_impacto(index: ArtifactRef, report_ref: ArtifactRef, report: dict, c
     day_end = matches("use_documented_day_end")
     temporal_review = " OR ".join([matches("pending_review", "temporal"),
                                   *(matches(action) for action in AMBIGUOUS_TIME_ACTIONS)])
+    company_assigned = ("EXISTS (SELECT 1 FROM company_proposals p WHERE p.ordinal = matched.ordinal"
+                        " AND p.method = 'catalog_rule' AND p.ticker IS NOT NULL)") if company_rule_active else "0"
     cte = f"""WITH matched AS MATERIALIZED (
         SELECT ordinal, year, source, ticker{rule_flags} FROM audit_rows r WHERE parsed = 1
     ), effects AS (
-        SELECT *, ({matches("deduplicate_exact")}) AS consolidated,
+        SELECT *, ({company_assigned}) AS company_assigned,
+                ({matches("deduplicate_exact")}) AS consolidated,
                 ({matches("pending_review")} OR {matches("normalize_text_copy")} OR {matches("resolve_company_from_title")} OR {matches("disambiguate_company_llama")} OR {matches("manual_company_assignment")} OR {temporal_review}) AS review,
                ({temporal_review}) AS temporal_review,
                ({matches("keep_and_flag")}) AS marked,
@@ -854,6 +881,7 @@ def simular_impacto(index: ArtifactRef, report_ref: ArtifactRef, report: dict, c
         "excluded_count": excluded, "kept_count": kept, "pending_count": pending,
         "marked_kept_count": f"({kept}) AND marked",
         "consolidated_count": "consolidated", "overlap_count": "matched_count > 1",
+        "company_assigned_count": "company_assigned",
         "normalization_pending_count": matches("normalize_text_copy"),
         "temporal_review_count": "temporal_review",
         "day_end_calendar_candidates": f"({day_end}) AND NOT consolidated AND NOT temporal "
@@ -881,6 +909,14 @@ def simular_impacto(index: ArtifactRef, report_ref: ArtifactRef, report: dict, c
 
             db.set_progress_handler(progress, 10000)
             db.row_factory = sqlite3.Row
+            company_preview = None
+            if company_rule_active:
+                # Las propuestas deben existir antes del cálculo: la marca de revisión
+                # distingue lo resuelto por catálogo de lo pendiente.
+                ctx.emit("Revisando vínculos empresariales con el catálogo…")
+                phase = "Revisando vínculos empresariales con el catálogo"
+                started = next_status = monotonic()
+                company_preview = preview_company_assignments(db, report, ctx, company_runtime)
             # Cache the rule flags once. The totals, groups and examples reuse them.
             db.execute("CREATE TEMP TABLE impact_effects AS " + cte + " SELECT * FROM effects", parameters)
             cte = "WITH effects AS (SELECT * FROM impact_effects)"
@@ -927,11 +963,6 @@ def simular_impacto(index: ArtifactRef, report_ref: ArtifactRef, report: dict, c
                                    (report["audit_id"], rule["issue_code"])).fetchone()[0]
                 coverage = {"action": rule["action"], "intervals": count, "sessions": None, "rows": None,
                             "restriction_pending": rule["action"] == "exclude_scope"}
-            if rules.get("COMPANY_ROLE_UNVERIFIED", {}).get("action") == "disambiguate_company_llama":
-                ctx.emit("Revisando vínculos empresariales con el catálogo…")
-                phase = "Revisando vínculos empresariales con el catálogo"
-                started = next_status = monotonic()
-                company_preview = preview_company_assignments(db, report, ctx, company_runtime)
     except sqlite3.OperationalError:
         check_cancelled(ctx)
         raise
@@ -2832,6 +2863,9 @@ def _flujo_tratamientos_sintetico(root: Path):
     assert len(queries) == 1, "Qwen solo ante varias candidatas"
     assert preview["baseline_count"] == 4
     assert preview["excluded_count"] == 1 and preview["consolidated_count"] == 1
+    assert preview["pending_count"] == 2, "solo Qwen y sin candidata quedan en revisión"
+    assert preview["company_assigned_count"] == 2, "candidata única con ticker: resuelta sin revisión"
+    assert preview["kept_count"] == 1
     company = preview["company_disambiguation"]
     assert company["candidate_counts"] == {"none": 1, "one": 2, "multiple": 1}
     assert company["queried"] == 1 and company["proposed"] == 3 and company["pending"] == 1

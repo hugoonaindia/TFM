@@ -913,6 +913,7 @@ class TfmWindow(ctk.CTk):
                 f"{candidates['none']:,} sin candidata · {candidates['one']:,} con una · "
                 f"{candidates['multiple']:,} con varias",
                 f"{company['examined']:,} filas revisadas · {company['queried']:,} consultadas con Qwen3",
+                f"{result.get('company_assigned_count', 0):,} resueltas por catálogo sin revisión",
                 f"{company['proposed']:,} propuestas de ticker · {company['pending']:,} pendientes",
                 f"{company['proposed_by_model']:,} propuestas de ticker tras consultar el modelo",
                 f"Catálogo {company['catalog_version']} · {company['artifact']}",
