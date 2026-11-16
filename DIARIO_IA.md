@@ -10,7 +10,7 @@ Por petición del usuario se han retirado las entradas retrospectivas. No se reg
 
 ## Estado
 
-Última intervención técnica: T040, ampliación de P03 y prueba con datos reales. Especificación 0.1.30.
+Última intervención técnica: T072, selección manual directa de CSV en la interfaz. Especificación 0.1.53.
 
 ## Plantilla de entrada técnica
 
@@ -534,3 +534,529 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Archivos afectados: software/backend.py, AGENTS.md, DOCUMENTO_MAESTRO.md (M027), ESPECIFICACIONES_TECNICAS.json (0.1.30) y este diario; originales y productos locales excluidos de Git. No se modificó frontend.py.
 - Validación de cierre: JSON estricto sin duplicados ni constantes no estándar; cotejo literal de 26 subsecciones técnicas y seis metodológicas con el maestro; SHA256 de sección 15 coincidente; cinco artefactos del piloto verificados por SHA256 y T001–T040 sin IDs duplicados. CLI probada con filas HTML (total 3, página de 2), intervalos de cobertura (total 74.289, página de 2) y offset inválido rechazado. Se corrigió la salida JSON de la CLI para usar escapes ASCII, evitando que la codificación de consola Windows rompa el consumidor UTF-8; los productos del piloto conservan las huellas del código que efectivamente los produjo antes de este ajuste de salida. Suites contratos, fuente y auditoria superadas; `git diff --check` sin errores tras normalizar el final del diario.
 - Resultado: ampliación de P03 y prueba real completadas; auditoría exhaustiva del original aún pendiente, así como contraste externo, integración del frontend y P04–P12. No se declara P03 cerrado ni se han obtenido resultados del estudio. Maestro y JSON sincronizados. Sin commit ni push en esta intervención.
+## T041 - Auditoría e incidencias en la interfaz
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «me gustaria poder ejecutar la auditoria y ver los resultados en el interface y permitir gestionar las incidencias.vamos a construirlo».
+- Información utilizada: AGENTS.md, maestro 15.18, 15.19 y 15.23, JSON 0.1.30, diario T040, código y manifiesto del piloto.
+- Plan: conectar configuración y ejecución de auditoría, mostrar informe y evidencias paginadas, y persistir elecciones por código como borrador ligado al informe. Simulación, confirmación y aplicación quedan pendientes.
+- Trabajo ejecutado: interfaz CustomTkinter con inspección, confirmación de formato y alcance, ejecución y cancelación, reapertura de manifiestos, resumen y filtros con páginas de 50 evidencias. El backend carga el informe por huella y ofrece estrategias por tipo. El borrador se escribe de forma atómica con motivo y vínculo al informe y al origen. La recomendación requiere una elección explícita.
+- Decisiones de implementación de la IA: mostrar en pestañas fuente, resultados e incidencias; incorporar acceso al piloto T040 y precarga del original local; gestionar reglas por tipo en esta fase. El borrador no cambia los datos.
+- Comprobaciones: prueba automatizada de la ventana con CustomTkinter 5.2.2, el piloto real y un CSV sintético de 65 registros. Se comprobó inspección, bloqueo previo a D02, ejecución, cancelación, 3 incidencias HTML y 74.289 intervalos del piloto, paginación 50+14 de duplicados sintéticos, evidencia original, guardado, reapertura y retirada de decisiones. Se rechazó un borrador alterado. Suites contratos, fuente y auditoría superadas con directorio temporal escribible. La verificación gráfica utilizó el entorno local de uv ya disponible; no se realizó revisión visual manual.
+- Archivos: software/frontend.py, software/backend.py, DOCUMENTO_MAESTRO.md (M028), ESPECIFICACIONES_TECNICAS.json (0.1.31) y este diario. Resultado: interfaz operativa y decisiones persistentes en borrador. Pendientes validación a escala completa, simulación de impacto, confirmación y aplicación del plan y carga en DuckDB.
+
+## T042 - Simulación de impacto del borrador
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «adelante, continua con el desarrollo».
+- Contexto: continuación de T041 tras explicar la simulación de impacto. Referencias: maestro 15.19 y 15.23, JSON 0.1.31, índice del piloto y borrador de tratamientos.
+- Plan: estimar las consecuencias de las reglas guardadas sobre el índice, mostrar solapamientos y estratos afectados y registrar la vista previa vinculada al borrador.
+- Trabajo ejecutado: pestaña Impacto y simulación incremental sobre SQLite de solo lectura. Conteos por regla, alcance y filas únicas, consolidación por representante exacto, solapamientos, ejemplos y hasta 50 estratos. Registra la vista previa JSON en una ejecución propia con huellas del informe, índice y borrador. La vista se invalida al guardar cambios o abrir otra auditoría.
+- Decisiones de implementación de la IA: denominador de filas interpretadas; alcance de cobertura separado en intervalos; la normalización se registra como pendiente de revalidación. La simulación estima efectos incrementales, sin acreditar elegibilidad completa ni aplicar cambios.
+- Comprobaciones: pruebas sintéticas de partición, solapamiento, cobertura, consolidación, exclusiones por alcance, normalización pendiente y cancelación; piloto de 100.000 filas con 96.314 exclusiones temporales simuladas y tres solapamientos con revisión HTML. Verificación automatizada de ventana, creación de JSON e invalidación al editar; suites contratos, fuente y auditoría superadas. Huella de sección 15 verificada.
+- Archivos: software/backend.py, software/frontend.py, DOCUMENTO_MAESTRO.md (M029), ESPECIFICACIONES_TECNICAS.json (0.1.32) y diario. Pendientes: confirmar y aplicar el plan con motor común, revalidar normalizaciones, resolver conflictos de publicación, validar escala completa y cargar en DuckDB.
+
+## T043 - Clasificación de impacto y riesgo de selección
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Quiero que la auditoría pueda clasificar el impacto de las decisiones con un sistema que sea de muy alto a muy bajo, el impacto que va a tener en el sesgo que luego se pueden generar con los datos. Es decir, si elimino muchas líneas o muchas columnas, eso va a tener mucho, mucho impacto y va a sesgar mucho los datos. Quiero saber con algún tipo de puntuación o simplemente con texto el nivel de impacto en los datos de las decisiones que tome yo en la auditoría».
+- Referencias: maestro 15.19, simulación T042, esquema del índice y piloto T040.
+- Trabajo: escala de cinco niveles en la vista Impacto y en el JSON. Umbrales 1/5/10/25 % y mínimo de 100 filas por grupo elegidos por la IA como criterios operativos ajustables. Se informa el grupo con mayor diferencia y los grupos pequeños totalmente afectados. La escala mide impacto y concentración, no sesgo inferencial. Cobertura por filas y eliminación de columnas quedan fuera del cálculo actual.
+- Comprobaciones: fronteras de la escala, concentración elevada con impacto global reducido, grupo pequeño totalmente afectado, marcas y población vacía. Suites contratos, fuente y auditoría superadas. Prueba automatizada de ventana y JSON con 96.314/100.000 exclusiones temporales simuladas, nivel muy alto.
+- Archivos: backend.py, frontend.py, maestro M030, especificaciones 0.1.33 y diario.
+
+## T044 - Estrategias para hora ambigua
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Perfecto, me parecen bien esas estrategias de mitigación. Ponlas como, como una opción para este caso concreto de hora ambigua, posibilidad de elegir alguna de esas opciones».
+- Referencias: maestro 15.19 y D05, catálogo de estrategias y simulación de impacto. El usuario acepta las tres estrategias propuestas como opciones.
+- Trabajo: verificar fecha/hora y zona en fuente, regla de fin de día con requisitos, y conservar para sentimiento con cruce temporal pendiente. Selección por código y persistencia en borrador. La simulación cuenta pendientes temporales y candidatos con día interpretable. Se mantiene pendiente la asignación efectiva de sesiones.
+- Validación: interfaz automatizada con una fecha completa y otra parcial; las tres opciones se seleccionaron, guardaron y simularon. Solo la fecha de día completo contó como candidata para fin del día. Suite auditoría superada.
+- Archivos: backend.py, frontend.py, maestro M031, especificaciones 0.1.34 y diario.
+
+## T045 - Estrategias por causa de hora ambigua
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Tiene que permitirme separar también el caso de Time and Bewos para poder aplicar cada una de las estrategias de acuerdo al problema que haya que mitigar».
+- Referencias: maestro 15.18 y 15.19, T044, parser y piloto T040.
+- Trabajo: cuatro códigos excluyentes para falta de hora explícita, medianoche con zona reconocida, hora sin zona reconocida y medianoche sin zona reconocida. Estrategia independiente por código, compatibilidad con auditorías previas y acceso al piloto actualizado. Maestro M032 y JSON 0.1.35 sincronizados.
+- Validación: prueba de los cuatro casos, borrador con cuatro elecciones distintas y simulación con tres pendientes, una exclusión, cero solapamientos y una candidata a fin de día. Suite auditoría superada. Se auditó de nuevo la muestra técnica de 100.000 registros: 96.314 medianoches con zona reconocida y cero incidencias en las otras tres causas. Ejecución T045-muestra-100000-causas-horarias. La certeza sobre disponibilidad y la asignación efectiva siguen pendientes.
+
+## T046 - Auditoría dentro de la aplicación del TFM
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «la auditoria de noticias solo sera una parte del software, una pestaña.La auditoría solo va a ser una parte del software. Luego el software va a tener que relacionar noticias con tickers y demás. Entonces una de las pestañas tiene que ser auditoría, pero el resto, pues otra será entrenamiento del modelo, buscar asociación o lo que sea. Lo que no puede ser es que en la parte de la auditoría ya sea un programa en sí mismo.»
+- Precisión literal: «integra la parte de la auditoría dentro de la aplicación del TFM.»
+- Referencias: maestro 15.23 y etapas P06-P11, frontend vigente y piloto T045.
+- Trabajo: ventana general con Auditoría como pestaña principal; fuente y ejecución, informe, incidencias e impacto se mantienen accesibles dentro de ella. Pestañas principales Noticias y tickers, Modelos, Asociaciones y Resultados, pendientes de implementación.
+- Validación: prueba automatizada de ventana, navegación por cinco módulos, apertura del piloto real de 100.000 filas, consulta de TIME_MIDNIGHT con 96.314 resultados y conservación de la vista al cambiar de módulo.
+- Archivos: frontend.py, maestro M033, especificaciones 0.1.36 y diario.
+
+## T047 - Identidad y deduplicación antes de la carga
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Estamos seguros de que al asignar a la base de datos cada dato es único y no se van a solapar y luego cuando probemos con todas las noticias no se van a solapar unos con otros, etcétera. Vamos a asegurarnos de eso.»
+- Fuentes: maestro 15.18 y 15.20, índice y manifiesto T045, código de auditoría.
+- Trabajo: validación automática de identidad y duplicados antes de publicar auditorías nuevas, resumen de identidad en la interfaz y comando para comprobar auditorías existentes. Se documentan restricciones y pruebas de aceptación para DuckDB, todavía pendiente.
+- Archivos: backend.py, frontend.py, maestro M034, especificaciones 0.1.37 y diario.
+- Validación: suites contratos, fuente y auditoría. Piloto T045 verificado por manifiesto e índice: 100.000 IDs de origen, 100.000 filas de contenido exacto distinto y cero copias exactas. La auditoría del original completo y la carga DuckDB siguen pendientes.
+- Prueba sintética adicional: lotes de 1, 3 y 100 filas produjeron los mismos IDs y representantes. Se detectaron dos copias exactas entre lotes, se conservaron registros con el mismo titular y distinto ticker, y se rechazó un representante incorrecto.
+
+## T048 - Revisión de la implementación existente
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Quiero que hagas una revisión exhaustiva del código de todo lo que está implementado hasta ahora en busca de bugs, errores de lógica, errores matemáticos y alucinaciones».
+- Alcance: contratos y manifiestos, adquisición, lectura CSV, auditoría, identidad y deduplicación, cobertura, borradores, simulación, CLI e interfaz. Referencias: maestro 15.16–15.25, JSON 0.1.37 y piloto T045. Esta intervención revisa y reproduce; no modifica el código.
+- Hallazgos reproducidos: una edición basada en un borrador anterior sobrescribe reglas añadidas desde otra vista; una regla de exclusión de sentimiento por HTML afecta a titulares limpios cuando el HTML solo aparece en el cuerpo; una regla para COLUMN_COUNT_INVALID simula cero incidencias pese a existir un rechazo estructural; la calificación temporal es muy baja con todas las filas en revisión temporal si la acción no implica exclusión directa; la verificación de identidad acepta campos iguales con hashes internos distintos si representantes y recuentos se ajustan; el formato de 12 horas sin AM/PM acepta una hora como determinada o la clasifica como medianoche; se puede declarar un derivado como completo o aportar una huella padre sintácticamente válida sin verificar el original; un fallo simulado al guardar el manifiesto final deja archivos listos con estado running y bloquea reusar el mismo ID.
+- Comprobaciones positivas: suites contratos, fuente y auditoría; CLI de identidad T045 (100.000 filas y cero duplicados exactos); prueba automatizada de navegación, apertura del piloto y paginación de TIME_MIDNIGHT (96.314 resultados y páginas de 50); git diff --check. El escenario de identidad con hashes incoherentes se reprodujo en un índice sintético abierto directamente, no en el piloto publicado ni eludiendo su huella.
+- Pendientes: corrección de los hallazgos, auditoría del CSV completo y validación de rendimiento a escala. DuckDB, aplicación de tratamientos, modelos y análisis empírico quedan fuera de la implementación actual.
+
+## T049 - Correcciones de la revisión T048
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Arregla todos los errores que has encontrado».
+- Referencias: ocho hallazgos reproducidos en T048, maestro y piloto T045.
+- Trabajo: exclusión de sentimiento por titular, indicador temporal con pendientes, recuento separado de rechazos previos, detección de guardados obsoletos bajo bloqueo SQLite, recálculo de hashes internos, formato de 12 horas sin AM/PM indeterminado, verificación del original para muestras y reconocimiento por huella de pilotos, y recuperación del manifiesto final.
+- Verificación: las ocho regresiones pasaron en fixtures y se revalidó el índice histórico T045: 100.000 identidades y cero copias exactas. No se ejecutó auditoría completa ni carga DuckDB.
+- Archivos: backend.py, frontend.py, maestro M035, especificaciones 0.1.38 y diario.
+
+## T050 - Segunda revisión de código y correcciones
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Haz otra pasada usando la skill superpower y asegúrate de que no hay más errores en el código.»
+- Información: T049, maestro 15.16 y 15.19, código y piloto T045. Revisión independiente de recuperación con un subagente.
+- Trabajo: cuatro casos reproducidos y corregidos: recuperación con productos incompletos, recuperación con original padre alterado, bloqueo del reintento tras fallo al escribir el manifiesto inicial y candidatas a fin de día infladas por copias consolidadas.
+- Validación: cuatro regresiones superadas, más suites contratos, fuente y auditoría. Piloto T045 revalidado, 100.000 identidades y cero copias exactas. Pendiente prueba a escala completa.
+- Archivos: backend.py, maestro M036, especificaciones 0.1.39 y diario.
+
+## T051 - Preparación de la auditoría de prueba
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Deja todo listo para que ejecute la auditoría con los datos de prueba».
+- Información utilizada: maestro 15.23, muestra local T040 y procedencia FNSPID, frontend y verificación de origen del backend.
+- Trabajo: botón Preparar muestra de prueba, con ruta local, alcance Muestra, dialecto, mapeo, formato de fecha, semilla 42 y huella padre; conserva la confirmación manual. Maestro M037 y especificaciones 0.1.40 sincronizados.
+- Validación: se lanzó una auditoría temporal desde la ventana con la configuración precargada. Abrió el Informe con 100.000 registros interpretados, original verificado y cero copias exactas. La ejecución del usuario queda lista desde la interfaz.
+
+## T052 - Selector genérico de registros
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Quiero que sea genérico para todos los registros. Creo que el botón diga abrir registro y si son los 10.000 de prueba, pues los 10.000 de prueba. O sea, pero que estén separados quizá los CSVs, los de prueba de los totales».
+- Referencias: maestro 15.23, frontend T051 y datos locales FNSPID.
+- Trabajo: un único botón Abrir registro agrupa CSV de prueba y CSV completos, ofrece búsqueda de otros CSV y precarga formato, alcance y procedencia para archivos conocidos. No se movieron los CSV. Maestro M038 y JSON 0.1.41 sincronizados.
+- Validación: prueba automatizada del selector y de las tres opciones conocidas, carga de otro CSV y auditoría completa del derivado de 10.000 registros desde la ventana, con alcance muestral y huella padre verificada. El CSV total solo se seleccionó para verificar la configuración.
+
+## T053 - Revisión de contratos tras el selector genérico
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Haz otra revisión del código buscando bugs, errores lógicos, errores en los contratos, alucinaciones.»
+- Referencias: AGENTS.md, maestro 15.16–15.23, especificaciones 0.1.41, T049–T052, backend, interfaz y piloto T045.
+- Hallazgos reproducidos: una revisión pendiente genérica sobre TIME_CLOCK_MISSING deja impacto temporal de 0 % aunque todas las filas queden pendientes; una fecha con año o año y mes más hora y zona puede quedar sin incidencia temporal pese a carecer de día; abrir una auditoría acepta un manifiesto marcado como cancelado; cambiar de CSV mantiene visible la inspección anterior; un offset superior al entero de SQLite provoca un traceback en la CLI. Se comprobó también que la huella del padre no acredita el método de extracción declarado: una muestra sin registros del original puede recibir parent_source_verified=true. Es un límite documentado de la procedencia, no una comprobación de pertenencia.
+- Validación: suites contratos, fuente y auditoría superadas. Se revalidó el piloto T045, con 100.000 filas y cero copias exactas. Se reprodujo la inspección obsoleta con la ventana. Auditoría a escala completa pendiente.
+- Archivos: diario. Revisión sin cambios de código. Hallazgos pendientes de corrección.
+
+## T054 - Correcciones de la revisión T053
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Arregla todos los errores.»
+- Referencias: T053, maestro 15.18, 15.19 y 15.23, código y piloto T045.
+- Trabajo: incidencia de día desconocido, revisión genérica computada en impacto temporal, validación de estado al abrir, limpieza de inspección al seleccionar, límites de paginación y año, y separación de huella del padre y verificación de extracción.
+- Validación: suites contratos, fuente y auditoría; regresiones de T053 en backend y ventana; revalidación de T045 con 100.000 filas, cero copias exactas. El original completo no fue auditado.
+- Archivos: backend.py, frontend.py, maestro M039, especificaciones 0.1.42 y diario.
+
+## T055 - Revisión de casos límite después de T054
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Haz otra pasada en busca de bugs y errores usando superpowers.»
+- Referencias: AGENTS.md, maestro 15.18 y 15.23, código vigente, T054 y piloto T045.
+- Hallazgos reproducidos: el día ordinal 366 de un año no bisiesto puede desplazar el registro al año siguiente sin incidencia; un manifiesto incompleto con estado finalizado produce KeyError en vez de un error de contrato; con delimitador explícito se propone como válido un CSV con filas de diferente anchura y sin advertencia, aunque se conserva el recuento de filas coincidentes.
+- Comprobaciones: suites contratos, fuente y auditoría superadas. Piloto T045 revalidado con 100.000 identidades y cero copias exactas. No se auditó el CSV completo. Revisión sin cambios de código.
+
+## T056 - Correcciones de la revisión T055
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «arregla todo».
+- Referencias: T055, maestro 15.18 y 15.23, backend, piloto T045.
+- Trabajo: validación del día ordinal 366 y reutilización en cobertura, error de contrato para manifiestos incompletos y advertencia con recuento de anchos irregulares en la inspección.
+- Validación: tres regresiones superadas, incluidas fechas bisiestas válidas; suites contratos, fuente y auditoría; 100.000 identidades revalidadas en el piloto. Pendiente auditoría del CSV completo.
+- Archivos: backend.py, maestro M040, especificaciones 0.1.43 y diario.
+
+## T057 - Revisión posterior a T056
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «haz otra pasada».
+- Referencias: maestro, diario, código vigente y correcciones T056.
+- Hallazgo reproducido: el formato semanal %Y-%W-%w admite «2021-00-1» y Python lo interpreta como 28 de diciembre de 2020. La auditoría registra año 2020 sin incidencia DATE_INVALID. Este caso requiere definir y validar la coherencia del año civil con la semana.
+- Comprobaciones: suites contratos, fuente y auditoría superadas. El caso se reprodujo mediante una auditoría sintética. El original completo sigue pendiente.
+- Archivos: diario. Revisión sin cambios de código.
+
+## T058 - Año civil en formatos semanales
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Perfecto, hazlo así.»
+- Referencias: T057 y regla aprobada de año civil para los recuentos anuales.
+- Trabajo: validación compartida por auditoría y cobertura. Los formatos semanales civiles que resuelven fuera del año declarado se marcan como fecha inválida. Las semanas ISO se atribuyen según la fecha resuelta.
+- Validación: casos de %U, %W, %y y semana ISO interanual, más suites contratos, fuente y auditoría.
+- Archivos: backend.py, maestro M041, especificaciones 0.1.44 y diario.
+
+## T059 - Revisión de fechas redundantes
+
+- Prompt literal: «Hace otra pasada en busca de errores.»
+- Hallazgo reproducido: el formato %Y-%m-%d %j acepta «2021-01-02 001» y acaba asignando la fecha al 1 de enero sin incidencia. El día ordinal y el día civil se contradicen. El cálculo de cobertura comparte este resultado.
+- Validación: semana civil fuera de año rechazada, semana ISO interanual válida atribuida al año civil resuelto y semana ISO 53 inexistente rechazada en los casos probados. Suites contratos, fuente y auditoría superadas. Hallazgo pendiente de corrección.
+
+## T060 - Coherencia de fechas civiles y ordinales
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «Haz que la validación de fecha sea coherente.»
+- Referencias: T059, maestro 15.18 y parser del backend.
+- Trabajo: exigir que el día ordinal coincida con la fecha civil, también en formatos sin año explícito. Auditoría y cobertura comparten la validación.
+- Validación: casos contradictorios, día civil imposible, ordinales con diferentes anchuras, día bisiesto, fechas sin año e ISO interanual. Suites contratos, fuente y auditoría superadas.
+- Archivos: backend.py, maestro M042, especificaciones 0.1.45 y diario.
+
+## T061 - Resumen lateral de incidencias
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «en incidencias y decisiones quiero que refleje a la izquierda la incidencia con el porcentaje sobre el total y la gravedad junto con la solucion recomendada».
+- Referencias: maestro 15.18 y 15.23, piloto T045 y catálogo de estrategias.
+- Trabajo: resumen lateral con filas afectadas sobre el total delimitado, gravedad máxima observada en el índice y recomendación del catálogo. La cobertura se indica en intervalos. Archivos: backend.py y frontend.py.
+- Validación: apertura del piloto en la ventana, con TIME_MIDNIGHT, 96,31 %, gravedad Advertencia y cobertura por intervalos.
+
+## T062 - Tabla de incidencias y acción de decisión
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «una columna con incidencia a la derecha un porcentqaje a la derecha la gravedad y un boton con la solucion recomendada en una lista desplegable donde se pueden elejir mas y un boton de ejecutar decision».
+- Trabajo: tabla seleccionable con incidencia, porcentaje y gravedad. La selección carga la recomendación y sus alternativas. Ejecutar decisión registra la regla mediante el flujo de borrador existente.
+- Validación: ventana con piloto T045, selección de TIME_MIDNIGHT, porcentaje, gravedad, recomendación y botón habilitado. Archivo afectado: software/frontend.py.
+
+## T063 - Revisión de la interfaz con Impeccable
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «puedes revisar la app con impeccable».
+- Referencias: maestro 15.23, guía de evaluación local de Impeccable 4.9.1 y software/frontend.py.
+- Revisión estática: la acción «Ejecutar decisión» guarda un borrador; seleccionar una incidencia del resumen actualiza la estrategia sin actualizar la consulta ni limpiar la evidencia previa; se muestran códigos internos y evidencia en JSON; las tablas tienen requisitos de anchura que conviene comprobar al renderizar.
+- Límites: el motor de Impeccable no pudo inicializarse. La comprobación local de geometría con uv en modo offline quedó bloqueada por la dependencia CustomTkinter en la caché de prueba. Sin cambios en el software.
+
+## T064 - Mejoras de la interfaz de decisiones
+
+- Fecha conocida: 14 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «aplica todas las mejoras».
+- Referencias: T063 y maestro 15.23.
+- Trabajo: selección única desde el resumen, consulta automática de la incidencia, limpieza de evidencia previa, nombres legibles y evidencia por campos. Se compactó la tabla de detalle, se mantuvieron los filtros y se añadió el acceso directo a simular el borrador. El botón indica «Guardar decisión» y confirma el guardado junto al formulario.
+- Validación: compilación de frontend.py, suite de auditoría, diff sin errores de formato y prueba de selección, filtro, evidencia y acceso a simulación con controles simulados. La comprobación visual de anchuras y teclado queda pendiente por falta de CustomTkinter en este entorno.
+- Archivos: software/frontend.py y diario.
+
+
+## T065 - Decisiones globales y simplificación de Auditoría
+
+- Fecha conocida: 15 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «no quiero que las decisiones sean por ticker quiero que para todos los casos de error ofrezca la solucion junto con otras para pode valorar y elegir la mas adecuada para el total de los datos, la interface es de una complejidad innecesaria»; aceptación: «si, adelante».
+- Referencias: AGENTS.md, maestro 15.23–15.24, código de frontend y flujo de borradores del backend.
+- Trabajo: navegación de auditoría reducida a Archivo, Decisiones e Impacto; parámetros de formato plegados, confirmación D02 visible; resumen por tipo de incidencia con total afectado, proporción, gravedad, recomendación, alternativas y decisión guardada. Guardar asigna la regla a todas las filas de ese tipo en la auditoría, sin filtros por ticker/fuente/año. La inspección paginada de filas permanece accesible en ventana aparte y no cambia la decisión global. Se mantiene la simulación separada.
+- Validación ejecutada: compilación sintáctica de backend.py y frontend.py con Python 3.14.7; git diff --check sin errores. No se ejecutó la aplicación gráfica ni pruebas automatizadas; queda pendiente comprobar el render y el flujo interactivo en el equipo del usuario.
+- Archivos: software/frontend.py, DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json y DIARIO_IA.md.
+
+
+## T066 - Verificación de texto en toda la muestra de prueba
+
+- Fecha conocida: 15 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «puedes revisar primero que no sena todo titulales en la muestra completa?»
+- Información utilizada: AGENTS.md, maestro 15.18, CSV de 100.000 registros y auditoría T045.
+- Trabajo: recorrido secuencial de todas las filas de `trabajo/pruebas/T040/primeros_100000.csv`, sin modificar datos; recuento de campos de titular, cuerpo, resúmenes, URL, ticker, fecha y publisher. SHA256 del CSV comparado con la huella fuente del informe T045.
+- Resultado: 100.000 filas; título, URL, ticker, fecha y publisher no vacíos en 100.000; Article y cada uno de los cuatro campos de resumen vacíos en 100.000. La huella coincide con T045, cuyo informe registra 100.000 interpretadas y cero rechazos estructurales. El resultado solo cubre esta muestra inicial y no se extrapola al CSV original de 5,73 GB.
+- Archivos: DIARIO_IA.md, DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json y AGENTS.md. Sin cambios en código o datos.
+
+
+## T067 - Recorrido completo del CSV original
+
+- Fecha conocida: 15 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «revisa el csv original al completo».
+- Información utilizada: AGENTS.md, maestro 15.18, original FNSPID `All_external.csv` en su ruta local content-addressed.
+- Trabajo: recorrido streaming de todo el archivo, sin modificarlo ni guardar productos. Parser CSV estricto, UTF-8 estricto, coma, comillas dobles y conteo de registros con anchura igual a las 11 columnas. Huella SHA256 calculada en el mismo recorrido. Recuento de campos no vacíos para titular, cuerpo, resúmenes, ticker, URL, publisher, author y fecha.
+- Resultado: 5.731.397.037 bytes; SHA256 `5d4c018036bd82ca821da71b7a9c0c7db3289642e0fc6f897ea69f4a0c5135c3`, coincidente con el identificador del archivo; 13.057.514 registros, cero errores de parseo, cero filas vacías y cero anchos irregulares. `Article_title` no vacío en 13.057.513; `Article` en 1.248.312 (9,5601 %); los cuatro resúmenes vacíos en todos; ticker en 3.252.887 (24,9120 %); URL en 13.056.828 (99,9947 %); publisher en 4.026.643 (30,8377 %); author en 1.186.315 (9,0853 %); Date en todos. No equivale a la auditoría P03 completa: no calcula el conjunto de incidencias, duplicados, concentración ni tratamientos, y no crea índice ni DuckDB.
+- Archivos: DIARIO_IA.md, DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json y AGENTS.md. Sin cambios en código ni datos.
+
+
+## T068 - Política y decisiones para ticker ausente
+
+- Fecha conocida: 15 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «perfecto, refleja la decision en los documentos e implementala en el codigo y las spcs tecnicas».
+- Decisión aceptada por el usuario en el contexto de esta petición: proponer empresa usando el titular cuando falte el símbolo, con validación; usar titulares como texto para sentimiento dada la ausencia mayoritaria de cuerpo, manteniendo sin vínculo a precios las noticias cuya empresa no se resuelva.
+- Información utilizada: AGENTS.md, maestro y JSON T067/0.1.48, diario, backend y frontend actuales, y resultados del recorrido completo T067 (13.057.514 filas; Article no vacío en 9,5601 %; cuatro resúmenes vacíos).
+- Trabajo ejecutado: `estrategias_incidencia` ofrece para TICKER_MISSING cuatro opciones globales: proponer empresa desde el titular contra catálogo versionado (recomendada), asignar manualmente con evidencia verificable, conservar para titulares sin join empresarial/de precios, o excluir del panel empresarial preservando la noticia. El simulador clasifica las dos opciones de asignación como pendientes, no como vínculos resueltos. La interfaz muestra nombres específicos por incidencia. Se actualizaron política de identidad, esquema, estado de interfaz y aceptación V60 en el maestro y su representación JSON; se incrementó la versión documental a 0.1.49 y se actualizó la huella de sección 15.
+- Archivos: AGENTS.md, DIARIO_IA.md, DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json, software/backend.py y software/frontend.py.
+- Pendiente/limitación: no existe todavía catálogo histórico de alias, algoritmo de adjudicación, formulario de evidencia, aplicación de asignaciones ni carga DuckDB. No se ejecutó batería de tests ni auditoría adicional de datos.
+
+
+## T069 - Revisión del papel semántico de empresas en titulares
+
+- Fecha conocida: 15 de noviembre de 2026. Herramienta: Codex.
+- Prompts literales de esta conversación:
+  - «como funcionaria la validacion con catalogo versionado?»
+  - «explicame como comprobaria si la mencion en el titular es o no referente a la empresa o la menciona en oposicion a otra?»
+  - «como se revisaria esto, no valdria solo con un diccionario , tendria que usarse un llm para entender la relacion entre las palabras no? registra toda la conversacion en el diario»
+- Contexto y respuestas: se explicó que un catálogo versionado vincula alias con identidad estable y vigencias, pero no determina el papel de la empresa en la noticia; se distinguieron sujeto/actor, contraparte y comparación. El usuario pregunta si basta el diccionario o se requiere LLM. Propuesta técnica: separar detección de menciones de extracción de relaciones; diccionario/catálogo genera candidatos, y reglas, modelo supervisado o LLM pueden proponer papel. No se acordó que LLM sea obligatorio ni método científico aprobado.
+- Propuesta de revisión: etiquetar spans y papeles (sujeto principal, actor/contraparte, comparación/competidor, otro/indeterminado), revisar una muestra estratificada por dos personas con adjudicación, y evaluar precisión/cobertura por clase y desacuerdos. Titulares breves o ambiguos quedan para revisión o sin empresa vinculada. Si se estudia LLM, proponer ejecución local, versionar modelo/prompt/salida/umbral, no confiar en su autoconfianza, y no asignar empresas al panel hasta aprobar y evaluar el protocolo. No enviar titulares a servicios externos.
+- Documentación: se añadieron la propuesta y el caso de aceptación V61 en maestro 15.18, 15.23 y 15.24; JSON técnico actualizado a 0.1.50 con huella de sección 15 recalculada; AGENTS actualizado. No se modificó código ni se implementó extracción semántica.
+- Limitación: no se ha creado muestra adjudicada, no se han contrastado modelos o fuentes externas, y el uso de LLM queda pendiente de decisión metodológica del estudiante.
+
+
+## T070 - Descarga y exploración preliminar de noticias Yahoo Finance
+
+- Fecha conocida: 15 de noviembre de 2026. Herramientas: Codex, Hugging Face API y Python local.
+- Prompt literal: «podemos descargar la de yahoo finance y hacer una exploracion inicial antes de una auditoria seria».
+- Fuente: `luckycat37/financial-news-dataset`, instantánea pública no gated, revisión `6d997eb7c8293502ac3533fe559285531f5c3619` (2025-03-18), basada en artículos publicados en finance.yahoo.com. La tarjeta declara CC BY-NC-SA 4.0/no comercial; se registra solo como afirmación del distribuidor. No se verificaron derechos de los editores originales ni es dictamen legal.
+- Descarga: siete ficheros XZ 2017–2023 y README, 105.919.076 bytes comprimidos. Cada fichero XZ validado contra tamaño y SHA256 LFS de la API antes de publicar. Guardado inmutable bajo `trabajo/originales/c325209462484be9c4acaed9ac82c642d228a1b702ff9ea15feefe8ef669d454/`; el ID de carpeta es SHA256 del inventario de los siete nombres, tamaños y SHA256. Manifiesto local `procedencia.json` conserva commit, URLs, huellas y nota de uso.
+- Exploración: recorrido íntegro de los siete arrays sin materializar el corpus en memoria y sin modificar/descomprimir los originales; informe agregado en `trabajo/descargas/yahoo-finance-exploracion/6d997eb7c8293502ac3533fe559285531f5c3619/exploracion_preliminar.json`. Se contaron 70.974 objetos con título, cuerpo, fecha, URL, idioma, dominio y campo de ticker(s) mencionados en todos. El cuerpo mediano mide 4.323 caracteres. 49 símbolos únicos; 19.702 filas (27,8 %) indican múltiples símbolos. Fechas de publicación parseables, pero las 70.974 no llevan zona horaria. Cero URL exactas repetidas; 758 parejas de titular normalizado y timestamp son candidatas, no duplicados confirmados. Se hallaron 30.726 números no finitos (30.706 NaN en `related_companies`, 20 en campos de precios).
+- Hallazgo de cuadre: documentación del publicador afirma 51.272 artículos, pero arrays contienen 70.974. Exactamente 51.272 filas tienen un solo `mentioned_companies`; 19.702 contienen varios. La coincidencia sugiere que la cifra publicada podría referirse a registros con un único ticker, pero no se confirmó su explicación; no se afirma corrupción.
+- Uso y límites: conservar originales. Una futura copia DuckDB debe convertir no finitos en NULL. Ignorar las predicciones de sentimiento/emoción y las cotizaciones incluidas; `mentioned_companies` no certifica que una empresa sea sujeto del titular y `related_companies` es afinidad industrial, no mención. Fuente única/domain finance.yahoo.com. La exploración no es auditoría P03, no evalúa texto/relaciones, licencia de origen, selección final ni sustitución de FNSPID.
+- Documentación actualizada: maestro (T070, fuente y resultados), especificaciones JSON 0.1.51 con huella de sección 15 y AGENTS. Sin cambios en código ni datos de estudio.
+- Validación efectuada: siete tamaños/SHA256 correctos; los datos completos se recorrieron y el informe se serializó como JSON estricto. Pendiente auditoría formal y aclaración de 51.272 vs 70.974.
+
+
+## T071 - Carpeta de CSV originales y limpieza de artefactos de prueba
+
+- Fecha conocida: 15 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «crea una carpeta especifica para guardar los csv originales, borra las pruebas y demas trabajemos con los archivos imprescindibles.eliminemos verbose de archivos».
+- Decisión operativa interpretada: mantener originales de estudio y documentación de seguimiento; quitar muestras, cachés y productos de auditorías piloto regenerables. Conservar por separado evidencia mínima de procedencia que aún referencia al CSV fuente.
+- Trabajo: movido el directorio content-addressed FNSPID completo a `trabajo/csv_originales/5d4c018036bd82ca821da71b7a9c0c7db3289642e0fc6f897ea69f4a0c5135c3/`, preservando `All_external.csv` y `procedencia.json`. `trabajo/originales/` conserva los originales Yahoo XZ/JSON. Backend publica archivos `.csv` en `csv_originales`; frontend actualiza la ruta FNSPID, elimina accesos a muestras y botones de pilotos inexistentes, conserva selección manual para muestras futuras. El fallback de procedencia muestral apunta a la nueva ruta.
+- Limpieza: eliminados `trabajo/pruebas/T040` (2 CSV derivados, ~24,8 MB más metadatos), las salidas de auditoría/piloto de `output/runs` (aprox. 1,14 GB), y `.ruff_cache`. Se conservaron `output/runs/.gitkeep` y el manifiesto de adquisición `56df4ab0d4134b20a805e33b64a388c6`, citado desde el manifiesto del CSV. Se mantuvo el informe agregado de exploración Yahoo, los originales, bibliografía y documentos de proyecto. No se compactó el diario histórico: las reglas del proyecto exigen su carácter acumulativo.
+- Documentación actualizada: rutas e inventario en maestro/JSON, estado T071 en AGENTS y diario. JSON técnico 0.1.52 con huella de la sección 15.
+- Validación: sintaxis Python compilada; rutas viejas de muestras/pilotos buscadas en el frontend; SHA256 del CSV tras moverlo volvió a coincidir (`5d4c018036bd82ca821da71b7a9c0c7db3289642e0fc6f897ea69f4a0c5135c3`, 5.731.397.037 bytes). No se ejecutaron pruebas de software. Próximo paso para cualquier prueba: recrear una muestra y auditoría.
+
+
+## T072 - Selector nativo directo para CSV
+
+- Fecha conocida: 15 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «para selecionar que se abra una ventana de seleccion de archivos y se seleccionan manualmente».
+- Trabajo: el botón «Seleccionar CSV…» abre directamente `filedialog.askopenfilename`, con filtro CSV y sin pantalla intermedia de categorías. Se inicia en `trabajo/csv_originales` si existe. Al cancelar, no cambia el registro. FNSPID reconocido precarga mapeo y alcance completo; cualquier otro archivo se propone como muestra, con configuración genérica revisable y alcance ajustable.
+- Archivos: `software/frontend.py`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json` (0.1.53), `AGENTS.md` y este diario.
+- Validación inicial: compilación sintáctica del frontend, diff sin errores y huella de sección 15 sincronizada. La GUI se verificó después en T073.
+
+
+## T073 - Instalación del entorno y verificación interactiva del frontend
+
+- Fecha conocida: 15 de noviembre de 2026. Herramientas: Codex, `uv` y automatización de interfaz de Windows.
+- Prompt literal: «instala lo que necesites y chequealo».
+- Información utilizada: AGENTS.md, maestro y especificaciones T072/0.1.53, código actual de `software/frontend.py` y original FNSPID local.
+- Trabajo: al inicio solo estaba disponible Python 3.11 y faltaba `customtkinter`. `uv run software/frontend.py` no pudo alcanzar PyPI desde el entorno restringido; con la autorización expresa del usuario se ejecutó con permisos de instalación y arrancó con CPython 3.14.7 y tres paquetes instalados en el entorno de `uv`. Se abrió la GUI real.
+- Verificación visual: la ventana principal arranca y muestra las pestañas de la aplicación. «Seleccionar CSV…» abre el diálogo nativo en `trabajo/csv_originales/` con filtro CSV. Se eligió el FNSPID completo; la pantalla lo identificó como «Archivo completo», cargó la ruta correcta, UTF-8, coma, comillas dobles, cabecera, formato de fecha y mapeo de Date/Article_title/Stock_symbol/Publisher/Article. Al volver a abrir el selector y cancelar, la ruta y el mapeo existentes se conservaron.
+- Alcance: no se inspeccionó ni auditó el archivo de 5,73 GB; no se ejecutó la auditoría. La instancia abierta por esta intervención se cerró. Sin cambios de código ni de datos.
+- Archivos de seguimiento: DIARIO_IA.md, DOCUMENTO_MAESTRO.md, ESPECIFICACIONES_TECNICAS.json y AGENTS.md. Especificaciones 0.1.54; huella de sección 15 recalculada.
+
+
+## T074 - Reorganización plana de datos y conversión Yahoo a CSV
+
+- Fecha conocida: 15 de noviembre de 2026. Herramienta: Codex.
+- Prompt literal: «podemos simplificar y descomprimir todos los csv en una carpeta que se llame datos y borrar el resto, simplifiquemos la jerarquia de archivos que es una locura.los des csv en una carpeta llamada datos y ya esta».
+- Decisión expresa del usuario: convertir a CSV los siete archivos Yahoo, que eran JSON comprimidos en XZ. Los campos lista/objeto se conservarían serializados como JSON en sus celdas.
+- Información utilizada: AGENTS.md, maestro y especificaciones T073/0.1.54; manifiestos locales T067/T070/T071; los siete XZ Yahoo, su README y exploración; original FNSPID y manifiesto de adquisición.
+- Conversión ejecutada antes de retirar los XZ: comprobados los siete tamaños y SHA256 de entrada contra `procedencia.json`; exportado un CSV por año a `datos/` con unión de 169 columnas. Listas/diccionarios serializados como JSON válido; 30.726 valores NaN/infinito normalizados a null. Se verificaron las 70.974 filas por año frente al informe de exploración y se releyó cada CSV con parser estricto comprobando cabecera y 169 campos por fila.
+- Organización: FNSPID movido sin transformación a `datos/All_external.csv`; huella posterior al movimiento `5d4c018036bd82ca821da71b7a9c0c7db3289642e0fc6f897ea69f4a0c5135c3`, 5.731.397.037 bytes. Procedencia FNSPID, inventario/hash de XZ Yahoo, huellas de CSV derivados y el informe de exploración quedaron directamente en `datos/`. Eliminada la jerarquía `trabajo/` tras completar la conversión y mover los documentos necesarios; se conserva el manifiesto de adquisición FNSPID en `output/runs/` como historial.
+- Código: `backend.DATA_DIR` apunta a `datos/`; FNSPID se reconoce por su ruta plana. Las descargas CSV se publican directamente en `datos/`, con sufijo hash si el mismo nombre ya existe con distinto contenido. La raíz operativa predeterminada pasa a `output/` para staging y manifiestos.
+- Archivos modificados: `.gitignore`, `software/backend.py`, `software/frontend.py`, `AGENTS.md`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json`, este diario y los archivos de datos bajo `datos/`. `datos/` se excluye de Git para evitar añadir accidentalmente CSV de varios GB. Especificaciones 0.1.55; huella SHA256 de la sección 15 recalculada.
+- Límite: la conversión no es auditoría P03 ni validación de licencia de los artículos Yahoo; no se ejecutaron auditorías ni se añadieron pruebas.
+
+## T075 - Auditoría P03 del original FNSPID
+
+- Fecha conocida: 15 de noviembre de 2026. Herramienta: Codex y Python local.
+- Prompt literal: «adelante con P tres.»
+- Fuentes: maestro 15.17–15.19, diario T067/T074 y `datos/All_external.csv`.
+- Validación previa: suite interna de auditoría superada. Configuración de lectura según el mapeo FNSPID de la aplicación, UTF-8, coma, comillas dobles, fecha con zona, semilla 42 y alcance completo.
+- Ejecución: `output/runs/T075-fnspid-completo/`. En curso. No se fijaron umbrales de longitud/volumen ni se declararon ventanas de cobertura sin referencia.
+
+- Aclaración del usuario durante la ejecución: «Aunque no esté el ticker, podemos usar el nombre de la empresa.» Es coherente con T068/T069: el nombre permite proponer una empresa; se conserva el ticker original ausente y el cruce bursátil exige comprobar identidad, papel en el titular y vigencia del símbolo. La auditoría en curso mantiene los faltantes originales y no aplica asignaciones.
+
+
+## T076 - Inferencia de ticker y sentimiento por empresa
+
+- Petición literal: «descuerdo, registra que lo hacemos asi. el problema es cuando se menciona otra empresa de pasada o como saber si esta hablando bien o mal de la empresa de la que hemos convertido el ticker»
+- Se interpretó «descuerdo», junto con «registra que lo hacemos asi», como aceptación de la regla global de la respuesta anterior. Se registró en el maestro y en las especificaciones 0.1.56.
+- Propuesta de la IA: anotar papel y sentimiento por empresa con evidencia textual, distinguiendo mención incidental, neutral e indeterminado. Evaluar el LLM local frente a una muestra anotada manualmente antes de automatizar los casos ambiguos.
+- Intervención documental con Codex y PowerShell/Python. Se consultaron AGENTS, maestro, diario, especificaciones y Git. JSON validado y huella SHA256 de la sección 15 recalculada. Implementación y evaluación pendientes.
+
+## T077 - Desambiguación de empresa en auditoría con llama.cpp
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «registralo en la documentacion y implementalo. que se ejecute con llama.ccp».
+- Decisión: un único Qwen3-1.7B para resolver referencias ambiguas a empresa en Auditoría. Se interpretó «llama.ccp» como llama.cpp. Se mantuvo la regla de catálogo y vigencia de T076.
+- Con Codex, PowerShell y Python se consultaron AGENTS, maestro, diario, especificaciones y Git, así como las fuentes oficiales de llama.cpp y Qwen GGUF. En backend.py se incorporó la mitigación al borrador, la generación de candidatas y la consulta local al servidor. frontend.py muestra la opción y las propuestas en Impacto. La simulación escribe un JSONL con trazabilidad por fila.
+- Maestro y especificaciones 0.1.57 sincronizados con la huella de la sección 15. Se comprobó disponibilidad local: no se encontró llama-server ni pesos GGUF en datos/output. WinGet no pudo arrancar en el entorno de ejecución y la consulta a la API de GitHub desde PowerShell no resolvió el host. Pendientes el catálogo histórico operativo, los pesos y la verificación de inferencia real.
+- Comprobaciones locales: ambos módulos compilan, el JSON de especificaciones se lee y su huella coincide con el maestro. Con cuatro filas sintéticas y una respuesta de servidor simulada se obtuvieron dos propuestas, dos casos pendientes y una única consulta al modelo. Se verificó la huella del JSONL generado.
+
+## T078 - Arranque automático de Qwen3 al cargar el CSV
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «puedes incluir el llm dentro del codigo del proyecto para que arranque cuando se cargue el  .csv como parte de el tratamiento de datos anterior a duckdb».
+- Se consultaron AGENTS, Git, maestro, diario, especificaciones y el código de carga y mitigación. Con Codex y PowerShell/Python se integró el ciclo del servidor en backend.py y frontend.py. La ventana lo inicia al seleccionar el CSV, lo reutiliza en Impacto y lo detiene al cerrar. Para el backend independiente, el proceso se abre solo al primer caso ambiguo y se cierra al finalizar.
+- Se excluyó `output/modelo/` de Git. Maestro, AGENTS y especificaciones 0.1.58 actualizados. No se encontraron llama.cpp en PATH ni el GGUF en la ruta local. Siguen pendientes la inferencia real y la aplicación a DuckDB.
+- Comprobación con proceso simulado y respuesta de salud simulada: el arranque se ejecuta una vez, reutiliza la sesión y detiene el proceso una sola vez. Ambos módulos compilan y la huella de la sección 15 coincide con las especificaciones.
+
+## T079 - Comprobación real de Qwen3 con llama.cpp
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «puedes comprobar si funciona?».
+- Herramientas: Codex, PowerShell, curl y Python. Se consultaron AGENTS, Git, maestro, especificaciones y los repositorios oficiales de Qwen y llama.cpp. La ejecución restringida bloqueó DNS y HTTP de bucle local (WinError 10013). La ejecución autorizada descargó llama.cpp b12416 CPU x64 portátil y Qwen3-1.7B-Q8_0.gguf (1.834.426.016 bytes) en output/modelo/. La ruta oficial Q4_K_M daba 404. Se corrigió la ruta de pesos en backend.py.
+- Prueba real de la función de propuestas con índice y catálogo sintéticos: 6 filas examinadas, 4 consultas, 5 propuestas y 1 pendiente. Se comprobó la huella del JSONL. Dos propuestas eran incorrectas: una fuente elegida como protagonista y un titular con dos protagonistas etiquetado con una sola.
+- Se ajustó el prompt con ejemplos de atribución y abstención. En 8 consultas reales directas al backend con identificadores del catálogo sintético, se obtuvieron 7 resultados esperados, incluidos los dos fallos iniciales. Una mención incidental de Apple siguió aceptándose. Se descartó un ajuste posterior que empeoraba el comportamiento observado. Evaluación diagnóstica, con ejemplos reutilizados durante la revisión. Quedan pendientes un catálogo histórico operativo y la evaluación sobre titulares reales anotados.
+- Maestro y especificaciones 0.1.59 sincronizados. Los pesos y ejecutables locales están excluidos de Git.
+
+## T080 - Piloto de desambiguación con titulares reales de FNSPID
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «puedes coger una muestra de datos reales?».
+- Herramientas: Codex, PowerShell, Python con csv, backend de desambiguación y llama.cpp b12416 CPU con Qwen3-1.7B Q8_0. Se consultaron AGENTS, Git, diario, maestro y especificaciones. Se localizaron titulares con varias empresas y se seleccionaron 12 entre los primeros 6.947 registros de datos de All_external.csv.
+- Codex indicó las candidatas y la expectativa antes de inferir, leyendo el titular. El símbolo original se conservó como información contextual. Quedaron registrados ordinal, fecha, titular, candidatas, expectativa, propuesta, evidencia, semilla y huella del prompt en output/runs/T080-muestra-real/resultado.json.
+- Resultado comprobado en el JSON: 9 de 12 coincidieron. En las filas 3708 y 6703, el modelo eligió una empresa en un titular colectivo. En la 5468 eligió Microsoft en vez de Applied Optoelectronics. Clasificación diagnóstica de la IA en muestra dirigida, sin adjudicación humana. Pendientes el catálogo histórico, el recorrido íntegro y la validación de carga a DuckDB.
+- Se actualizaron maestro y especificaciones 0.1.60 con huella de sección 15 recalculada. Sin cambios en el modelo ni en el código.
+
+## T081 - Línea base de desambiguación sobre 1.000 titulares reales
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «Podemos usar una muestra de 1000 noticias para establecer despues una linea base de aciertos. luego lo compruebas tu y sacamos la estadistica».
+- Diseño: muestra dirigida de titulares únicos de FNSPID con varias candidatas. Cuatro estratos lingüísticos: atribución de analista, coparticipación, listado colectivo y contraste. Conservar ausencias reales y complementar con tickers enmascarados. La expectativa inicial procede de reglas de selección, con comprobación manual de una submuestra. El ticker original se conserva para trazabilidad y no se usa como etiqueta.
+- Ejecución en curso. Se consultaron AGENTS, Git, diario y maestro. Se verificó el dispositivo Vulkan de la RTX 5070 Ti con llama.cpp b12416. El primer recorrido estricto leyó 13.057.514 registros y encontró 305 candidatos únicos con ticker vacío antes de los filtros finales de calidad de la referencia.
+
+- Selección completada: 302 titulares elegibles con hueco real después de los filtros y 698 con símbolo original oculto al modelo. El primer intento de completar 250 por estrato no fue viable por escasez de coparticipación y listado. Se cubrieron las cuotas posibles y el resto se sorteó entre los candidatos sobrantes. No hubo duplicados por titular normalizado. Se conservaron ordinal, fecha, candidatas, expectativa, símbolo de origen si existía y semilla 42 en muestra.json. La referencia se deriva de los patrones lingüísticos. Se leyeron 64 ejemplos con semilla 8102 (ocho por cruce de estrato y estado del ticker) antes de consultar sus predicciones, con 64 coincidencias entre expectativa por lectura de Codex y por patrón. Se señaló un caso de nombres de mercados capturados por el repertorio de alias, cuya expectativa era abstenerse.
+- Ejecución: Qwen3-1.7B Q8_0, llama.cpp b12416 Vulkan x64 en RTX 5070 Ti, 24 solicitudes paralelas, semilla 42, temperatura cero y prompt T079. Se completaron 1.000 consultas sin errores de transporte. Se guardaron predicciones por fila, huellas y parámetros. Las consultas tardaron 43,8 s en la prueba, excluido el arranque. No se cambió el código del proyecto.
+- Resultado comprobado contra el CSV y JSON: 657/1.000 coincidencias, 187/302 sin ticker de origen, 470/698 con ticker oculto, 41/64 en la submuestra revisada. De 772 propuestas, 504 coincidieron con la empresa esperada. De 383 abstenciones esperadas, 153 se respetaron. Desglose de fallos: 230 asignaciones forzadas, 75 empresas omitidas y 38 empresas equivocadas. No se usó el ticker original como referencia semántica. La muestra es dirigida y la revisión de referencia no es una adjudicación independiente. Los resultados se limitan a esta línea base del desambiguador con candidatas proporcionadas.
+- Artefactos en output/runs/T081-linea-base-1000/: muestra.json, revisión, predicciones, resultados.csv y estadistica.json, más metadatos de ejecución. Maestro y especificaciones 0.1.61 sincronizados. Verificadas cardinalidad, unicidad, suma de aciertos, asignaciones forzadas y coincidencia de las huellas de la muestra entre ejecución y selección de revisión.
+
+## T082 - Estimación de derivación a Qwen con 1.000 titulares aleatorios
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «Eso es. Puedes hacerlo con una muestra de mil titulares».
+- Codex, PowerShell, curl y Python. Leídos AGENTS, Git, maestro y diario. Se seleccionaron 1.000 ordinales uniformemente sin reemplazo del FNSPID y se extrajeron por lectura CSV estricta. Semilla 42. Sin filtro por ticker ni deduplicación de titulares. El ticker original se conserva en el artefacto y no entra en el filtro.
+- Prototipo con dos diccionarios de nombres y cuatro reglas de papel: compañía y acción, sujeto compartido, fuente que califica a la empresa y protagonista frente a contraste. Con nombres T081 (88 alias): 62 a Qwen, 4 a reglas, 934 sin candidata. Con extensión SEC (14.344 alias): 163 a Qwen, 17 a reglas, 820 sin candidata. Intervalo Wilson del flujo ampliado: 14,1–18,7 % respecto a filas del CSV, condicionado al filtro. Los nombres de la SEC proceden de su lista de emisores, no de una reconstrucción histórica.
+- Se inspeccionaron 42 titulares seleccionados por vía (20 sin candidata, 12 a Qwen, 10 a regla; semilla 8201). En nueve casos sin candidata se identificaron empresas o relaciones empresariales expresas ausentes del diccionario. Entre los derivados, «Opera» en contexto artístico fue una coincidencia accidental. En las reglas, «Citi Raises Estimates On Rowan» atribuiría el protagonismo a Citi aunque Citi es la fuente. Revisión exploratoria de Codex.
+- Artefactos en output/runs/T082-derivacion-qwen/. Verificadas las 1.000 filas únicas por ordinal y las cifras de derivación. Maestro y especificaciones 0.1.62 sincronizados. No se ejecutó Qwen en esta intervención y no se cambió el código operativo.
+
+## T083 - Política de mitigación y revisión de vínculos empresariales
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «registralo».
+- Con Codex, PowerShell y Python se consultaron AGENTS, Git, maestro, diario, especificaciones y los resultados T081/T082. Quedó acordado usar Qwen para proponer la empresa en casos ambiguos, validar su papel antes de traducirla a ticker, y conservar los casos pendientes fuera del panel empresarial si se exige una sola protagonista. Se documentó el recuento de exclusiones por año y fuente.
+- Pendiente evaluar los 163 titulares derivados en T082 con referencias fijadas previamente. Medir precisión de asignaciones aceptadas, cobertura utilizable y asignaciones forzadas. No hubo cambios de código, inferencia ni carga en DuckDB.
+- Maestro 15.23 y JSON 0.1.63 actualizados. Validada la lectura del JSON y recalculada la huella SHA256 de la sección 15.
+
+## T084 - Aciertos de Qwen en los 163 titulares derivados
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «de los 163 revisa cuantos acerto qwen».
+- Se consultaron AGENTS, Git, maestro, diario, especificaciones y los resultados de T082. Codex fijó por lectura directa 163 referencias antes de inferir. La lista de candidatas se reconstruyó a partir de T082. Se usó el prompt y validación del backend, con Qwen3-1.7B Q8_0, llama.cpp b12416 Vulkan y RTX 5070 Ti, semilla 42. El ticker original no se usó como referencia ni se envió al modelo.
+- Resultado: 104/163 coincidencias, de las que 73 fueron asignaciones y 31 abstenciones. De 120 propuestas, 47 fueron incorrectas: 21 donde no había protagonista única y 26 donde faltaba la candidata correcta. Cuando la protagonista estaba disponible (85), acertó 73 y dejó 12 pendientes.
+- Artefactos: output/runs/T084-validacion-qwen-163/referencia.json, resultados.json y estadistica.json. Comprobadas cardinalidad, unicidad por ordinal, suma de aciertos y huella de la referencia. Maestro y especificaciones 0.1.64 sincronizados. Evaluación diagnóstica de Codex, sin adjudicación humana. Sin cambios de código.
+
+## T085 - Consolidación del tratamiento de titulares antes de DuckDB
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «Genial, ¿puedes registrar todas estas decisiones sobre el manejo de datos en el documento maestro y en el diario de IA».
+- Con Codex, PowerShell y Python se consultaron AGENTS, Git, maestro, especificaciones y las entradas T081–T084. Se consolidó en la sección 15.23 la política acordada: conservar el titular y su procedencia, resolver el papel de la empresa con independencia del ticker, usar un solo Qwen local como mitigación global para casos dudosos, revisar sus propuestas y traducir la identidad validada a ticker mediante catálogo histórico.
+- Se documentó la conservación en DuckDB de noticias con vínculo pendiente, su exclusión del panel que exige una empresa única y el desglose de exclusiones por año y fuente. Se integraron los resultados diagnósticos T081, T082 y T084 y sus límites.
+- Estado verificado en el código: la opción disponible pertenece a ticker ausente y la salida es una propuesta de Impacto. Pendientes la extensión a titulares con ticker, el catálogo histórico operativo y la aplicación a DuckDB. Intervención documental. Especificaciones 0.1.65, JSON y huella SHA256 de la sección 15 comprobados.
+
+## T086 - Revisión del proyecto según prácticas de análisis de datos
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «Analiza otra vez el proyecto siguiendo las mejores prácticas en análisis de datos».
+- Revisión de solo lectura con Codex y PowerShell/Python. Consultados AGENTS, Git, maestro, diario y especificaciones, el backend de propuestas y confirmación, y los artefactos T075, T082 y T084. T075 conserva estado running y no lista salidas. No se encontró catálogo operativo en datos/catalogo_empresas.json ni bases DuckDB bajo output/.
+- Hallazgos: el software limita la mitigación a TICKER_MISSING aunque la política vigente exige evaluar el papel con independencia del ticker. Confirmar el plan vuelve a simular y puede repetir inferencia. T082 registra 820/1.000 sin candidata con su repertorio ampliado. En T084 fueron correctas 73/120 propuestas y hubo 47 asignaciones cuando procedía abstenerse. Estas cifras no validan cobertura histórica ni aceptación automática. El resumen inicial del maestro aún está encabezado por T074 y debe leerse junto con las notas posteriores.
+- Recomendaciones presentadas, pendientes de aceptación e implementación: fijar universo y periodo, cerrar identidad y disponibilidad temporal, publicar una revisión pequeña en DuckDB con trazabilidad y exclusiones, y validar con evaluadores independientes antes de ampliar volumen. Controlar republicaciones, sesgo por cobertura y supervivencia, y dependencia de horizontes solapados. No se cambió código ni especificación, ni se ejecutaron auditorías, inferencia o pruebas.
+
+## T087 - Alineación de auditoría y política empresarial
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «arregla todos los errores primero, codigo y politica han de coincidir». Restricción posterior: «No hagas ningún tipo de publicación piloto.»
+- Con Codex, PowerShell y Python se revisaron AGENTS, Git, maestro, especificaciones, T085, T086 y el código. Se añadió la incidencia transversal COMPANY_ROLE_UNVERIFIED a auditorías nuevas, se movió allí Qwen, se conservaron los borradores antiguos y se exigió reauditar para la acción antigua. Se independizó la propuesta de entidad de la resolución de fecha y cotización. Se retiraron raises/cuts de la regla directa por el contraejemplo Citi/Rowan.
+- Confirmar plan verifica el artefacto conservado, el borrador y las huellas sin volver a simular. El plan referencia los artefactos verificados y no supone aprobación de los vínculos por fila.
+- Antes de recibir la restricción terminó una prueba con una base DuckDB temporal de tres filas sintéticas eliminada automáticamente. Se retiraron el comando, la función de publicación y la dependencia añadida en ese intento. No se publicó una base del proyecto.
+- Comprobación final sin publicación: CSV sintético con tres filas, con y sin ticker, una consulta Qwen simulada, confirmación sin nueva simulación y rechazo al alterar la propuesta. Frontend compila. Maestro y especificaciones 0.1.66 sincronizados. Pendientes catálogo histórico operativo y finalización de la auditoría completa. Se conserva el manifiesto inconcluso T075 como evidencia histórica.
+
+## T088 - Auditoría integral de FNSPID con el pipeline vigente
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «Vale, vamos a hacer la auditoría usando el primer dataset. Vamos a comprobar que funciona el pipeline de extremo a extremo.»
+- Se consultaron AGENTS, Git, maestro, diario, especificaciones, la ejecución T075 y la CLI vigente. Auditoría UTF-8, separador coma, mapeo FNSPID confirmado, fecha con zona explícita y semilla 42. Sin ventanas de cobertura ni umbrales de extremos declarados. El alcance es la auditoría, previa a DuckDB.
+- Comprobación previa con los primeros 5.000 registros reales y huella del original consignada: 5.000 delimitados e interpretados, 0 rechazados y 20.227 incidencias. Se comprobó que el informe marca alcance muestral y que produjo índice, informe, muestras y desgloses.
+- Ejecución completa iniciada en output/runs/T088-fnspid-completo/ con el mismo mapeo y semilla. Finalizada con código 0 y estado succeeded.
+
+- Resultado completo: 13.057.514 delimitados e interpretados, 0 rechazados, 15.421 copias exactas, 3.557.586 candidatas por repetición del titular y 4.455.866 medianoches ambiguas. Se registraron 45.954.777 incidencias solapadas, incluida la revisión empresarial de todo titular presente. Los intervalos observados de cobertura son provisionales. Sin catálogo histórico, Qwen ni DuckDB en esta intervención.
+- Pasó la suite interna auditoria. Se reabrió el manifiesto, se verificó el cuadre y el SHA256 de los cinco productos. Se sincronizaron maestro y especificaciones 0.1.67. La pasada completa duró 2 h 17 min 25 s según el manifiesto. Sin cambios de código. Pendiente revisar la calidad y cerrar el plan de tratamiento.
+- Verificación final adicional: la consulta paginada de COMPANY_ROLE_UNVERIFIED coincide con el recuento del informe. La suma de registros de desgloses.csv coincide con las 13.057.514 filas interpretadas.
+- Ampliación documental solicitada al cierre: «registra todo en documentacion». Contrastados maestro, diario, especificaciones, manifiesto e informe. Se incorporó el inventario de los cinco productos, su validación, la distinción entre filas e incidencias y los límites para cobertura, fuente e identidad. Se dejó explícito que Yahoo se auditará por separado y que el siguiente paso es revisar incidencias y confirmar el plan. Especificaciones 0.1.68 y huella de la sección 15 verificadas. Sin nueva ejecución ni cambios de código.
+
+## T089 - Diagnóstico de lentitud en Impacto
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «se ha quedado congelada».
+- Con Codex, PowerShell y Python se consultaron Git, AGENTS, maestro, diario, especificaciones, configuración del borrador T088 y el backend. El borrador conserva cuatro decisiones. Se localizó repetición de consultas de incidencias en Impacto y ausencia de avance periódico durante las consultas largas.
+- Backend materializa el efecto por fila en SQLite temporal, lo reutiliza y muestra tiempo transcurrido por etapa. Se salta el recuento de rechazos si el informe declara cero. Una prueba sintética con tres filas y dos reglas devolvió tres interpretadas, una consolidada y dos conservadas. No se midió la simulación completa con el índice de FNSPID. Maestro y especificaciones 0.1.69 sincronizados.
+
+## T090 - Etiqueta de la opción de duplicados exactos
+
+- Fecha: 15 de noviembre de 2026. Petición literal: «pon borrar duplicados que es mas sencillo».
+- Con Codex y Python se consultaron AGENTS, Git, maestro, diario y especificaciones. En frontend.py se cambió la etiqueta de deduplicate_exact a «Borrar duplicados». Se mantiene el significado de exclusión de copias adicionales de la muestra analítica. Maestro y especificaciones 0.1.70 sincronizados y huella verificada.
+
+## T091 - Barra de auditoría y registro de operaciones
+
+- Fecha: 15 de noviembre de 2026. Peticiones literales: «podemos poner una barra de progreso para la auditoria?» y «seria estupendo en vez de los datos en crudo un log con las operaciones que se hacen».
+- Con Codex, PowerShell y Python se consultaron Git, AGENTS, diario, maestro, especificaciones y ambos módulos. El backend comunica bytes aproximados y etapas de auditoría. El frontend muestra avance durante lectura y animación en etapas sin porcentaje. Archivo muestra un registro de operaciones y un resumen de inspección.
+- Compilación de ambos módulos, JSON y huella de la sección 15 comprobados. Especificaciones 0.1.71. Sin nueva auditoría completa ni comprobación visual de la ventana.
+
+## T092 - Alcance de revisión y derivación a Qwen
+
+- Fecha: 16 de noviembre de 2026. Petición literal: «A ver, el problema es que si en el titular se menciona una sola empresa, la noticia va de esa empresa. Entonces sí se puede deducir el sentimiento para esa empresa. No hay nada que desambiguar. El problema es cuando se mencionan más empresas, que entonces hay que leer el contexto, contexto, contexto, para saber si esa empresa es a la que hay que atribuirle el sentimiento o no. Pero no entiendo por qué marca el 100%. Creo que eso es un error. Insisto.»
+- Con Codex, PowerShell y Python se consultaron AGENTS, Git, maestro, diario, especificaciones y el enrutamiento. Se separó el alcance de revisión del recuento de candidatas. Una candidata se propone directamente y Qwen queda reservado para varias. Está presente llama.cpp con los pesos Qwen y falta el catálogo operativo.
+- Compilación y huella documental comprobadas. Especificaciones 0.1.72. No se recalcularon los resultados completos.
+
+## T093 - Catálogo operativo y detección de varias empresas
+
+- Fecha: 16 de noviembre de 2026. Petición literal: «Arregla todo para que el diccionario pueda reconocer las empresas, a qué se refieren, pueda sacar el ticker y también que en el caso de que el titular pues aparezca una sola empresa, pues esa noticia se refiera a esa empresa. No hay nada que desambiguar. El problema es cuando aparezcan dos o más empresas. Eso tiene que detectarlo el motor con el diccionario. Entonces implementalo ya.»
+- Se consultaron Git, AGENTS, maestro, diario, especificaciones y la instantánea SEC de T082. Se creó datos/catalogo_empresas.json con 7.965 entidades, 13.329 alias y tres cotizaciones de 2020 referidas a formularios SEC. SHA256 08f5495eccf77430753a696c975f21f0f6bd5b9304c85b634f142cc760870ba1. El motor prioriza el nombre más largo y distingue símbolo SEC de cotización histórica. Impacto muestra símbolos SEC de referencia para los ejemplos sin ticker histórico.
+- Comprobación con cinco titulares sintéticos y Qwen real local: 1 sin candidata, 3 con una y 1 con varias, con una sola consulta al modelo. Apple resolvió AAPL, Google mantuvo ticker histórico pendiente y Apple Hospitality REIT se identificó independientemente. La primera comprobación tenía una expectativa incompleta de símbolos de Alphabet. Se corrigió la comprobación a partir del inventario SEC y pasó. Compilación y huella documental verificadas. Especificaciones 0.1.73. Pendiente ampliar la cobertura histórica y medirla en FNSPID. Sin auditoría completa nueva ni DuckDB.
+
+## T094 - Ampliación de la cobertura histórica de símbolos
+
+- Fecha: 16 de noviembre de 2026. Petición literal: «La identificación de las empresas tiene que ser automática. Y la cobertura histórica de los tickers debería ser total. Haz lo que tengas que hacer para que se identifiquen los, las empresas con sus tickers».
+- Se consultaron AGENTS, Git, maestro, diario, catálogo, SEC, Nasdaq y fuentes de históricos. Se descargó el historial público lawcal/sp500-components-history a datos/catalogo_sp500_hist.csv. Se incorporaron 1.006 intervalos de 899 emisores, además de las tres entradas previas. Se conservaron procedencia y huellas. El historial de pertenencia no documenta periodos fuera del índice. Se documentó el cambio FB a META con Nasdaq y SEC. SHA256 del catálogo: 6e3b670c6d10a0dbf9b20eb6eff3643e63cd50fc476a67255fdddfa535454ab2.
+- Backend resuelve automáticamente un símbolo fechado único, acepta símbolo explícito para distinguir clases vigentes del mismo emisor y tolera mercado desconocido sin inventarlo. Se verificaron ambas fechas límite de FB/META, clase explícita de Alphabet, abstención con clases sin aclarar, Monsanto y Apple.
+- Aplicado a la muestra de 1.000 filas T082 sin inferencia ni ticker original: 874 sin candidata, 104 con una y 22 con varias; 64 con ticker histórico resuelto directamente. No se ha medido cobertura total ni exactitud de los 64. Falta incorporar una fuente de referencia histórica más amplia que incluya emisores pequeños y bajas fuera del S&P 500. Especificaciones 0.1.74 y huella verificadas. Sin publicación ni nueva auditoría completa.
+
+## T095 - Mitigación global de empresa y ticker
+
+- Fecha: 16 de noviembre de 2026. Petición literal: «no, implementalo como mitigacion».
+- Con Codex y Python se consultaron Git, AGENTS, maestro, diario, especificaciones y la conexión entre Decisiones e Impacto. Se hizo explícito el nombre de la opción en frontend.py y su alcance en backend.py; conserva la clave interna para los borradores. El motor existente es el que ejecuta la mitigación. Ambos módulos compilan, JSON y huella comprobados. Especificaciones 0.1.75. No se ejecutó el flujo completo en esta intervención.
+
+## T096 - Ejecución de la normalización desde Impacto
+
+- Fecha: 16 de noviembre de 2026. Petición literal: «tiene que existir tambien un boton para ejecutar la normalizacion de datos antes de duckdb y que se ejecuten las decisiones tomadas despues de valorar el impacto».
+- Con Codex, PowerShell y Python se consultaron AGENTS, Git, maestro, diario, especificaciones y código de simulación y confirmación. Se añadió el botón en frontend.py y su operación en backend.py, con comprobación del borrador vigente, exclusiones de copias exactas, marcas, limpieza HTML, exclusiones por alcance y conservación de decisiones pendientes. No ejecuta DuckDB.
+- Prueba temporal con tres filas sintéticas: dos filas normalizadas, una copia separada con representante, limpieza HTML, marca de cuerpo ausente, original conservado y rechazo de un impacto obsoleto. Frontend compilado. Especificaciones 0.1.76 y huella verificadas. No se ejecutó la normalización del original completo ni se comprobó la ventana visualmente.
+
+## T097 - Revisión integral del proyecto
+
+- Fecha: 16 de noviembre de 2026. Herramienta: OpenCode (LongCat 2.5 Free), con PowerShell y Python 3.11.9 local.
+- Petición literal: «puedes revisar el proyecto».
+- Información utilizada: AGENTS.md, DOCUMENTO_MAESTRO.md, DIARIO_IA.md, ESPECIFICACIONES_TECNICAS.json, software/backend.py, software/frontend.py, `datos/procedencia.json`, `datos/catalogo_empresas.json`, manifiestos y productos de `output/runs/`, y el estado de Git.
+- Acciones de solo lectura: estado de Git y diff; compilación de ambos módulos con `py_compile`; ejecución de las suites internas `contratos`, `auditoria`, `fuente` e `integracion`; reproducción de la huella SHA256 de la sección 15; hashes de los ocho CSV y del catálogo; verificación de los productos ligeros de T088 y de la ejecución `ff71642ad1af493c9cc7821301de684a`; inspección de manifiestos; lectura dirigida del backend (adquisición, publicación, mitigación, simulación, confirmación y normalización) y del frontend (ciclo de llama.cpp y botón de normalización). No se modificó código ni datos; únicamente se añade esta entrada.
+- Comprobaciones ejecutadas:
+  - Git: último commit `557d880` (T040, 14 de noviembre de 2026); siete archivos modificados y `.agents/` sin versionar. El trabajo T041–T097 está sin commitear: 2.142 inserciones en código y 893 en documentación. `git diff --check` sin errores.
+  - `py_compile` correcto en `backend.py` y `frontend.py`. Suites: `contratos` OK; `auditoria` OK; `fuente` FALLA de forma determinista; `integracion` es un placeholder documentado como tarea P12.
+  - La huella de la sección 15 del maestro coincide con el JSON (`a5e34e2f…`), reproducida con la convención vigente desde T006 (del encabezado `## 15` hasta el final del archivo, que incluye «Biblioteca local de artículos»).
+  - Los ocho CSV de `datos/` y el catálogo coinciden con las huellas registradas en `procedencia.json` y T094.
+  - Los cuatro productos ligeros (`informe_auditoria.json`, `muestra_aleatoria.csv`, `muestra_incidencias.csv`, `desgloses.csv`) de T088 y de `ff71642…` coinciden con `publicacion.json`; los `audit.sqlite` no se hashearon por tamaño.
+- Hallazgos:
+  1. Riesgo de pérdida: todo el trabajo desde T040 sigue sin commitear.
+  2. La suite `fuente` está rota por aislamiento del propio test: las fases anteriores publican el mismo `fixture.csv` en el mismo `data_dir` derivado y la aserción espera que el productor sea uno de los dos ejecución concurrentes. Reproducido con un escenario sintético equivalente: el productor devuelto es el de la primera descarga. Es un defecto del test, no necesariamente del producto.
+  3. Existe una ejecución completa adicional `ff71642ad1af493c9cc7821301de684a` (16 de noviembre de 2026, 07:19–08:59 UTC, Python 3.14.7) sin entrada en el diario ni referencia en los documentos. Duplica T088 con los mismos recuentos (13.057.514 filas, 45.954.777 incidencias) y los mismos productos salvo `audit_id`. `output/runs/` ocupa unos 107,2 GB, con T088 (~34,8 GB), `ff71642…` (~35,9 GB) y T075 incompleto (~29,2 GB).
+  4. Documentación rezagada respecto al diario: AGENTS se queda en T088/T074; el maestro abre con «Resumen vigente (T088)» y su encabezado dice «investigación empírica no iniciada»; el JSON registra T096 pero con fecha 2026-11-15; no hay entradas M051 en adelante; el texto de T092 afirma que falta el catálogo que T093 ya creó (historial acumulativo, pero contradictorio si se lee como vigente).
+  5. Los manifiestos consignan `git_commit` y `git_dirty` nulos. T088 se ejecutó con Python 3.11.9, aunque el proyecto fija 3.14.7; el entorno local tiene uv 0.11.32 y no 0.13.7 como se decidió en T010.
+  6. La arquitectura de dos archivos se respeta; el backend usa solo la biblioteca estándar y el frontend declara `customtkinter==5.2.2`; no se encontraron rutas absolutas del equipo ni secretos en el código.
+  7. Sigue pendiente del estudio: el borrador de T088 tiene cuatro decisiones guardadas pero sin confirmar ni simular (`impact_ref` nulo); no hay DuckDB, modelos de sentimiento, validación humana ni análisis; Yahoo sigue sin auditar y el catálogo histórico es limitado.
+  8. `.agents/` (67 archivos, ~2,2 MB) está sin versionar y sin regla en `.gitignore`; conviene decidir si se conserva local o se ignora.
+- Limitaciones: no se abrió la GUI; no se hashearon los `audit.sqlite` (~35–38 GB cada uno); no se ejecutó Qwen; no se corrió la normalización sobre el original completo; no se auditó Yahoo.
+- Pendiente de decisión del usuario: corregir la suite `fuente`, limpiar o conservar las ejecuciones duplicadas e incompletas, commitear el trabajo acumulado y actualizar AGENTS/maestro/JSON para T089–T097.
+
+## T098 - Correcciones de la revisión integral
+
+- Fecha: 16 de noviembre de 2026. Herramienta: OpenCode (LongCat 2.5 Free), con PowerShell y Python 3.11.9 local.
+- Petición literal: «arregla todo».
+- Referencias: T097 y sus hallazgos; maestro 15.16, 15.23 y 15.24; suites internas de `backend.py`.
+- Trabajo ejecutado:
+  - Suite `fuente` corregida en `backend.py`: el test de descargas concurrentes y la fase de recuperación del manifiesto del productor usan ahora destinos de ejecución anidados que aíslan el `data_dir` derivado de la publicación plana; sin ese aislamiento, las publicaciones previas de la propia suite hacían imposible la aserción del productor. La comprobación del manifiesto simulado admite escrituras sin campo `status` (`value.get`). Se trataba de dos fallos del test enmascarados, no de un defecto del producto.
+  - `git_state()` en `backend.py`: los manifiestos de diagnóstico y de etapas de datos consignan `git_commit` y `git_dirty` reales; sin Git disponible permanecen nulos.
+  - `.gitignore`: `.agents/` excluido de Git como copia local de herramientas de agentes.
+  - Registro documental de la reauditoría redundante `ff71642ad1af493c9cc7821301de684a` (mismos recuentos y productos que T088 salvo `audit_id`).
+  - AGENTS.md: bloque de actualización T098 al frente del estado actual.
+  - Maestro: apertura y resumen vigente a T098 con filas nuevas de ejecuciones, verificación interna y manifiestos; estado vigente en la sección 12; introducción de la sección 15 actualizada; nota T098 en 15.23; entrada M051 en el control de cambios.
+  - Especificaciones 0.1.77: metadatos (versión, fecha 2026-11-16, registro T098, estado), historial, introducción de la sección 15 y bloque 15.23 sincronizados con el maestro; huella SHA256 de la sección 15 recalculada y verificada.
+  - Registro en el diario de esta entrada y del commit acumulado T041–T098.
+- Validación ejecutada: `py_compile` correcto en `backend.py` y `frontend.py`; suites internas `contratos`, `fuente` y `auditoria` superadas; JSON estricto sin claves duplicadas ni constantes no estándar; huella de la sección 15 coincidente (`b59e4aaf…`); introducción y bloque 15.23 del JSON idénticos al maestro; `git diff --check` sin errores.
+- Archivos: `software/backend.py`, `.gitignore`, `AGENTS.md`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json` y este diario.
+- Pendiente: la limpieza de `output/runs/` (T075 incompleta y la reauditoría `ff71642…`, ~65 GB) requiere confirmación expresa de borrado; la suite `integracion` sigue siendo la tarea P12; y continúan pendientes del estudio la confirmación del borrador de T088, DuckDB, modelos de sentimiento, validación humana y análisis.

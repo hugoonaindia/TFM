@@ -1,8 +1,8 @@
 # Documento maestro del TFM
 
-Fecha de apertura: 9 de noviembre de 2026. Estado: especificación técnica en revisión; investigación empírica no iniciada. Registro asociado: `DIARIO_IA.md`.
+Fecha de apertura: 9 de noviembre de 2026. Estado: auditoría FNSPID completa ejecutada (T088); análisis empírico no iniciado. Registro asociado: `DIARIO_IA.md`.
 
-### Resumen vigente · revisión del 13 de noviembre de 2026 (T040)
+### Resumen vigente (T098, 16 de noviembre de 2026)
 
 | Aspecto | Estado y referencia |
 |---|---|
@@ -11,7 +11,15 @@ Fecha de apertura: 9 de noviembre de 2026. Estado: especificación técnica en r
 | Flujo decidido por el usuario | Descargar y conservar original → auditar todos los registros → seleccionar tratamientos en el frontend → depurar → cargar datos validados en DuckDB (T012–T015) |
 | Plazo y alcance | Plan relativo de 30 días; frontend acotado, Ridge condicionado al panel validado al día 14; dedicación y fecha de inicio pendientes (15.13) |
 | Guía de implementación | Contratos y tareas P01–P12 en 15.14–15.25; decisiones científicas D01–D11 resueltas antes de su etapa, según avance el código (T018) |
-| Implementación | P01/P02 implementados inicialmente. P03 ampliado en T040: controles, desgloses y consulta paginada; All_external.csv descargado íntegramente y prueba sobre sus primeros 100.000 registros. Auditoría del original completo y apertura del frontend pendientes |
+| Implementación | Auditoría FNSPID completa T088 sobre 13.057.514 registros, con cero rechazos; el borrador de tratamientos tiene cuatro decisiones sin confirmar. Catálogo operativo, mitigación de empresa con Qwen y botón de normalización previo a DuckDB (T092–T096). Pendientes la revisión de incidencias, el plan, DuckDB y los análisis del estudio |
+| Ejecuciones de auditoría | T088 en `output/runs/T088-fnspid-completo/`; la reauditoría `ff71642ad1af493c9cc7821301de684a` (16 de noviembre de 2026) repite los mismos productos y recuentos sin aportar valor; T075 quedó incompleta. `output/runs/` ocupa unos 107 GB, pendiente de decidir limpieza |
+| Verificación interna | Suites `contratos` y `auditoria` superadas; `fuente` corregida y superada en T098; `integracion` pendiente como tarea P12 |
+| Manifiestos y entorno | Las ejecuciones consignan `git_commit` y `git_dirty` desde T098. T088 se ejecutó con Python 3.11.9; el entorno local tiene uv 0.11.32 (referencia decidida en T010: 0.13.7 y Python 3.14.7) |
+| Fuente complementaria explorada | Yahoo Finance 2017–2023: siete CSV derivados en `datos/`, 70.974 filas y esquema común de 169 columnas; listas y objetos anidados serializados como JSON y 30.726 no finitos convertidos a NULL. Exploración preliminar, no auditoría; la ficha afirma 51.272, cifra que coincide con filas de un solo ticker, pendiente aclarar. Procedencia y huellas de los XZ en `datos/procedencia.json` (T074) |
+| Organización de datos | Los ocho CSV actuales (FNSPID y Yahoo) están directamente en `datos/`; no quedan copias XZ ni carpetas de datos anidadas. `datos/procedencia.json` y el informe preliminar conservan la trazabilidad mínima. La carpeta `trabajo/` se eliminó; operaciones futuras usan `output/` (T074) |
+| Selección de CSV | «Seleccionar CSV…» abre directamente el diálogo de archivos en `datos/`; la GUI se verificó con FNSPID y cancelar conserva la selección y configuración (T073–T074). Otros archivos quedan como muestra por defecto, con alcance ajustable |
+| Identidad empresarial | Evaluar el papel del titular con o sin ticker original. Tras validar la identidad, traducirla con el catálogo histórico. La auditoría ofrece la incidencia global (T087) |
+| Relación empresa–titular | Catálogo histórico para casos claros y Qwen3-1.7B local con llama.cpp para referencias dudosas. Mitigación global de auditoría con vista de impacto (T077) |
 | Medición y análisis pendientes | Muestra y periodo, calendario, ajustes de precios, agregación de sentimiento, validación humana, inferencia y particiones (5–9 y 15.11–15.12) |
 
 Lectura del documento: los apartados de estado vigente y las decisiones posteriores prevalecen sobre propuestas históricas expresamente sustituidas. Se conserva el historial para trazabilidad. Esta revisión corrige incoherencias documentales; no elige nuevas reglas científicas ni atribuye al usuario las propuestas de la IA.
@@ -141,6 +149,12 @@ Aplicaciones potenciales: mensajes de riesgo en salud, comunicación pública de
 Según la guía aportada, el trabajo es grupal de 3–5 personas, original, con referencias APA o IEEE y formato final de 12 puntos e interlineado 1,5. El borrador de propuesta no es la memoria final maquetada. La guía exige declarar herramienta, finalidad y alcance de IA de apoyo sin sustituir análisis ni autoría personal.
 
 ## 12 Estado técnico y archivos
+
+Estado vigente T098 (16 de noviembre de 2026): el pipeline previo a DuckDB está implementado y verificado con la auditoría completa T088: auditoría con mitigación de empresa (catálogo `datos/catalogo_empresas.json` 2026-11-16.2 y Qwen3-1.7B local), borrador de tratamientos con cuatro decisiones pendientes de confirmar y botón de normalización. Las suites internas `contratos`, `auditoria` y `fuente` pasan (`fuente` se corrigió en T098); `integracion` sigue pendiente (P12). Los manifiestos registran `git_commit` y `git_dirty` desde T098. El trabajo T041–T098 quedó versionado en Git en esta intervención; `output/runs/` conserva T088, su reauditoría redundante `ff71642ad1af493c9cc7821301de684a` y la T075 incompleta (~107 GB en total). DuckDB, modelos de sentimiento, validación humana y análisis siguen pendientes.
+
+Estado T042: la interfaz añade simulación de impacto del borrador de tratamientos sobre el índice auditado.
+
+Estado T041: interfaz de auditoría operativa sobre CSV y ejecuciones locales. El recorrido completo de FNSPID sigue pendiente.
 
 Estado vigente T040 (13 de noviembre de 2026): existen backend.py y frontend.py. Se conserva localmente el original All_external.csv de FNSPID (5.731.397.037 bytes; revisión y SHA256 en 15.17). P03 se ha ampliado y probado con 100.000 registros reales iniciales, expresamente como muestra técnica no aleatoria. No se ha recorrido el CSV original completo; no hay depuración, base DuckDB ni resultados del estudio. Los estados anteriores de esta sección se conservan como historial.
 
@@ -272,9 +286,57 @@ M026 — 13 de noviembre de 2026 — T039: corrección de los dos hallazgos de T
 
 M027 — 13 de noviembre de 2026 — T040: ampliación de P03, descarga íntegra de All_external.csv y prueba técnica de 100.000 registros. JSON 0.1.30; no equivale a auditoría exhaustiva del original.
 
-## 15 Especificación técnica del software · versión revisada · T005–T040
+M028 - 14 de noviembre de 2026 - T041: auditoría en la interfaz y borrador de tratamientos. JSON 0.1.31.
 
-Apertura: 9 de noviembre de 2026. Última revisión documental: 13 de noviembre de 2026 (T040). Esta sección desarrolla el diseño técnico; las notas de implementación identifican expresamente lo ejecutado. Son requisitos confirmados la ejecución íntegramente local, la arquitectura de dos archivos con la ejecución en `backend.py` y la presentación en `frontend.py` (T011), la modularidad, la explicabilidad y SOLID. Las decisiones expresas T011–T015 prevalecen sobre las propuestas históricas: dos archivos, DuckDB para datos depurados, auditoría completa y selección de tratamientos desde el frontend. Los detalles identificados como propuestas o pendientes no se consideran aprobados. El entorno T010 fue instalado y posteriormente eliminado en T011. En T040 existen adquisición, inspección y auditoría parcial implementadas y pruebas con datos reales; no se ha ejecutado el análisis del estudio.
+M029 - 14 de noviembre de 2026 - T042: simulación de impacto incremental sobre el borrador. JSON 0.1.32.
+
+M030 - 14 de noviembre de 2026 - T043: clasificación orientativa de impacto y concentración por grupo. JSON 0.1.33.
+
+M031 - 14 de noviembre de 2026 - T044: estrategias seleccionables para hora ambigua. JSON 0.1.34.
+
+M032 - 14 de noviembre de 2026 - T045: desglose de ambigüedad temporal por causa. JSON 0.1.35.
+
+M033 - 14 de noviembre de 2026 - T046: navegación principal del TFM e integración de Auditoría como módulo. JSON 0.1.36.
+
+M034 - 14 de noviembre de 2026 - T047: verificación de identidades auditadas y criterios de unicidad para DuckDB. JSON 0.1.37.
+
+M035 - 14 de noviembre de 2026 - T049: correcciones de la revisión T048. JSON 0.1.38.
+
+M036 - 14 de noviembre de 2026 - T050: robustez de recuperación y recuentos de mitigación. JSON 0.1.39.
+
+M037 - 14 de noviembre de 2026 - T051: preparación del piloto desde la interfaz. JSON 0.1.40.
+
+M038 - 14 de noviembre de 2026 - T052: selector genérico de registros. JSON 0.1.41.
+
+M039 - 14 de noviembre de 2026 - T054: correcciones de contratos tras T053. JSON 0.1.42.
+
+M040 - 14 de noviembre de 2026 - T056: correcciones de fechas, manifiestos e inspección. JSON 0.1.43.
+
+M041 - 14 de noviembre de 2026 - T058: validación del año civil en formatos semanales. JSON 0.1.44.
+
+M042 - 14 de noviembre de 2026 - T060: coherencia de fechas civiles y ordinales. JSON 0.1.45.
+
+M043 - 15 de noviembre de 2026 - T065: decisiones globales por incidencia y simplificación del flujo de auditoría. JSON 0.1.46.
+
+M044 - 15 de noviembre de 2026 - T066: verificación independiente de cuerpo y resúmenes en toda la muestra de 100.000 registros. JSON 0.1.47.
+
+M045 - 15 de noviembre de 2026 - T067: recorrido streaming del CSV original, estructura y presencia de campos. JSON 0.1.48.
+
+M046 - 15 de noviembre de 2026 - T068: resolución cauta y decisiones globales para ticker ausente. JSON 0.1.49.
+
+M047 - 15 de noviembre de 2026 - T069: propuesta de revisión semántica de menciones de empresas. JSON 0.1.50.
+
+M048 - 15 de noviembre de 2026 - T070: adquisición y exploración preliminar de noticias de Yahoo Finance. JSON 0.1.51.
+
+M049 - 15 de noviembre de 2026 - T071: separación de CSV fuente y limpieza de muestras/productos piloto. JSON 0.1.52.
+
+M050 - 15 de noviembre de 2026 - T072: selección manual directa de archivos CSV desde la interfaz. JSON 0.1.53.
+
+M051 · 16 de noviembre de 2026 · T098: revisión integral del proyecto y correcciones derivadas: suite `fuente` corregida (aislamiento del destino de publicación del propio test), manifiestos con `git_commit`/`git_dirty`, `.agents/` excluido de Git, registro documental de la reauditoría redundante `ff71642ad1af493c9cc7821301de684a` y sincronización de AGENTS, maestro y JSON (0.1.77). Las intervenciones T073–T097 no abrieron entrada propia en esta lista de control de cambios; el diario las registra y la numeración M continúa desde aquí. Sin cambios de alcance metodológico.
+
+## 15 Especificación técnica del software (T005-T096)
+
+Apertura: 9 de noviembre de 2026. Última revisión documental: 16 de noviembre de 2026 (T098). Esta sección desarrolla el diseño técnico; las notas de implementación identifican expresamente lo ejecutado. Son requisitos confirmados la ejecución íntegramente local, la arquitectura de dos archivos con la ejecución en `backend.py` y la presentación en `frontend.py` (T011), la modularidad, la explicabilidad y SOLID. Las decisiones expresas T011–T015 prevalecen sobre las propuestas históricas: dos archivos, DuckDB para datos depurados, auditoría completa y selección de tratamientos desde el frontend. Los detalles identificados como propuestas o pendientes no se consideran aprobados. El entorno T010 fue instalado y posteriormente eliminado en T011. En T098 la auditoría completa del original está ejecutada (T088) y el pipeline previo a DuckDB incluye mitigación de empresa con catálogo y Qwen, borrador de tratamientos y normalización; DuckDB y el análisis del estudio siguen pendientes.
 
 Aclaración T011 (11 de noviembre de 2026): el usuario decide reiniciar el software desde cero (el esqueleto T009–T010 se elimina deliberadamente; historial en el commit `ad672f1`) y fija la organización en dos archivos dentro de `software/`: `backend.py` para la ejecución de toda la lógica científica, con las responsabilidades de esta sección organizadas internamente, y `frontend.py` para la presentación y explicación con CustomTkinter (punto de entrada `uv run software/frontend.py`). El software completo son solo esos dos archivos; no habrá `scripts/`, `notebooks/`, `pyproject.toml`, `uv.lock` ni README, y las dependencias se declararán inline (PEP 723) dentro de cada archivo. La ejecución reside en `backend.py` y los resultados se muestran en `frontend.py`; este requisito sustituye al de scripts y notebooks confirmado en T002 y al soporte de entorno por `pyproject.toml`/`uv.lock` de T010. La documentación del proyecto vive aparte, en la raíz de `TFM/`. La decisión es de arquitectura, no un estado implementado.
 
@@ -567,18 +629,23 @@ null significa pendiente. No resolver un bloqueo usando valores científicos imp
 
 Solo dos archivos de código. Orden interno de backend.py: PEP 723; imports ligeros; tipos/errores; configuración; manifiestos; adquisición/lector; auditoría; tratamientos; persistencia; calendario/precios; sentimiento; anotación; panel/análisis; exportación; coordinador; CLI y autoverificación. Importar backend no descarga, no crea carpetas, no abre ventanas ni carga modelos. Imports pesados al entrar en su etapa; entrada protegida por if __name__ == '__main__'. Frontend contiene widgets y coordinación, nunca fórmulas científicas.
 
-Raíz del proyecto = Path(__file__).resolve().parent.parent, independiente del cwd. Raíz de trabajo operativa inicial <raiz>/trabajo/, configurable y registrada. Resolver rutas antes de escribir; no sobrescribir original ni guardar datos en software/.
+Raíz del proyecto = Path(__file__).resolve().parent.parent, independiente del cwd. Los CSV fuente viven directamente en `<raiz>/datos/`; la raíz operativa por defecto es `<raiz>/output/`, configurable y registrada. La descarga escribe staging en `output/descargas/` y publica los CSV planos en `datos/`; nombres en colisión reciben un sufijo de huella para no sobrescribir fuentes. Resolver rutas antes de escribir; no sobrescribir originales ni guardar datos en `software/`.
 
 | Ruta | Contenido |
 |---|---|
-| trabajo/originales/<sha256>/ | Original descargado validado e inmutable |
-| trabajo/descargas/<download_id>/ | .part y estado, no consumibles |
-| trabajo/auditorias/<audit_id>/ | JSON, índice SQLite y muestras CSV |
-| trabajo/planes/<plan_id>.json | Plan confirmado ligado a auditoría |
-| trabajo/publicacion.sqlite | Registro de revisiones, revisión activa y coordinación de escrituras entre procesos |
-| trabajo/bases/<revision_id>/estudio.duckdb | Revisión analítica publicada |
-| trabajo/temporales/<run_id>/ | Staging incompleto |
+| datos/<archivo>.csv | Original CSV o conversión declarada, a nivel plano; sidecar de procedencia para descargas del backend |
+| datos/procedencia.json | Inventario, fuentes, huellas y transformaciones declaradas de los ocho CSV actuales |
+| datos/yahoo_exploracion_preliminar.json | Exploración descriptiva original, no auditoría |
+| output/originales/<sha256>/ | Originales fuente no CSV adquiridos y verificados |
+| output/descargas/<download_id>/ | .part y estado, no consumibles |
+| output/auditorias/<audit_id>/ | JSON, índice SQLite y muestras CSV |
+| output/planes/<plan_id>.json | Plan confirmado ligado a auditoría |
+| output/publicacion.sqlite | Registro de revisiones, revisión activa y coordinación de escrituras entre procesos |
+| output/bases/<revision_id>/estudio.duckdb | Revisión analítica publicada |
+| output/temporales/<run_id>/ | Staging incompleto |
 | output/runs/<run_id>/ | Manifiesto, configuración efectiva, logs y referencias |
+
+Reorganización T074: FNSPID se movió a `datos/All_external.csv` con huella intacta. Los siete XZ originales de Yahoo se convirtieron a CSV con cabecera común de 169 columnas y se verificaron sus 70.974 registros antes de eliminar la jerarquía `trabajo/`. Las listas y objetos se guardaron como JSON válido en celdas; los 30.726 valores no finitos se convirtieron a NULL conforme al tratamiento previsto para DuckDB en T070. `datos/procedencia.json` conserva huellas comprimidas originales, salidas, fuente, licencia declarada y tratamiento; `datos/yahoo_exploracion_preliminar.json` conserva el informe. Se mantiene `output/runs/.gitkeep` y el manifiesto de adquisición FNSPID, que documenta la ruta de la adquisición original. La conversión no es una auditoría P03 ni valida licencia de los artículos.
 
 Son artefactos, no archivos de código adicionales. JSON de configuración es evidencia generada, no archivo externo de configuración del proyecto. No añadir TOML, notebooks, pyproject o lockfiles. Excluir datos, bases, pesos, cachés y productos voluminosos de Git al implementar. No eliminar resultados anteriores automáticamente.
 
@@ -632,6 +699,10 @@ Escribir temporal en misma carpeta, cerrar y reemplazar atómicamente. succeeded
 
 Errores mínimos: E_CONFIG_PENDING, E_SOURCE_CHANGED, E_CSV_STRUCTURE, E_ENCODING, E_DISK_FULL, E_DATABASE_LOCKED, E_REVISION_STALE, E_PLAN_STALE, E_INVARIANT, E_MODEL_LOAD, E_CANCELLED. Incluir etapa, mensaje, referencia de origen y acción sugerida. No ocultarlos con resultados vacíos. Logs separados de UI y sin tokens/secretos.
 
+Estado T049: la auditoría guarda un registro de publicación junto a sus productos. Un reintento con el mismo ID y configuración recupera un manifiesto en ejecución tras verificar los productos y el origen. La CLI permite indicar --run-id.
+
+Estado T050: recuperar la publicación exige los cinco productos, sus huellas, alcance y estado coherentes, además de verificar la procedencia de muestras también en el reintento. Un fallo inicial de escritura permite reintentar si el directorio recién creado está vacío.
+
 ### 15.17 Descarga, lectura CSV e identidad
 
 Descargar en streaming a .part, contando bytes y SHA256. Verificar tamaño/hash esperado si existen; hash local no equivale a autenticidad certificada por proveedor. Timeouts y máximo tres intentos transitorios con cancelación; no reintentar 401/403/404 silenciosamente. Sin tamaño remoto, progreso indeterminado. MVP sin reanudación automática parcial: nuevo intento identificado. Verificar integridad de original ya existente antes de reusar. ZIP: destinos resueltos dentro de carpeta autorizada, límites de extracción y espacio disponible.
@@ -654,9 +725,34 @@ Corrección T032: una lectura HTTP fragmentada incompleta consume un intento y e
 
 Adquisición real T040 (complementa 15.17): `Zihan1004/FNSPID/Stock_news/All_external.csv`, revisión Hugging Face `bf9189c41527198897d1af3e17b1a0095279fc45`, 5.731.397.037 bytes, SHA256 `5d4c018036bd82ca821da71b7a9c0c7db3289642e0fc6f897ea69f4a0c5135c3`. Descargado mediante el backend con HTTP real y coincidencia de tamaño/huella esperados. Original bajo `trabajo/originales/<sha256>/publicados/All_external.csv/datos/All_external.csv`; manifiesto productor `output/runs/56df4ab0d4134b20a805e33b64a388c6/manifest.json`. La API de Hugging Face no declara SPDX; se consultó el README de `https://github.com/Zdong104/FNSPID_Financial_News_Dataset`, cuya nota de 24/07/2025 permite uso de investigación. Evidencia registrada, no dictamen jurídico ni decisión de redistribución. La selección del archivo menor es una decisión técnica de la IA para esta prueba, no la selección definitiva del estudio.
 
+Reorganización T071: el CSV anterior se movió íntegro a `trabajo/csv_originales/<sha256>/publicados/All_external.csv/datos/All_external.csv`; su huella permanece idéntica. La referencia anterior describe la ubicación inicial al descargarlo.
+
 Lectura real T040: UTF-8, coma, comillas dobles y cabecera; mapeo `Date→date`, `Article_title→title`, `Stock_symbol→ticker`, `Publisher→source`, `Article→body`; resto de columnas conservadas. Formato observado `%Y-%m-%d %H:%M:%S %Z`. D01 y D02 quedan concretados para la prueba de este archivo, sin confirmar aptitud del conjunto entero. `Publisher` se conserva como etiqueta de origen sin validar: contiene nombres de autores y no acredita una fuente editorial. UTC/GMT explícitos se reconocen; medianoche sigue siendo ambigua. No se ha resuelto D05.
 
+Adquisición exploratoria T070: conjunto `luckycat37/financial-news-dataset` en Hugging Face, revisión fijada `6d997eb7c8293502ac3533fe559285531f5c3619` (18/03/2025), derivado de artículos de finance.yahoo.com. Siete ficheros XZ (2017–2023), 105.919.076 bytes comprimidos; SHA256 individual y tamaño contrastados con la API del repositorio. Conservados inmutables en `trabajo/originales/c325209462484be9c4acaed9ac82c642d228a1b702ff9ea15feefe8ef669d454/`; el identificador es SHA256 del inventario ordenado de nombres/tamaños/huellas. La ficha declara CC BY-NC-SA 4.0 y no comercial; la descarga no valida los derechos de los artículos de terceros ni es dictamen legal.
+
+Exploración preliminar T070, no auditoría: lectura de los siete arrays JSON completos (70.974 objetos; 2017:403, 2018:407, 2019:1.588, 2020:1.855, 2021:20.706, 2022:21.204, 2023:24.811). Titular, cuerpo, fecha, URL, dominio, idioma y ticker(s) mencionados presentes en todos; cuerpo mediano 4.323 caracteres. La ficha y el README afirman 51.272 noticias: exactamente 51.272 filas contienen un ticker mencionado y 19.702 contienen varios, por lo que se registra discrepancia pendiente de aclarar, no corrupción probada. Los tickers son 49 distintos; 19.702 filas (27,8 %) tienen más de un ticker mencionado. Todos los `date_publish` son timestamps sin zona, pese a que la ficha describe fecha UTC. Ninguna URL exacta repetida; 758 pares titular normalizado–timestamp iguales son candidatos para revisión de duplicidad, no eliminación. Hay 30.726 valores numéricos no finitos aceptados por el lector JSON tolerante; 30.706 ocurren como `NaN` en `related_companies`, además de 20 campos de precio. Una copia estricta para análisis/DuckDB deberá convertirlos a NULL, sin tocar el original.
+
+La descarga incluye columnas precomputadas de sentimiento/emoción y precios anterior, contemporáneo y posterior; no deben usarse como etiquetas ni objetivos del estudio. `mentioned_companies` es mención explícita y `related_companies` relación industrial según la ficha; ninguno determina el sujeto semántico del titular. El único dominio registrado es finance.yahoo.com. Informe reproducible: `trabajo/descargas/yahoo-finance-exploracion/6d997eb7c8293502ac3533fe559285531f5c3619/exploracion_preliminar.json`. No se ha seleccionado como sustituto de FNSPID, aplicado tratamiento, revisado licencia de origen ni ejecutado auditoría P03.
+
+
 ### 15.18 Auditoría completa y muestras
+
+T088. Auditoría completa de FNSPID terminada sobre el original `datos/All_external.csv`. El manifiesto en `output/runs/T088-fnspid-completo/manifest.json` registra éxito y cinco productos. Se delimitaron e interpretaron 13.057.514 filas sin rechazos y se verificaron 15.421 copias exactas. Hubo 3.557.586 candidatas por repetición de titular, 4.455.866 medianoches ambiguas, 9.804.627 tickers ausentes, 11.809.202 cuerpos ausentes y un titular ausente. La incidencia de comprobación empresarial cubre los 13.057.513 titulares presentes. Las coincidencias de titular no acreditan republicación ni autorizan borrar datos. Los 2.131.051 intervalos provisionales usan días del calendario fuente. La cobertura sigue desconocida y requiere una referencia. Quedan pendientes precisión independiente, umbrales de longitud y volumen, catálogo histórico y plan de tratamiento. Se cerró la ejecución de auditoría. No se publicaron datos en DuckDB.
+
+**T088 · Evidencia y cierre de la ejecución.** La ejecución previa de 5.000 registros fue una comprobación muestral. La ejecución completa procesó el original con UTF-8, separador coma, mapeo FNSPID y semilla 42 en 2 h 17 min 25 s. El manifiesto y el informe consignan la huella del CSV original. Se reabrió el manifiesto, se cotejó la huella SHA256 de cada uno de los cinco productos y se comprobó que los desgloses suman el total de filas. La consulta paginada de papel empresarial devolvió el recuento esperado. Pasó la suite interna de auditoría.
+
+| Producto en `output/runs/T088-fnspid-completo/auditoria/` | Uso |
+|---|---|
+| `audit.sqlite` | Índice consultable para rastrear la fila original, sus incidencias y su grupo exacto |
+| `informe_auditoria.json` | Recuentos, denominadores, alcance y controles pendientes |
+| `muestra_aleatoria.csv` | Muestra reproducible para revisión por año y etiqueta de origen |
+| `muestra_incidencias.csv` | Ejemplos para revisar cada tipo de incidencia |
+| `desgloses.csv` | Recuentos y ausencias por año, etiqueta de origen y ticker original |
+
+**Lectura de los resultados.** Hay 13.042.093 filas distintas tras descontar las 15.421 copias exactas. Las 45.954.777 incidencias se solapan y no equivalen a filas defectuosas. En particular, «papel empresarial sin verificar» indica que la revisión sigue pendiente. En 9.030.871 filas (69,16 %) falta la etiqueta de origen. Los desgloses por fuente deben conservar esa categoría. La medianoche ambigua requiere una decisión sobre disponibilidad y los intervalos observados no confirman huecos de cobertura.
+
+**Siguiente paso acordado.** Revisar las muestras de incidencias y cerrar las reglas globales en Impacto. El catálogo histórico, la revisión del papel empresarial, los controles de extremos y la confirmación del plan siguen pendientes. T088 completó la ejecución de auditoría sin aplicar tratamientos, consultar Qwen ni cargar datos en DuckDB. Yahoo permanece como fuente complementaria para auditar por separado.
 
 Índice de auditoría en SQLite estándar, audit.sqlite; no es la base analítica ni modifica el destino DuckDB de datos validados. Tablas de filas mínimas, incidencias y grupos exactos; índices por origen/hash/filtros, transacciones por lote. No almacenar todos los titulares/IDs en un set en RAM.
 
@@ -682,6 +778,10 @@ Documentar controles ejecutados/no aplicables/pendientes. Cobertura por ticker o
 Muestreo hash_bottom_k_v1: prioridad SHA256 del JSON canónico [seed,stratum,source_row_id]; k menores por año–fuente, desempate source_row_id; ausencias como estrato explícito. Independiente del lote; selección en SQLite si exceso de estratos. Dirigida: primeras k evidencias por código/ordinal, rotulada no aleatoria. No extrapolar prevalencias de dirigida. No usar estos tamaños como protocolo de anotación humana.
 
 Productos: informe_auditoria.json, audit.sqlite, muestra_aleatoria.csv, muestra_incidencias.csv y hashes. Informe con scope, EOF, parser, cuadre, filas/incidencias, denominadores, cobertura de controles y aptitudes. Inspección usa contrato idéntico con audit_complete=false y no habilita carga final completa.
+
+Política T068 para TICKER_MISSING: el nombre de empresa extraído del titular es únicamente un candidato, nunca una identidad confirmada por similitud textual. Proponer su contraste contra un catálogo versionado de alias empresariales, con fechas de vigencia e identificador estable de empresa. Asignar automáticamente solo una coincidencia única que supere validación documental independiente; si el titular menciona varias empresas, la coincidencia no es única o el catálogo no aporta evidencia, mantener sin asignar. No usar cotizaciones o rendimientos posteriores para resolver identidad. El ticker histórico se deriva de la asignación empresa–instrumento y su vigencia, no se inventa desde el texto. La asignación manual requiere fuente verificable, motivo, responsable y versión. Conservar el ticker original y la fila fuente.
+
+Propuesta T069 para la relación semántica: el diccionario/catálogo solo detecta menciones y alias candidatos; no prueba qué entidad es sujeto de la noticia ni si otra se menciona como rival, contraparte o comparación. La revisión debe identificar spans de entidades y asignar a cada mención un papel explícito (sujeto principal, actor/contraparte, comparación/competidor u otro/indeterminado), con evidencia del titular. Un extractor supervisado o LLM podría proponer esos papeles; el LLM es una alternativa por evaluar, no requisito ni decisión aprobada. Como los titulares son breves y a menudo carecen de contexto, no autoasignar en casos ambiguos: revisión humana o estado sin resolver. Si se evalúa LLM, preferir ejecución local por el límite del proyecto, fijar modelo/revisión/prompt, salida estructurada y confianza calibrada, medir precisión y cobertura en una muestra adjudicada por personas y reportar desacuerdos. No convertir confianza verbal del modelo en validación ni usar datos de mercado posteriores. Sin evaluación, todos los papeles semánticos generados por modelo son candidatos.
 
 #### 15.18.1 Controles de calidad y casos límite · T022
 
@@ -718,7 +818,31 @@ Escala T040: perfiles acumulados por lotes y almacenados en SQLite. El JSON mues
 
 Muestras T040: `AuditConfig.input_scope=sample` exige huella del original padre y método de selección declarados; manifiesto e informe indican `sample`, referencias de salida `sample`, `audit_complete=false`, incluso con EOF del derivado. Un error de parser sigue produciendo artefactos parciales y ejecución fallida. La prueba vigente `output/runs/T040-muestra-100000-validada/` usa los primeros 100.000 registros, semilla 42 para las muestras internas de auditoría y procedencia en `trabajo/pruebas/T040/`. No es muestra aleatoria del original ni habilita carga final. Se observan 0 rechazos estructurales, 20.734 candidatos de titular repetido, 96.314 horas ambiguas y cuerpo ausente en los 100.000 registros; cifras limitadas a ese tramo, sin extrapolación. No se han aplicado umbrales de extremos/volumen a datos reales ni tratamientos. Pendientes: recorrido completo de All_external.csv, validación de las referencias externas y etapas P04–P12.
 
+Verificación T066: se recorrieron directamente todas las filas de `trabajo/pruebas/T040/primeros_100000.csv` con `csv.DictReader`, sin modificar el archivo. Las 100.000 filas tienen `Article_title`, `Url`, `Stock_symbol`, `Date` y `Publisher` no vacíos; `Article`, `Lsa_summary`, `Luhn_summary`, `Textrank_summary` y `Lexrank_summary` están vacíos en las 100.000. La huella SHA256 `3686548f724dde97e280c02bda034a87e243e837948c84bdc54d80065f23628a` coincide con el archivo de origen declarado en el informe T045, que registra 100.000 filas interpretadas y cero rechazos. Esto caracteriza la muestra inicial, no el original completo.
+
+Recorrido completo del original T067: lectura streaming en UTF-8 estricto con `csv.reader(strict=True)`, separador coma y comillas dobles; archivo de 5.731.397.037 bytes, SHA256 `5d4c018036bd82ca821da71b7a9c0c7db3289642e0fc6f897ea69f4a0c5135c3`, coincidente con su identificador de origen. Se interpretaron 13.057.514 registros; cero errores de parseo, cero filas vacías y cero anchos distintos de las 11 columnas. Recuentos no vacíos: `Article_title` 13.057.513; `Article` 1.248.312 (9,5601 %); cada resumen (`Lsa_summary`, `Luhn_summary`, `Textrank_summary`, `Lexrank_summary`) 0; `Stock_symbol` 3.252.887 (24,9120 %); `Url` 13.056.828 (99,9947 %); `Publisher` 4.026.643 (30,8377 %); `Author` 1.186.315 (9,0853 %); `Date` 13.057.514. Es un recorrido estructural y de presencia de campos, no la auditoría sistemática completa P03: no calcula aquí todos los duplicados, incidencias temporales, concentraciones ni tratamientos, y no crea un índice ni carga DuckDB.
+
+Estado T045: las auditorías nuevas distinguen cuatro códigos de ambigüedad temporal mutuamente excluyentes: TIME_CLOCK_MISSING (hora no explícita), TIME_MIDNIGHT (medianoche con zona reconocida), TIME_ZONE_UNKNOWN (otra hora sin zona reconocida) y TIME_MIDNIGHT_ZONE_UNKNOWN (medianoche sin zona reconocida). Los índices anteriores conservan TIME_AMBIGUOUS.
+
+Estado T047: antes de publicar la auditoría se verifica el cuadre de ordinales e identidades SHA256 del archivo + ordinal, la coincidencia de campos con el primer representante exacto, los recuentos de copias y la integridad referencial. CLI validar-identidad admite verificar índices históricos. En una muestra, la identidad corresponde al archivo derivado y su procedencia se conserva por separado.
+
+Estado T049: la identidad recalcula SHA256 sobre los campos del índice. El formato de 12 horas sin AM/PM deja la hora indeterminada. Las huellas conocidas de los pilotos impiden declararlos completos incluso si se renombran. En una muestra nueva se verifica la huella del original local; el método de extracción sigue siendo declarado y una copia modificada desconocida no se detecta automáticamente.
+
+Estado T054: TIME_DAY_UNKNOWN identifica fechas sin día calendario completo aunque aporten hora y zona. Quedan fuera de la cobertura observada y no admiten mitigación de fin de día sin recuperar la fecha. El informe distingue verificación de huella del padre de identificación de una extracción documentada por su huella; para muestras nuevas, el método y la pertenencia siguen declarados.
+
+Estado T056: el día ordinal 366 se rechaza en años no bisiestos y la cobertura reutiliza la misma validación.
+
+Estado T058: en formatos semanales civiles (%U/%W con %Y/%y), la fecha resuelta debe pertenecer al año indicado. Los registros incoherentes reciben DATE_INVALID y quedan fuera de los recuentos por año y de la cobertura fechada. Las semanas ISO se atribuyen al año civil de la fecha resuelta.
+
+Estado T060: si el formato contiene fecha civil y día ordinal, ambos deben identificar el mismo día. La auditoría marca DATE_INVALID si se contradicen y la cobertura usa la misma validación.
+
 ### 15.19 Tratamientos e impacto
+
+T096. Impacto habilita «Ejecutar normalización» tras simular un borrador de auditoría completa. El clic confirma las huellas del impacto, del borrador y de las propuestas y ejecuta el plan sobre el índice en solo lectura. Un cambio de decisión invalida la vista previa. Se escribe `normalizacion/` dentro de la ejecución con el plan confirmado, `datos_normalizados.jsonl`, `exclusiones_analiticas.jsonl` e `informe_normalizacion.json`. Las copias exactas se separan con referencia a su representante. Las exclusiones de un alcance específico se registran por fila conservando la noticia. Se conservan marcas, causas pendientes y propuestas empresariales de la simulación. Las propuestas de Qwen requieren revisión. Las decisiones que dependen de evidencia manual, cobertura, calendario o corrección de codificación quedan pendientes de esos requisitos. La limpieza HTML produce una copia pendiente de revalidar. Los productos se exponen juntos al completar las comprobaciones y el proceso se detiene antes de DuckDB.
+
+T090. En la interfaz, la acción de copias exactas se llama «Borrar duplicados». Excluye las copias adicionales de la muestra analítica y conserva la fila representante y la trazabilidad del original.
+
+T089. Impacto materializa en una tabla SQLite temporal el efecto por fila y lo reutiliza para los totales, los estratos y los ejemplos. La consulta de rechazos se omite cuando el informe declara cero. El cálculo muestra tiempo transcurrido por etapa y conserva la cancelación. El índice original se abre en solo lectura.
 
 Plan: schema_version, plan_id, audit_id, audit_report_sha256, source_sha256, rules, status:draft/confirmed, confirmed_at, impact_ref:ArtifactRef?, plan_sha256. impact_ref es obligatorio en estado confirmed. TreatmentRule: rule_id, issue_code, action, scope, parameters, reason. Alcances sentiment/temporal/analytical_row/assignment. MVP reglas por tipo, sin editor avanzado de excepciones. Para incidencias de cobertura, admitir conservar y marcar, revisión pendiente o exclusión del alcance analítico por la clave de cobertura. Conservar los intervalos excluidos como restricciones para D04 y documentar el impacto por intervalos y, cuando D05 lo permita, por sesiones; antes de D05, el impacto por sesiones queda pendiente. Mantener aparte el impacto por filas realmente afectadas, sin inventar filas en los huecos. Obtener datos alternativos requiere nueva auditoría.
 
@@ -746,6 +870,20 @@ El backend genera un catálogo versionado por código de incidencia. Cada opció
 ImpactReport: audit_id, plan_draft_sha256, source_sha256, baseline_count, kept_count, excluded_count, marked_kept_count, pending_count, conflict_count, per_scope_counts, per_rule_counts, by_company_source_period, examples, preview_sha256. Conservada/excluida/pendiente son partición; marcada es subconjunto conservado. Impactos individuales se solapan, combinado por fila, nunca sumando marginales.
 
 Cambio de regla invalida preview/confirmación. Persistir el informe de impacto como JSON inmutable y guardar en el plan confirmado su ArtifactRef, con SHA256 de los bytes del archivo. El informe conserva plan_draft_sha256. Calcular ese hash sobre el contenido estable del borrador, excluyendo status, confirmed_at, impact_ref y plan_sha256, tanto en simulación como al verificar la confirmación. plan_sha256 del plan confirmado cubre impact_ref y el estado de confirmación, excluyendo únicamente su propio campo. Antes de publicar, verificar archivo del informe, payload del plan, vínculo con el borrador, auditoría y original. Recalcular conteos por alcance y granularidad y exigir que coincidan con el informe. Ante un archivo ausente, hash discrepante o conteos distintos, devolver E_PLAN_STALE y conservar la revisión previa. Ledger por fila con reglas/motivos. Representante exacto = menor ordinal en fuente, preservando procedencia y vínculos; no fusionar noticias editoriales por título repetido. T019: copias de estructura válida pueden almacenarse como provenance_only y enlazarse al representante, sin contribución analítica adicional. Los conteos por fila fuente, noticia y asignación se verifican por separado (15.26.6).
+
+Estado T042: simulación incremental sobre filas interpretadas del índice auditado, verificado por huella. Cuenta exclusiones por alcance, consolidaciones exactas, pendientes, marcas y solapamientos; presenta hasta 50 estratos afectados. Los rechazos estructurales quedan fuera del denominador. La normalización cuenta como revisión pendiente hasta transformar y revalidar; los intervalos se contabilizan aparte, con impacto en sesiones y filas por resolver. Prioridad en la partición: exclusión en cualquier alcance o consolidación, revisión y conservación. La vista previa se guarda por ejecución vinculada al borrador y al informe. Pendientes el motor común de aplicación, la confirmación, la resolución de conflictos para publicar y DuckDB.
+
+Estado T043: escala orientativa v1 de muy bajo, bajo, medio, alto y muy alto, con umbrales 1 %, 5 %, 10 % y 25 %. Usa el máximo entre proporción de filas interpretadas afectadas y diferencia absoluta respecto a la proporción de un ticker, etiqueta de origen o año con al menos 100 filas. Informa aparte los grupos menores totalmente afectados, la falta de comparaciones y la cobertura sin impacto por filas calculable. Clasifica el plan, cada regla de filas, las exclusiones por alcance y la consolidación. Las marcas sin cambio de disponibilidad no cuentan como pérdida; la revisión y normalización pendientes se consideran exposición potencial. Es un indicador de impacto y riesgo de selección sobre lo auditado. No cuantifica el sesgo inferencial ni el efecto de retirar columnas, acción aún no disponible.
+
+Estado T044: para TIME_AMBIGUOUS se permite elegir verificar hora y zona en la fuente y volver a auditar; asignar tras el fin del día con fecha fiable, zona documentada y calendario aprobado en D05; o conservar para sentimiento según elegibilidad y dejar pendiente el cruce temporal. Las tres opciones registran revisión temporal pendiente en la simulación y conservan las alternativas anteriores. La vista previa cuenta candidatos con día calendario interpretable en el índice, sin acreditar fecha o zona fiables ni asignar sesiones.
+
+Estado T045: cada causa temporal admite una estrategia independiente. El simulador combina las reglas sin duplicar filas y cuenta candidatas a fin del día entre las filas de todas las causas con esa estrategia. Los borradores anteriores siguen vinculados a su auditoría original.
+
+Estado T049: el guardado de borrador comprueba la versión leída bajo bloqueo de escritura. La exclusión de sentimiento requiere incidencia en el titular. El indicador temporal incluye la revisión temporal además de las exclusiones y los rechazos estructurales previos se muestran aparte del denominador de simulación.
+
+Estado T050: las candidatas a fin de día se cuentan tras descontar copias consolidadas y exclusiones temporales.
+
+Estado T054: la revisión pendiente genérica de fechas u horas también se contabiliza en el indicador de impacto temporal.
 
 ### 15.20 Persistencia y esquema DuckDB
 
@@ -787,7 +925,15 @@ UUID para runs/planes/revisiones, SHA256 para contenido, nunca hash() de Python.
 
 Detalle de tipos SQL: dates de noticia sin hora = DATE; published_at/open_at/close_at conocidos = TIMESTAMPTZ, manteniendo zona original como metadato. source_rows.record_ordinal BIGINT NOT NULL; sentiment probabilidades DOUBLE nullable, recuentos BIGINT nullable y status VARCHAR NOT NULL. Fallo de puntuación exige motivo y probabilidades/recuentos NULL. news puede conservar título vacío si el plan permite almacenar el registro para otro alcance, pero nunca puntuarlo; elegibilidad se conserva en row_dispositions. Registro de controles del panel: nombres concretos, tipos, ventanas y unidades se fijan en D10 antes de crear la matriz; no guardar controles opacos sin diccionario de variables.
 
+Criterio de aceptación T047 para la carga pendiente: probar repetición del mismo plan y carga por lotes sin duplicar identidades ni contribuciones; exigir una sola noticia de procedencia por fila fuente mediante UNIQUE(source_row_id) en news_provenance dentro de cada revisión; exigir unicidad del vínculo (news_id, company_id) y de la granularidad del panel. Conservar vínculos legítimos multicompañía y tratar las coincidencias editoriales como candidatas separadas. Cargar una revisión completa como snapshot: el piloto derivado no se añade a la revisión final. Bloquear publicación si falla el cuadre o hay huérfanos. La validación del índice SQLite no sustituye las pruebas en DuckDB sobre la revisión completa.
+
+Identidad T068: company_id es estable y distinto del ticker, que puede cambiar con el tiempo. El catálogo pendiente debe versionar nombres/alias, fuente de verificación y validez temporal; una regla candidata no debe convertir coincidencia de texto en vínculo. Mantener asignaciones pendientes fuera de joins de precios. Al cargar DuckDB, conservar ticker_observed, estado y procedencia de asignación; filas sin empresa resuelta pueden seguir disponibles para sentimiento de titulares sin participación en paneles empresariales. No inferir que un titular describe una única empresa cuando menciona varias.
+
 ### 15.21 Calendario, precios, medición y anotación
+
+Decisión T076. Aplicar una regla global para tickers ausentes: resolver la empresa con un catálogo versionado de nombres, alias, mercados y vigencias. Inferir el ticker solo si hay una cotización inequívoca en la fecha y el titular sitúa claramente a la empresa como protagonista. Si se identifica la empresa pero hay varias cotizaciones posibles, conservar su identificador y dejar el ticker pendiente. Guardar en DuckDB el ticker original, el identificador de empresa, el ticker inferido y el estado de resolución.
+
+Criterio de anotación propuesto en T076. Evaluar el sentimiento por empresa y con evidencia textual. Una mención incidental queda sin etiqueta de sentimiento. Neutral corresponde a una afirmación sobre la empresa sin valoración ni efecto claro. Si falta contexto para decidir, marcar como indeterminado. En comparaciones y titulares con varias empresas, anotar el papel y el efecto expresado para cada una. Un LLM local puede proponer el papel, la polaridad y el fragmento de evidencia. Evaluarlo contra una muestra anotada manualmente antes de automatizar casos ambiguos.
 
 Asignar noticias a aperturas exige D05. Puede ejecutarse sobre registros auditados y elegibles antes de fijar la población definitiva. Calcular objetivos bursátiles exige D06 y el calendario resuelto en D05. D04 delimita empresas, periodo y población al construir el panel. Conservar fechas originales y mapa news_sessions. Día sin hora según sección 6/D05; hora conocida según política resuelta. Sesión 1 entrada, sesión 20 índice +19; no días naturales ni vigésima fila de precios con huecos. Usar festivos/jornadas cortas del calendario. Si disponibilidad no verificable, supuesto/indeterminado. Varias fechas con misma apertura se agregan.
 
@@ -815,7 +961,65 @@ Productos: resultados.json, CSV y PNG, PDF/SVG si procede, todos con run_id/unid
 
 ### 15.23 Frontend y CLI
 
-Una ventana CustomTkinter, navegación lateral, run/revisión/bloqueos visibles. Pantallas progresivas; lo no implementado se etiqueta y deshabilita, nunca simula éxito.
+T098. Revisión integral del proyecto. La suite interna `fuente` se corrigió: el test de descargas concurrentes usa ahora un destino de publicación aislado, porque las fases previas ya habían publicado el mismo fichero y la aserción exigía un productor imposible; la fase de recuperación del manifiesto del productor recibió el mismo aislamiento y su comprobación de estado admite escrituras sin campo `status`. Los manifiestos de ejecución y diagnóstico consignan `git_commit` y `git_dirty` cuando Git está disponible. La reauditoría completa `ff71642ad1af493c9cc7821301de684a` (16 de noviembre de 2026) se registra como redundante respecto de T088: mismos recuentos y productos salvo `audit_id`; no la sustituye. `.agents/` queda excluido de Git como copia local de herramientas de agentes. AGENTS, maestro y JSON quedan sincronizados a T098 (0.1.77).
+
+T095. En Decisiones, «Identificar empresa del titular» ofrece la mitigación global «Identificar empresa y ticker automáticamente». Se guarda en el borrador y se ejecuta al simular Impacto. Usa el catálogo para reconocer empresas y proponer el ticker histórico. Qwen interviene ante varias candidatas. Los casos pendientes se conservan para revisión.
+
+T094. El catálogo 2026-11-16.2 incorpora 1.006 intervalos históricos para 899 emisores, derivados de la pertenencia al S&P 500 desde 2007-03-05 y acotados por la fecha de alta, la primera observación del símbolo y la baja. Esa fuente aporta evidencia durante la pertenencia al índice, sin acreditar cotización fuera de esos tramos ni el mercado. Se conserva la fuente y su SHA256 en el catálogo. El cambio FB a META el 2022-06-09 se cotejó con el aviso oficial de Nasdaq y la memoria SEC. Una empresa se identifica automáticamente por alias. Con varias candidatas, Qwen propone una protagonista. El ticker se resuelve por fecha. Si hay varias clases, un símbolo explícito en el titular puede elegir una única clase vigente. Sin vigencia o con ambigüedad, queda pendiente; un símbolo actual de referencia no sustituye esa vigencia. Identificar y proponer ticker es automático dentro de Impacto y las propuestas de Qwen conservan revisión. En la muestra T082, 874 de 1.000 filas quedaron sin candidata, 104 con una y 22 con varias. En 64 se pudo inferir directamente un ticker histórico. Es un diagnóstico de cobertura y no una medida de acierto. El catálogo no cubre todo FNSPID.
+
+T093. El motor carga `datos/catalogo_empresas.json` versión 2026-11-16.1. El catálogo separa entidades y alias de las cotizaciones con vigencia. Contiene 7.965 entidades, 13.329 registros de alias y tres cotizaciones acotadas a 2020 (Apple, Microsoft y Amazon), con fuentes en el catálogo. Los nombres de la SEC proceden de la instantánea local T082. Se normalizaron nombres legales, se evitaron alias de una palabra generados automáticamente y se añadieron alias manuales de emisores conocidos. El motor prioriza coincidencias más largas, agrupa alias de la misma entidad y conserva varios candidatos cuando un mismo nombre corresponde a entidades distintas. Una candidata fija la empresa objetivo del sentimiento. Varias habilitan Qwen para proponer la protagonista con evidencia. La salida distingue símbolos de referencia SEC y ticker histórico único. Fuera de la cobertura histórica inventariada, el ticker histórico queda pendiente. El catálogo de nombres es operativo para Impacto y requiere ampliación de vigencias para cubrir el original completo.
+
+T092. La incidencia pasa a llamarse «Identificar empresa del titular». Su recuento indica el alcance de la revisión y el frontend omite el porcentaje. Impacto muestra cero, una o varias candidatas. Una empresa reconocida se toma como objetivo del titular sin Qwen. Con varias candidatas se consulta Qwen dentro de los límites del motor. Sin candidatas se deja pendiente. La identidad y la cotización histórica se resuelven por separado. El catálogo operativo datos/catalogo_empresas.json falta.
+
+T091. La auditoría en el frontend usa una barra aproximada por bytes durante la lectura y animación sin porcentaje al verificar el origen, calcular recuentos, comprobar identidades, exportar y verificar huellas. Las actualizaciones viajan por la cola de la interfaz. La pestaña Archivo muestra un registro de operaciones con horas, resumen de inspección, etapas, cancelación y resultado. El informe JSON mantiene el detalle reproducible.
+
+T087. En auditorías nuevas, «Papel de la empresa sin verificar» cubre todo titular presente con independencia de su ticker original. La mitigación global consulta Qwen solo ante dudas con candidatas y conserva ticker de origen, empresa y cotización propuestas, evidencia y motivo pendiente. El papel puede examinarse con fecha indeterminada, aunque el ticker requiere fecha y cotización histórica única. Los verbos de analista raises y cuts no bastan por sí solos para identificar a la protagonista. Las auditorías previas necesitan reauditarse para usar la incidencia nueva. Se conserva la lectura de borradores antiguos y se rechaza simular la acción Qwen antigua por ticker ausente.
+
+Confirmar un plan verifica las huellas del informe, índice, borrador, simulación y archivo de propuestas ya evaluado. El plan conserva las referencias al impacto y a sus propuestas. La confirmación no repite Qwen ni aprueba automáticamente las asignaciones. Por indicación expresa del usuario no se publica ningún piloto en DuckDB. Siguen pendientes el catálogo histórico operativo y una auditoría completa publicada. La ejecución T075 conserva su manifiesto original en running, sin salidas finales verificadas.
+
+#### Política vigente de tratamiento antes de DuckDB (T085)
+
+1. Conservar la fila fuente, el titular y el ticker original. En FNSPID, el titular es el texto del análisis, conforme a la decisión anterior basada en la baja cobertura del cuerpo. El ticker original no determina de qué empresa habla el titular.
+2. Detectar menciones con un diccionario versionado de nombres y alias. Aplicar reglas de contexto para distinguir empresa protagonista, fuente o analista, contraparte o contraste y mención incidental. Si hay varias protagonistas, registrar esa situación. Sin candidatas, dejar pendiente la detección de entidad y registrar el motivo.
+3. Consultar un único Qwen3-1.7B Q8_0 local con llama.cpp cuando haya candidatas y quede duda sobre el papel o la protagonista. La mitigación es una decisión global de Auditoría e Impacto muestra propuestas con su evidencia. La cita literal apoya la revisión y requiere comprobar que la expresión se refiere a la protagonista. La tarea de Qwen en este paso es la referencia empresarial. La polaridad corresponde a la etapa de sentimiento.
+4. Validar el vínculo antes de aceptar una propuesta. Después, traducir la empresa al ticker mediante el catálogo histórico y exigir una cotización inequívoca vigente en la fecha. Trazar el identificador de empresa, ticker original, ticker inferido, evidencia, método, versión del catálogo y estado de revisión. Si el ticker sigue siendo incierto, conservar la identidad validada y dejar el ticker pendiente.
+5. Conservar la noticia en DuckDB y excluirla del panel que exige un vínculo único si el papel, la identidad o el instrumento siguen pendientes, o si hay varias protagonistas. Registrar el motivo y resumir las exclusiones por año y fuente. Medir precisión de las asignaciones aceptadas, cobertura utilizable y propuestas emitidas cuando correspondía abstenerse antes de autorizar aceptación automática.
+
+Evidencia. T081 obtuvo 657/1.000 coincidencias en la muestra dirigida. T082 derivaría 163/1.000 filas aleatorias con el diccionario ampliado, con 820 sin candidatas. T084 evaluó esas 163 derivaciones con referencias fijadas por Codex antes de inferir: 104 coincidencias, 73 de 120 propuestas correctas y 31 abstenciones correctas. Con la protagonista disponible, acertó 73 de 85. Hubo 47 asignaciones forzadas cuando faltaba la candidata correcta o no cabía elegir una sola. Las cifras son diagnósticas y la cobertura del diccionario condiciona la tasa de derivación. La política de revisar las propuestas sigue vigente.
+
+Estado del software. La mitigación implementada se ofrece en la incidencia de ticker ausente y genera propuestas en Impacto. Aplicar la detección del papel también a registros con ticker, completar el catálogo histórico operativo y publicar vínculos revisados en DuckDB quedan pendientes. Los pilotos T082 y T084 ya estudiaron la referencia empresarial sin usar el ticker original.
+
+T084. Se evaluó Qwen sobre los 163 titulares derivados en T082. Codex leyó cada titular y fijó la expectativa antes de inferir, sin usar ticker original. Se distinguió protagonista disponible (85), ausencia de protagonista única (40) y protagonista o instrumento objetivo ausente de las candidatas (38). Qwen coincidió en 104/163 (63,8 %): 73 asignaciones correctas de 120 propuestas y 31 abstenciones correctas de 78 esperadas. En las 85 filas con candidata protagonista, acertó 73 y se abstuvo en 12. Propuso una empresa 21 veces cuando no había protagonista única y 26 cuando faltaba la candidata correcta. Esta evaluación mide el flujo con candidatas de T082 y referencia de Codex, sin adjudicación humana independiente. Se mantiene la revisión previa a aceptar propuestas.
+
+T083. Política acordada para la calidad del vínculo empresa–titular antes de DuckDB. Evaluar el papel de la empresa con independencia del ticker original. Usar Qwen como mitigación para proponer la empresa cuando las reglas dejan dudas. Tras validar la identidad y el papel, traducir la empresa al ticker mediante el catálogo histórico vigente en la fecha. Conservar la evidencia, el estado de revisión y el motivo de exclusión cuando proceda.
+
+Si el titular sigue siendo ambiguo, la propuesta carece de respaldo suficiente o hay varias protagonistas y el panel exige una sola, conservar la noticia en la base con el vínculo pendiente y excluirla del panel por empresa. Registrar las exclusiones por año y fuente para evaluar cambios en la composición de la muestra. Una cita literal por sí sola acredita presencia, pero no protagonismo.
+
+Antes de automatizar la aceptación, evaluar Qwen sobre los 163 titulares derivados en T082 con referencias fijadas por lectura previa del titular. Medir la precisión de las asignaciones aceptadas, la proporción de titulares utilizables y las asignaciones forzadas cuando procedía abstenerse. El 16,3 % de derivación de T082 y el 65,7 % de coincidencia de T081 proceden de muestras distintas. Quedan pendientes esa evaluación y la aplicación de la política a DuckDB.
+
+T082. Piloto de volumen de derivación a Qwen con 1.000 filas al azar de FNSPID, sin filtrar ni usar el ticker original, semilla 42. Se aplicaron reglas de papel a nombres y alias reconocidos. Con el diccionario de T081, 62 se derivarían a Qwen, 4 a reglas y 934 quedaron sin candidatas. Con ampliación de nombres de emisores actuales de la SEC, 163 se derivarían a Qwen, 17 a reglas y 820 quedaron sin candidatas. La revisión puntual detectó nombres omitidos, falsos positivos y una atribución de analista que la regla habría tomado por empresa protagonista. El 16,3 % es la tasa de derivación del prototipo ampliado. La cobertura y la calidad de las reglas impiden interpretarla como tasa definitiva de necesidad de Qwen. Este piloto separa resolver el papel de la empresa en el titular y traducir su identidad a un instrumento con catálogo histórico. No ejecutó inferencia ni modificó el flujo operativo.
+
+T081. Línea base diagnóstica sobre 1.000 titulares únicos de FNSPID con menciones múltiples, seleccionados mediante patrones de atribución, contraste, listado y coparticipación. Se incluyeron 302 con ticker ausente y 698 con ticker ocultado a Qwen. Las candidatas y expectativas se prepararon antes de inferir mediante un repertorio de alias y patrones lingüísticos. Se comprobó por lectura directa una submuestra de 64 sin consultar las predicciones. Las 64 expectativas coincidieron con las de los patrones. El ticker original se conservó como trazabilidad. Qwen3-1.7B Q8_0 con llama.cpp b12416 obtuvo 657 coincidencias, 504 empresas correctas entre 772 propuestas y 153 abstenciones correctas de 383 esperadas. Hubo 230 asignaciones forzadas, 75 abstenciones donde se esperaba empresa y 38 selecciones de empresa incorrecta. Concordancia de 187/302 en ausencias reales y 470/698 en ocultación. La línea base mide el desambiguador ante candidatas ya preparadas. La muestra dirigida y la referencia semiautomática limitan la extrapolación. Resultados y configuración en `output/runs/T081-linea-base-1000/`.
+
+T080. Piloto diagnóstico sobre 12 titulares reales de FNSPID seleccionados por mención múltiple entre los primeros 6.947 registros. Se introdujeron candidatas y expectativas manuales para aislar la desambiguación de Qwen3. Coincidió en 9 de 12 casos, con dos abstenciones correctas. En dos titulares colectivos forzó una empresa y en otro confundió un actor que influye en los resultados con la empresa cuyos resultados se anuncian. La muestra no es representativa. No valida catálogo, ticker ni aplicación a DuckDB.
+
+T079. Se verificó inferencia real con llama.cpp b12416 para Windows x64 (CPU) y Qwen3-1.7B Q8_0. El repositorio oficial de Qwen usado ofrece Q8_0 y la ruta Q4_K_M ensayada devolvió 404. El ejecutable portátil y el GGUF oficial quedan en `output/modelo/`. La ruta de pesos vigente es `output/modelo/Qwen3-1.7B-Q8_0.gguf`, que sustituye Q4_K_M en T077 y T078. El prompt pide distinguir explícitamente fuente de protagonista y abstenerse si hay protagonistas equivalentes. La evidencia literal comprueba presencia, no pertinencia semántica. Las propuestas dudosas requieren revisión. Los resultados de titulares sintéticos son diagnósticos. Quedan pendientes el catálogo histórico operativo y la evaluación con una muestra real anotada.
+
+T078. Al seleccionar un CSV, la interfaz inicia en segundo plano un proceso local de llama.cpp con Qwen3-1.7B. El backend busca `llama-server.exe` en `output/modelo/`, `llama-server` en PATH o `llama serve` en la distribución unificada. Colocar los pesos oficiales cuantizados en `output/modelo/Qwen3-1.7B-Q4_K_M.gguf`. El ejecutable y los pesos son dependencias locales, excluidas de Git. El código espera a que el servidor esté listo en un puerto local asignado para la sesión. La ventana reutiliza el proceso al cargar otro CSV y lo cierra al salir. Si faltan las dependencias, se informa en la interfaz y el CSV puede auditarse.
+
+En el tratamiento previo a DuckDB, Impacto usa ese proceso para casos ambiguos cuando se elige la mitigación global. Los casos claros se resuelven por catálogo y la selección del CSV no ejecuta inferencia sobre sus filas. Las ejecuciones del backend fuera de la ventana arrancan su proceso al encontrar el primer caso ambiguo y lo cierran al finalizar. Sigue pendiente la aplicación de las propuestas a DuckDB. Esta configuración sustituye el arranque manual de T077.
+
+T077. En Auditoría, la incidencia «Falta el ticker» ofrece la mitigación global «Desambiguar con Qwen3 · llama.cpp». La fase «Empresa ambigua» se evalúa al simular esa decisión sobre las filas del índice. Si falta la columna de ticker, las auditorías nuevas registran la incidencia en todas las filas interpretadas. Reejecutar auditorías anteriores si omitieron esa columna.
+
+Configurar `datos/catalogo_empresas.json` con un objeto `version` y una lista `entries`. Cada entrada requiere `company_id`, `aliases` (lista de nombres), `ticker`, `market` y `valid_from` (AAAA-MM-DD). `valid_to` es opcional y ambos límites son inclusivos. Cada cotización tiene su propia entrada. El operador aporta el catálogo histórico y su procedencia. La simulación requiere un titular mapeado. Sin fecha interpretable, sin candidatas en catálogo o con varias cotizaciones vigentes para la empresa, el ticker queda pendiente.
+
+El motor reconoce un único candidato seguido de un verbo directo de una lista acotada al inicio del titular. Para candidatas cuyo papel siga dudoso consulta únicamente Qwen3-1.7B GGUF mediante `llama-server` local en `127.0.0.1:8080`, con el alias `qwen3-1.7b`. Usa candidatura cerrada, semilla 42, temperatura cero y respuesta JSON. La evidencia debe ser un fragmento literal con un alias que distinga a la candidata. Una respuesta sin respaldo deja el caso pendiente. El modelo resuelve referencia a empresa. El ticker se toma del catálogo y la polaridad se tratará en su propio paso. Se consultan como máximo 16 candidatas y titulares de hasta 2.000 caracteres por llamada.
+
+En Windows, con el binario de llama.cpp disponible, ejecutar `llama-server -hf Qwen/Qwen3-1.7B-GGUF:Q4_K_M --alias qwen3-1.7b --host 127.0.0.1 --port 8080 --jinja`. Si se usa la distribución con ejecutable unificado, sustituir `llama-server` por `llama serve`. Referencias: [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) y [GGUF oficial](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF).
+
+Impacto muestra las filas examinadas, las consultas, las propuestas, las pendientes y ejemplos con evidencia. El JSONL de la simulación conserva las decisiones propuestas por fila, las candidatas y el método. El resumen incluye las huellas del artefacto, del catálogo y de la instrucción. Estas propuestas se revisan antes de aplicar cambios a la base. La prueba con pesos reales, el catálogo histórico operativo y la validación en una muestra anotada quedan pendientes.
+
+Una ventana CustomTkinter con pestañas principales por módulo y estado de ejecución visible en el módulo correspondiente. Las etapas pendientes se identifican como tales y no simulan éxito.
 
 | Pantalla | Acciones | Salida |
 |---|---|---|
@@ -839,6 +1043,32 @@ CLI argparse: inspeccionar, auditar, simular, cargar, verificar; etapas científ
     uv run software/frontend.py
 
 Códigos: 0 completado, 2 argumentos/pendientes, 1 error técnico/invariante, 130 cancelado. Verificar genera fixtures temporales dentro de funciones de backend, sin red/modelos reales por defecto; pruebas reales opt-in y diferenciadas. Limpiar solo destino temporal resuelto/verificado. No volcar datasets en consola.
+
+Estado T041: la interfaz permite elegir o inspeccionar un CSV local, precargar FNSPID, confirmar D02, ejecutar o cancelar la auditoría y abrir ejecuciones guardadas. Muestra recuentos, controles pendientes, ausencias y concentración, y pagina evidencias de filas e intervalos. Las operaciones de backend se ejecutan en un hilo de trabajo. Las elecciones por código y motivo se guardan como borrador vinculado al informe y al CSV auditado. Simulación, confirmación, reglas para intervalos concretos, aplicación y DuckDB quedan pendientes.
+
+Estado T042: la pestaña Impacto ejecuta y puede cancelar la simulación del borrador guardado, muestra resultados incrementales y retira de la vista la simulación anterior al guardar reglas distintas o cambiar de auditoría.
+
+Estado T046: Auditoría es una pestaña principal de la aplicación del TFM. Contiene Fuente y ejecución, Informe, Incidencias y decisiones e Impacto. Noticias y tickers, Modelos, Asociaciones y Resultados tienen pestañas principales propias con estado pendiente. La navegación conserva el estado de la auditoría. La futura fase de modelos distinguirá puntuación y evaluación de las etapas con entrenamiento previsto.
+
+Estado T051: Preparar muestra de prueba precarga el CSV local de 100.000 registros, el dialecto, mapeo, formato de fecha, semilla 42 y procedencia. Conserva la confirmación explícita del usuario antes de ejecutar. Abrir piloto abre un informe existente.
+
+Estado T052: Abrir registro sustituye los accesos de selección de CSV por un selector con CSV de prueba y CSV completos. Muestra los dos pilotos locales y el original FNSPID si están disponibles y permite buscar otro CSV en ambas categorías. Los registros conocidos precargan formato y alcance; la confirmación explícita sigue siendo necesaria.
+
+Estado T054: el selector limpia la inspección anterior al cambiar de registro. La interfaz y la CLI de incidencias solo abren ejecuciones finalizadas cuyo estado concuerda con el informe y sus productos, incluidos informes parciales fallidos. La paginación valida límites de SQLite y el filtro de año se limita al intervalo 1–9999.
+
+Estado T056: los manifiestos deben declarar las referencias de salida y sus campos obligatorios. La inspección advierte cuántos registros tienen una anchura irregular y no propone ese delimitador, aunque se haya solicitado explícitamente.
+
+Estado T065: la auditoría se organiza en Archivo, Decisiones e Impacto. El formato y mapeo se mantienen plegados hasta solicitarlos; la confirmación D02 permanece visible. Decisiones enumera una vez cada incidencia presente en el conjunto auditado, con filas afectadas, porcentaje, gravedad y decisión guardada. Al seleccionar una incidencia se muestra la recomendación y las alternativas disponibles; guardar crea una regla para todas las filas de ese tipo en esa auditoría, sin filtros por ticker, fuente o año. La consulta paginada de filas se abre aparte y es informativa; no modifica el alcance de la decisión. La simulación de impacto sigue siendo un paso separado.
+
+Estado T068: para TICKER_MISSING, la lista global propone cuatro opciones: sugerir empresa desde titular y validar contra catálogo versionado (recomendada; no asigna coincidencias ambiguas), asignar manualmente con evidencia verificable, conservar para análisis de titulares sin vínculo a precios, o excluir del panel empresarial conservando la noticia. Las dos opciones de resolución se representan como revisión pendiente en impacto. La interfaz y el borrador permiten elegirlas para toda la incidencia; el catálogo, la adjudicación efectiva, el editor de asignaciones y la carga DuckDB quedan pendientes. Esta recomendación se basa en la decisión aceptada por el usuario tras el recorrido del original T067: aproximadamente 90 % sin cuerpo, por lo que el análisis de sentimiento usará titulares.
+
+Estado T071: la interfaz solo precarga el original FNSPID desde `trabajo/csv_originales/`; los pilotos T040/T045 y sus botones de apertura se retiraron con los artefactos. El selector sigue permitiendo al usuario elegir un CSV y marcar alcance de muestra/completo. Las auditorías y pilotos eliminados deberán regenerarse antes de probar esos flujos.
+
+Estado T073: «Seleccionar CSV…» abre directamente el diálogo nativo de archivos. El selector se inicia en `trabajo/csv_originales/` cuando existe; al cancelar no cambia la selección actual. Una ruta reconocida de FNSPID carga su mapeo y alcance completo. Cualquier otro archivo elegido se carga como muestra, con formato/mapeo genéricos para revisar y confirmar; el usuario puede ajustar el alcance antes de auditar. Verificación interactiva: la GUI arrancó con CPython 3.14.7; se seleccionó el original FNSPID y se observaron la ruta, el alcance completo, formato y mapeo precargados. Cancelar una segunda selección conservó la ruta y configuración. No se inspeccionó ni auditó el CSV.
+
+Estado T074: el selector se inicia en `<raíz>/datos/`, donde están FNSPID y los siete CSV Yahoo, todos planos. FNSPID se identifica como archivo completo. Para otras rutas el alcance inicial continúa siendo muestra. Backend usa `<raíz>/output/` para staging de adquisiciones; publica las descargas CSV directamente en `datos/` y evita sobrescribir una fuente añadiendo sufijo de hash si el nombre ya existe con contenido distinto.
+
+Propuesta de evaluación T069: separar detección de entidades y desambiguación semántica. Para titulares con dos o más candidatos, medir por separado detección de entidad, clasificación del papel y asignación correcta de empresa; crear una muestra estratificada de titulares con una empresa, varias empresas, comparaciones/rivalidad, adquisición/contraparte, alias ambiguos y ningún candidato. Dos revisores humanos pueden etiquetar papeles de forma independiente y adjudicar discrepancias antes de comparar reglas, modelo supervisado o LLM local. Mantener revisión humana para desacuerdos y ambigüedad. No implementar ni usar asignaciones del LLM en el panel hasta que el estudiante apruebe método, protocolo y umbrales a partir de esa evaluación.
 
 ### 15.24 Pruebas de aceptación
 
@@ -1056,6 +1286,13 @@ Fuentes primarias contrastadas: [contrastes lineales statsmodels](https://www.st
 | V56 | Hueco sin filas y sin evidencia de ausencia real | Visible como unknown con clave de intervalo; simulación conserva los recuentos por fila y muestra el efecto por intervalo |
 | V57 | Instante conocido antes de la apertura, justo al corte y después del cierre | Sin D05 se bloquea la asignación definitiva. Con una regla de prueba, verificar cada frontera y que ninguna apertura preceda a disponibilidad |
 | V58 | Fecha sin hora en festivo y dos publicaciones asignadas a la misma apertura | Con calendario de prueba, usar la primera apertura posterior al fin del día local; agregar ambas en una unidad empresa–sesión |
+| V59 | Informe con varias incidencias distribuidas entre tickers, fuentes y años | Mostrar cada tipo una sola vez con el total auditado, recomendación y alternativas; guardar la elección por tipo para todas sus filas; la consulta de filas separada solo inspecciona y pagina evidencia |
+
+| V60 | Ticker ausente, titular con un alias verificado, titular ambiguo con dos empresas, alias sin evidencia, o asignación manual | Ofrecer las cuatro decisiones globales; solo candidato único validado puede resolverse; ambigüedad y asignación manual sin evidencia quedan pendientes; conservar sin ticker permite titulares pero no join a precios; exclusión afecta solo al panel empresarial; conservar fila original, ticker observado y procedencia |
+| V61 | Titulares “A compra B”, “A supera a B”, “proveedor de A afectado por decisión de B”, alias ambiguos y titular sin contexto | Separar entidades detectadas de papel semántico; registrar sujeto/actor/contraparte/comparación/indeterminado con evidencia; ni diccionario ni LLM asignan automáticamente por sí solos; casos inciertos quedan sin vínculo o para revisión humana; evaluar modelo con muestra adjudicada y métricas por papel antes de habilitarlo |
+| V62 | Conversión de Yahoo JSON.XZ a siete CSV, 169 campos comunes, NaN y 51.272 declarados vs 70.974 contados | Verificar hashes/tamaños fuente y salida; contar todos los objetos; documentar que 51.272 coincide con listas de un ticker y no resolver la diferencia sin evidencia; registrar zona temporal ausente; serializar listas/objetos como JSON en celdas y normalizar no finitos a NULL; conservar huellas comprimidas en procedencia y marcar el resultado como exploratorio, no auditoría |
+| V63 | Instalación limpia con ocho CSV planos en `datos/` y sin artefactos piloto | La interfaz abre `datos/`, reconoce FNSPID y carga su configuración; otros CSV parten como muestra; nuevas descargas CSV se publican planas con metadatos de procedencia; no se sobrescribe un archivo distinto y el FNSPID conserva su SHA256 |
+| V64 | Abrir el selector, elegir FNSPID, elegir otro CSV, cancelar | Se abre directamente el diálogo de archivos; FNSPID carga mapeo/alcance conocido, otro archivo entra como muestra revisable, cancelar preserva el estado anterior |
 
 ## Biblioteca local de artículos
 

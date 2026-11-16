@@ -7,9 +7,14 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Datos y salidas voluminosas (se conservan localmente; reglas en DOCUMENTO_MAESTRO.md 15.15)
+datos/
 trabajo/
 output/runs/*
 !output/runs/.gitkeep
+output/modelo/
+
+# Copias locales de herramientas de agentes (no son productos del proyecto)
+.agents/
 
 # Bibliografía pesada: los PDF se conservan localmente; referencias y huellas en LEEME.md y manifest.json
 Bibliografia/*.pdf
