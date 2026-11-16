@@ -31,7 +31,7 @@ from functools import lru_cache
 from http.client import IncompleteRead, InvalidURL
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory, gettempdir
-from threading import Event
+from threading import Event, Thread
 from time import monotonic, sleep
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -699,6 +699,35 @@ def infer_company_llama(runtime, title, candidates):
     return None, None
 
 
+def _inferir_con_recuperacion(runtime, title, candidates, ctx, *, presupuesto: float = 90.0):
+    """Consulta Qwen con tope duro; si el servidor se atasca, lo reinicia una vez.
+
+    Una respuesta atascada no puede colgar la simulación: la consulta corre en un
+    hilo auxiliar y el cierre del servidor desbloquea su socket."""
+    for intento in (1, 2):
+        resultado = []
+
+        def trabajar():
+            try:
+                resultado.append(("ok", infer_company_llama(runtime, title, candidates)))
+            except Exception as error:  # frontera del proceso externo; se informa arriba
+                resultado.append(("error", error))
+
+        hilo = Thread(target=trabajar, daemon=True)
+        hilo.start()
+        hilo.join(presupuesto)
+        if resultado:
+            tipo, valor = resultado[0]
+            if tipo == "ok":
+                return valor
+            raise ValueError("No se pudo consultar el proceso local de Qwen3 iniciado por el proyecto.") from valor
+        ctx.emit(f"Qwen3 no respondió en {int(presupuesto)} s (intento {intento}); reiniciando el servidor…")
+        runtime.close()
+        runtime.start(ctx)
+    raise ValueError("Qwen3 siguió atascado tras reiniciar el servidor. Cancela y vuelve a intentarlo; "
+                     "si se repite, revisa llama.cpp y los pesos en output/modelo/.")
+
+
 def preview_company_assignments(db, report, ctx, runtime=None):
     version, catalog_hash, aliases, listings, reference_tickers = load_company_catalog(
         DATA_DIR / "catalogo_empresas.json")
@@ -751,7 +780,7 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                 elif 2 <= len(candidates) <= 16 and len(title) <= 2000:
                     counts["queried"] += 1
                     runtime.start(ctx)
-                    company, evidence = infer_company_llama(runtime, title, candidates)
+                    company, evidence = _inferir_con_recuperacion(runtime, title, candidates, ctx)
                     check_cancelled(ctx)
                     if company:
                         method = "llama_cpp"
@@ -3244,6 +3273,8 @@ def verificar_sistema(suite: str) -> int:
             assert producer_manifest["outputs"][0]["sha256"] == sha256(payload)
         return 0
     if suite == "tratamientos":
+        from unittest.mock import patch
+
         with TemporaryDirectory(prefix="tfm-tratamientos-") as temporary:
             flow = _flujo_tratamientos_sintetico(Path(temporary))
             folder = flow["normalizacion"]
@@ -3260,6 +3291,44 @@ def verificar_sistema(suite: str) -> int:
                           (folder / "exclusiones_analiticas.jsonl").read_bytes().splitlines()]
             assert len(exclusions) == 1 and exclusions[0]["representative"] == 1
             assert exclusions[0]["company_id"] == "sec:1"
+
+            # Tope duro de consulta: un servidor atascado se reinicia una vez y, si
+            # vuelve a atascarse, aborta con mensaje claro en lugar de colgar.
+            recovery_ctx = ExecutionContext("recup", Path(temporary) / "recup", Event(), lambda _: None)
+            atascado = type("StuckRuntime", (), {})()
+            atascado.url = "http://127.0.0.1:1"
+            atascado.starts = atascado.closes = 0
+
+            def arrancar(ctx=None):
+                atascado.starts += 1
+
+            def cerrar():
+                atascado.closes += 1
+
+            atascado.start = arrancar
+            atascado.close = cerrar
+            bloqueo = Event()
+            with patch(f"{__name__}.infer_company_llama", side_effect=lambda *a, **k: bloqueo.wait(10)):
+                try:
+                    _inferir_con_recuperacion(atascado, "Apple Inc reports",
+                                              {"sec:1": {"aliases": {("apple", "inc")}, "listings": set()}},
+                                              recovery_ctx, presupuesto=0.2)
+                except ValueError as error:
+                    assert "siguió atascado" in str(error)
+                else:
+                    raise AssertionError("La consulta atascada no abortó")
+                bloqueo.set()
+            assert atascado.starts == 2 and atascado.closes == 2, (atascado.starts, atascado.closes)
+            with patch(f"{__name__}.infer_company_llama", side_effect=ValueError("sin transporte")):
+                try:
+                    _inferir_con_recuperacion(atascado, "Apple Inc reports",
+                                              {"sec:1": {"aliases": {("apple", "inc")}, "listings": set()}},
+                                              recovery_ctx)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("Un error de transporte debe abortar sin reiniciar")
+            assert atascado.starts == 2 and atascado.closes == 2
         return 0
     if suite == "duckdb":
         import duckdb

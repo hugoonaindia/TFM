@@ -1189,6 +1189,17 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Archivos: `software/backend.py`, `software/frontend.py`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json`, `AGENTS.md` y este diario.
 - Pendiente: re-simulación del usuario, normalización y carga; la cadena real de T088; P07–P12.
 
+## T112 - Tope duro y autorrecuperación en las consultas a Qwen
+
+- Fecha: 16 de noviembre de 2026. Herramienta: OpenCode (LongCat 2.5 Free) con PowerShell, Python 3.11.9 y uv (CPython 3.14.7).
+- Peticiones literales: «falla la revision de impacto» y «trata de arreglarlo, voy a cancelar».
+- Diagnóstico: la simulación del usuario (run `4e1944f2…`) se atascó: el archivo temporal de propuestas quedó congelado en 3,27 MB (~8.000 filas de 20.000) más de 15 minutos mientras el servidor Qwen consumía CPU continua (~7.226 s) sin producir propuestas; el trabajador esperaba una consulta sin respuesta. Se descartó una fase del SQL como causa (las suites cubrían el mismo flujo) y se atribuye al estado del servidor llama.cpp tras los cierres abruptos del día.
+- Corrección en `backend.py`: nueva función `_inferir_con_recuperacion` — cada consulta corre en un hilo auxiliar con presupuesto de 90 s; sin respuesta, se reinicia el servidor una vez (cerrar el proceso desbloquea el socket del hilo) y se reintenta; segundo atasco → aborto con mensaje claro. Un error de transporte aborta sin reiniciar. Tras el reinicio final queda un servidor fresco. El previsualizador usa esta función en lugar de llamar a `infer_company_llama` directamente.
+- Suite `tratamientos` ampliada: servidor atascado (dos reinicios, aborto con «siguió atascado») y error de transporte (aborto inmediato sin reiniciar). Pasaron `contratos`, `fuente`, `auditoria`, `tratamientos` y `duckdb`; `py_compile` y ruff (selectores reales) correctos.
+- Limpieza operativa: eliminados los intentos de simulación atascados/obsoletos (`4e1944f2…` y el impacto previo `a46519b1…`, desactualizado por el diseño T111) y cerrados los dos `llama-server` (el atascado y un huérfano idle). El borrador de 6 decisiones del run `8286f50b…` queda intacto. Ventana relanzada con el código corregido.
+- Archivos: `software/backend.py`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json`, `AGENTS.md` y este diario.
+- Pendiente: el usuario repite la simulación (si vuelve a atascarse, el mensaje del aborto lo dirá y lo reproduciré de forma controlada); normalización y carga; cadena real de T088; P07–P12.
+
 ## T107 - Prueba real del pipeline completo con muestra de 20.000 registros
 
 - Nota de numeración: esta entrada se registró primero como T101 y se renumeró a T107 al detectar la colisión con la intervención paralela de corrección de la carga (diario T101, JSON 0.1.80, commit 8dea4d8). La carpeta de la prueba conserva el nombre `T101-muestra-real-duckdb`, creado antes de detectar la colisión. La prueba se ejecutó con el código de T100 (commit 3e722c2), antes de las correcciones de carga de las intervenciones T101 y T102 paralelas; los recuentos corresponden a esa versión.
