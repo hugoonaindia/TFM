@@ -316,6 +316,23 @@ class TfmWindow(ctk.CTk):
         self.load_record(path, scope)
 
     def load_record(self, path, scope):
+        if self.detail_window is not None and self.detail_window.winfo_exists():
+            self.detail_window.destroy()
+        self.detail_window = self.detail_page = self.detail_filters = None
+        self.report = self.index = self.report_ref = None
+        self.rules = {}
+        self.selected_code = None
+        self.action_values = {}
+        self.issue_overview.delete(*self.issue_overview.get_children())
+        self.decision_summary.configure(text="Ejecuta o abre una auditoría para revisar sus decisiones.")
+        self.issue_title.configure(text="Sin auditoría abierta")
+        self.issue_facts.configure(text="")
+        self.action.configure(values=["Sin decisión"])
+        self.action.set("Sin decisión")
+        self.strategy.configure(text="")
+        self.decision_feedback.configure(text="")
+        self.reset_impact()
+        self.tabs.set("Archivo")
         self.show_text(self.operation_log, "")
         self.log_operation(f"Archivo seleccionado: {path.name}")
         known = self.known_records().get(path.resolve())
@@ -560,7 +577,7 @@ class TfmWindow(ctk.CTk):
         completeness = "completa" if report["audit_complete"] else "parcial; limita las conclusiones"
         self.decision_summary.configure(
             text=f"{scope} · {counts['records_parsed']:,} filas interpretadas · "
-                 f"{counts['records_rejected']:,} rechazadas · auditoría {completeness}"
+                 f"{counts['records_rejected']:,} rechazadas · auditoría {completeness} · {report['audit_id']}"
         )
         self.populate_issue_overview()
         self.selected_code = None

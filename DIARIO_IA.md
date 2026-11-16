@@ -1105,3 +1105,54 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Se consultaron AGENTS, Git, maestro, diario y especificaciones. La revisión partió de T100, commit 3e722c2, con árbol limpio. Con Codex, PowerShell, Python y uv se revisaron normalización, confirmación y carga inicial.
 - Corregido en backend.py: respetar la acción de duplicados del plan, admitir cero empresas, conservar el alcance de revisiones analíticas, distinguir fechas inválidas o desconocidas, verificar la huella del impacto e integridad de los ficheros, rechazar diferencias de longitud y limpiar una revisión movida si su registro falla. Solo se clasifica como bloqueo SQLite la contención real.
 - Ampliada la suite existente duckdb con rechazo de impacto alterado y carga sin empresas con duplicados pendientes de revisión. Pasaron tratamientos, duckdb y compilación de ambos módulos. Especificaciones 0.1.80 sincronizadas y huella verificada. No se cargaron datos reales.
+
+## T102 - Revisión del recorrido de auditoría, interfaz y carga
+
+- Fecha: 16 de noviembre de 2026. Petición literal: «A trata de revisar exhaustivamente el código. Quiero que todo funcione bien».
+- Se consultaron AGENTS, Git, maestro, diario, especificaciones y el código de ambos módulos, desde selección e inspección hasta auditoría, impacto, normalización y carga. En frontend.py se eliminó el estado de la auditoría anterior al seleccionar un CSV y se añadió el identificador de ejecución a Decisiones.
+- En backend.py se admite auditar un CSV con titular y sin columna de ticker. La carga retiene en revisión los vínculos sin ticker histórico. Los vínculos analíticos se toman de la fila representante al consolidar, y se elimina la tabla en memoria de asignaciones vistas. Los errores del motor y estructuras ausentes o inválidas en la normalización se devuelven como fallos del manifiesto.
+- Validación con Codex, PowerShell, Python, Ruff y uv: pasaron las suites contratos, fuente, auditoria, tratamientos y duckdb. Una ventana Tk automatizada y oculta abrió la auditoría sintética de un CSV sin ticker y comprobó el reinicio de estado al seleccionar otro CSV. Se verificó que un ticker histórico ausente queda pending_review y que un error DuckDB inyectado termina la ejecución como failed. Compilación de ambos módulos, diff y huella documental comprobados. Especificaciones 0.1.81.
+- Pruebas temporales y sintéticas. La carga real de FNSPID, el botón de carga en el frontend y la suite integracion siguen pendientes.
+
+## T103 - Consulta e importación del catálogo de cotizaciones históricas
+
+- Fecha: 16 de noviembre de 2026. Petición literal: «Quiero que la parte del diccionario sea exhaustiva y que cubra todas las empresas y que haga, digamos, la conversión a ticker. Otra cosa es la parte en la que entra Quen para desambiguar o para decidir a qué se refiere o a qué empresa se refiere. Pero por el nombre de la empresa deberían poder identificarse todos los tickers y deberían convertirse automáticamente también».
+- Con Codex, Git, PowerShell y Python se consultaron AGENTS, maestro, diario, especificaciones, catálogo y fuentes de ampliación. Alpha Vantage LISTING_STATUS con demo devolvió un objeto vacío y la descarga SEC de prueba devolvió HTTP 403. No se incorporaron datos históricos nuevos.
+- Se añadieron los comandos resolver-ticker e importar-cotizaciones a backend.py. La consulta exacta por alias usa el catálogo y la fecha, sin Qwen. La importación incorpora intervalos documentados y rechaza la colisión temporal de un ticker entre emisores con mercado coincidente o desconocido.
+- Comprobaciones: FB y META a ambos lados de su cambio, dos clases de Alphabet sin forzar elección, alta sintética y resolución por alias, ausencia fuera de vigencia y rechazo de solapamiento. Ruff sin hallazgos con los selectores de errores. Maestro y especificaciones 0.1.82 sincronizados, huella verificada. Sigue pendiente obtener una fuente con cobertura histórica de todo el universo.
+
+## T104 - Búsqueda web de fuentes de cotizaciones históricas
+
+- Fecha: 16 de noviembre de 2026. Petición literal: «buscalo en la web».
+- Con Codex, búsqueda web y PowerShell se consultaron AGENTS, Git, maestro, diario, especificaciones y documentación oficial de WRDS/CRSP, Alpha Vantage y Sharadar. CRSP es la primera opción para exportar historial estadounidense de nombres, símbolos, identificadores y vigencia con acceso institucional.
+- Se consultaron tres URL públicas de Alpha Vantage. LISTING_STATUS sin fecha devolvió 14.530 filas (8.611 Stock). El ejemplo histórico oficial de bajas a 2014-07-10 devolvió 431 filas (425 Stock). La consulta de bajas a 2023-01-01 devolvió un objeto vacío. Recuentos de respuestas de demostración, no de cobertura de FNSPID.
+- Queda por obtener una exportación completa de la fuente elegida y medir cobertura. Sin cambios de código, catálogo ni especificación.
+
+## T105 - Comprobación de acceso a la exportación CRSP
+
+- Fecha: 16 de noviembre de 2026. Petición literal: «descargalo para usarlo en el diccionario».
+- Con Codex, búsqueda web y PowerShell se consultaron AGENTS, Git, maestro, diario, especificaciones, el producto oficial de WRDS y la guía universitaria de exportación. Una petición al área de datos de WRDS redirigió al formulario de inicio de sesión. No se localizó una exportación CRSP en el proyecto.
+- Acceso institucional o exportación del usuario pendientes. No se descargaron datos CRSP ni se modificó el catálogo.
+
+## T106 - Descargas gratuitas de referencia para el diccionario
+
+- Fecha: 16 de noviembre de 2026. Petición literal: «no hay nada gratis que se pueda descargar directamente».
+- Con Codex, búsqueda web y PowerShell se consultaron Git, AGENTS, maestro, diario y especificaciones. Se comprobó descarga directa del JSON público YLiu95/delisted-equity-data (HTTP 200, 1.267.579 bytes), con 514 registros de mercado US. Es una colección de bajas, con fecha de salida cuando se conoce, sin inicio de vigencia general.
+- Se recuperaron los resultados de las demostraciones Alpha Vantage de T104 y se verificó HTTP 403 de la lista SEC de nombres, símbolos y mercados en esta sesión. No se incorporaron fuentes al catálogo ni se guardaron archivos del proveedor. Cobertura histórica total pendiente.
+
+## T107 - Prueba real del pipeline completo con muestra de 20.000 registros
+
+- Nota de numeración: esta entrada se registró primero como T101 y se renumeró a T107 al detectar la colisión con la intervención paralela de corrección de la carga (diario T101, JSON 0.1.80, commit 8dea4d8). La carpeta de la prueba conserva el nombre `T101-muestra-real-duckdb`, creado antes de detectar la colisión. La prueba se ejecutó con el código de T100 (commit 3e722c2), antes de las correcciones de carga de las intervenciones T101 y T102 paralelas; los recuentos corresponden a esa versión.
+- Fecha: 16 de noviembre de 2026. Herramienta: OpenCode (LongCat 2.5 Free) con PowerShell, uv (CPython 3.14.7, duckdb 2.0.0, pytz 2026.6), catálogo real y Qwen3-1.7B Q8_0 con llama.cpp b12416 en RTX 5070 Ti.
+- Petición literal: «podemos probar con datos reales con una muestra mas pequeña».
+- Preparación: muestra derivada con el lector estricto del backend: los primeros 20.000 registros de `datos/All_external.csv` (5.731.397.037 bytes; SHA256 5d4c0180…) → `output/runs/T101-muestra-real-duckdb/muestra_20000.csv` (4.705.582 bytes; SHA256 583107d5e920a3c805fb3b789bba476b334cfcf5b7f9c711bc2f098bcc4b195c). La auditoría del derivado declara huella del original, ruta padre y método de selección («Primeros 20000 registros del original; muestra técnica no aleatoria») con alcance completo sobre el derivado.
+- Ejecución real, paso a paso:
+  - Auditoría (CLI `auditar`, run `62da8466e91a48c2a8b5305fbaa88880`): 20.000 filas interpretadas, 0 rechazos. Incidencias: BODY_MISSING 20.000, COMPANY_ROLE_UNVERIFIED 20.000, TICKER_UNVERIFIED 20.000, TIME_MIDNIGHT 19.354, TITLE_REPEAT_CANDIDATE 2.486. Sin duplicados exactos ni ticker ausente en este tramo.
+  - Borrador: BODY_MISSING → keep_and_flag; COMPANY_ROLE_UNVERIFIED → disambiguate_company_llama; TIME_MIDNIGHT → keep_sentiment_pending_time. Un primer intento abortado había guardado el borrador; el guardado se reconcilió con lo vigente en disco (coincidía) conforme al contrato de borradores.
+  - Simulación real (`simular_impacto` con catálogo 2026-11-16.2 y Qwen3 local): impacto sobre 20.000 filas, 0 excluidas, 20.000 pendientes, 0 consolidadas. Vínculo empresarial: 20.000 filas examinadas en unos 37 minutos; 870 consultas a Qwen3 (~2,5 s cada una, en serie); 4.716 titulares con una candidata, 870 con varias y 14.414 sin candidata; 3.772 propuestas de ticker y 16.228 pendientes. Evidencia y propuestas por fila en `propuestas_empresa.jsonl`.
+  - Confirmación del plan (`plan_confirmado.json` con huellas del impacto y de las propuestas) y normalización de las 20.000 filas: 19.928 con pendientes, 0 excluidas, 0 consolidadas, 0 cambios de texto.
+  - Carga a DuckDB (`cargar_datos_validados`, escritor único con `BEGIN IMMEDIATE`): revisión `5d68f754097a4c6db2955128a84121b8` activada en `output/runs/T101-muestra-real-duckdb/bases/…/datos.duckdb` (21.770.240 bytes; SHA256 e8c1c7667ccafe13…) con `revision_manifest.json`. Recuentos: 20.000 source_rows, 20.000 news (sin duplicados), 20.000 procedencias, 5.448 asignaciones (aceptadas de catálogo y pendientes de revisión) y 374 empresas.
+  - La prueba vive aislada: su `publicacion.sqlite` y su base están dentro de la carpeta de la prueba; no publica la base del proyecto. Tras un intento abortado se cerró el `llama-server` huérfano a mano; en los cierres normales el runtime lo detiene solo.
+- Validación ejecutada: encadenamiento íntegro por huellas (índice, borrador, impacto, propuestas, plan, normalización y base); la carga re-verificó auditoría, plan, propuestas, informe y datos antes de publicar; cuadre de recuentos en la revisión. Sin cambios de código en esta intervención.
+- Limitaciones: muestra técnica no aleatoria (primeros registros del original); no equivale a la auditoría del original completo ni habilita el análisis; las propuestas de Qwen requieren la revisión prevista; el titular de 2013 concentra las fechas de este tramo; los recuentos de carga corresponden al código de T100, anterior a las correcciones de las intervenciones T101 y T102.
+- Pendiente: conexión de la carga al frontend; simular/confirmar el plan de T088 y su normalización/carga reales; P07–P12 del estudio.

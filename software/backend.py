@@ -583,6 +583,79 @@ def historical_company_listing(title, listings):
     return ticker, next(iter(markets), None)
 
 
+def resolver_ticker(nombre: str, dia: date, catalogo: Path) -> dict:
+    """Busca el nombre completo en el catálogo sin inferencia semántica."""
+    version, digest, aliases, listings, _ = load_company_catalog(catalogo)
+    tokens = company_tokens(nombre)
+    companies = sorted({company for alias, company, start, end in aliases.get(tokens[0], ())
+                        if alias == tokens and start <= dia <= end}) if tokens else []
+    results = []
+    for company in companies:
+        cotizaciones = sorted({(ticker, market) for ticker, market, start, end in listings.get(company, ())
+                               if start <= dia <= end}, key=lambda entry: (entry[0], entry[1] or ""))
+        ticker, market = historical_company_listing("", cotizaciones)
+        results.append({"company_id": company, "ticker": ticker, "market": market,
+                        "cotizaciones": [{"ticker": symbol, "market": exchange}
+                                        for symbol, exchange in cotizaciones]})
+    status = ("nombre_no_reconocido" if not results else "varias_empresas" if len(results) > 1
+              else "resuelto" if results[0]["ticker"] else "cotizacion_pendiente")
+    return {"nombre": nombre, "fecha": dia.isoformat(), "estado": status,
+            "catalog_version": version, "catalog_sha256": digest, "empresas": results}
+
+
+def importar_cotizaciones(catalogo: Path, origen: Path, destino: Path, revision: str) -> int:
+    """Combina intervalos de una fuente trazable y valida antes de escribir."""
+    revision = revision.strip()
+    if not revision:
+        raise ValueError("Indica una versión para el catálogo ampliado.")
+    payload = origen.read_bytes()
+    catalog = json.loads(catalogo.read_bytes())
+    reader = csv.DictReader(io.StringIO(payload.decode("utf-8-sig")), strict=True)
+    columns = {"company_id", "name", "ticker", "market", "valid_from", "valid_to", "source"}
+    if not columns.issubset(reader.fieldnames or ()):
+        raise ValueError("El CSV requiere company_id, name, ticker, market, valid_from, valid_to y source.")
+    entries = catalog.setdefault("entries", [])
+    existing = {json_bytes(row) for row in entries}
+    by_symbol = {}
+    for entry in entries:
+        by_symbol.setdefault(entry["ticker"], []).append(entry)
+    added = 0
+    for row in reader:
+        if None in row or any(row[key] is None for key in columns):
+            raise ValueError(f"Fila {reader.line_num} incompleta.")
+        company, name, ticker, market, start, end, source = (
+            row[key].strip() for key in ("company_id", "name", "ticker", "market", "valid_from", "valid_to", "source"))
+        if not company or not company_tokens(name) or not source or not re.fullmatch(r"[A-Z0-9][A-Z0-9.-]*", ticker):
+            raise ValueError(f"Entidad, ticker o fuente inválidos en la fila {reader.line_num}.")
+        if not end or date.fromisoformat(start) > date.fromisoformat(end):
+            raise ValueError(f"Vigencia inválida en la fila {reader.line_num}; se requieren ambas fechas.")
+        start, end = date.fromisoformat(start).isoformat(), date.fromisoformat(end).isoformat()
+        aliases = [name, *((row.get("aliases") or "").split("|"))]
+        entry = {"company_id": company, "aliases": sorted({v.strip() for v in aliases if company_tokens(v)}),
+                 "ticker": ticker, "market": market or None, "valid_from": start, "valid_to": end, "source": source}
+        key = json_bytes(entry)
+        if key not in existing:
+            for other in by_symbol.get(ticker, ()):
+                same_market = not market or not other.get("market") or market == other["market"]
+                overlaps = start <= (other.get("valid_to") or "9999-12-31") and other["valid_from"] <= end
+                if other["company_id"] != company and same_market and overlaps:
+                    raise ValueError(f"El ticker {ticker} se solapa con otro emisor en la fila {reader.line_num}.")
+            entries.append(entry)
+            by_symbol.setdefault(ticker, []).append(entry)
+            existing.add(key)
+            added += 1
+    if not added:
+        raise ValueError("El archivo no aporta cotizaciones nuevas.")
+    catalog["version"] = revision
+    catalog.setdefault("sources", []).append({"file": origen.name, "sha256": sha256(payload), "entries_added": added})
+    with TemporaryDirectory(dir=destino.parent) as temporary:
+        staged = Path(temporary) / "catalogo.json"
+        write_json(staged, catalog)
+        load_company_catalog(staged)
+        staged.replace(destino)
+    return added
+
+
 def infer_company_llama(runtime, title, candidates):
     payload = {
         "model": COMPANY_MODEL, "temperature": 0, "seed": 42, "max_tokens": 256,
@@ -1228,8 +1301,9 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
     columns = report["columns"]
     title_column = columns.index("title") if "title" in columns else None
     date_column = columns.index("date") if "date" in columns else None
-    con = duckdb.connect(str(db_path))
+    con = None
     try:
+        con = duckdb.connect(str(db_path))
         for statement in BASE_DDL.split(";"):
             if statement.strip():
                 con.execute(statement)
@@ -1247,7 +1321,6 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                     FROM audit_rows r LEFT JOIN observed_dates d USING(ordinal)
                     WHERE r.parsed = 1 ORDER BY r.ordinal
                 """, (report["audit_id"],))) as cursor:
-            seen_assignment: dict = {}
             companies: dict = {}
             buffers = {
                 "source_rows": ("INSERT INTO source_rows VALUES (?, ?, ?, ?, ?, CAST(? AS JSON), ?, ?)", []),
@@ -1280,11 +1353,12 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                         news_id, title, clean if clean != title else None, item["source"],
                         original.get("date") if date_column is not None else None,
                         day, time_cause or ("complete" if day else "unknown"), 1 if clean != title else 0))
-                company = item["company_id"]
-                proposal = item["company_proposal"] or {}
+                company = item["company_id"] if representative is None else None
+                proposal = (item["company_proposal"] or {}) if representative is None else {}
                 if company:
-                    identity, source_tag, validity = "catalog_verified", "catalog_rule", "accepted"
                     ticker_inferred = item["ticker_inferred"]
+                    identity, source_tag = "catalog_verified", "catalog_rule"
+                    validity = "accepted" if ticker_inferred else "pending_review"
                 elif proposal.get("company_id"):
                     company, identity, validity = proposal["company_id"], "pending", "pending_review"
                     source_tag = proposal.get("method") or "llama_cpp"
@@ -1294,11 +1368,7 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                     if previous[0] != "catalog_verified" or identity == "catalog_verified":
                         companies[company] = (identity, source_tag if identity == "catalog_verified" else previous[1])
                     binding = (news_id, company, item["ticker_original"], ticker_inferred, source_tag, validity)
-                    existing = seen_assignment.setdefault((news_id, company), binding)
-                    if existing != binding:
-                        raise ValueError("Asignaciones contradictorias para la misma noticia.")
-                    if existing is binding:
-                        buffers["assignments"][1].append(binding)
+                    buffers["assignments"][1].append(binding)
                 pending_scopes = {code if code in DISPOSITION_SCOPES else "sentiment" for code in item["pending"]}
                 for scope in DISPOSITION_SCOPES:
                     excluded = scope in item["excluded_scopes"]
@@ -1339,9 +1409,14 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                      plan["plan_sha256"], ctx.run_id))
         con.execute("CHECKPOINT")
         return {"revision_id": revision_id, "source_rows": total, "news": total - duplicates,
-                "provenance": total, "assignments": len(seen_assignment), "companies": len(companies)}
+                "provenance": total, "assignments": counts[3], "companies": len(companies)}
+    except duckdb.Error as error:
+        raise StageError("E_DUCKDB", str(error)) from error
+    except (KeyError, TypeError) as error:
+        raise StageError("E_NORMALIZATION_DATA", "La fila normalizada tiene campos ausentes o inválidos.") from error
     finally:
-        con.close()
+        if con is not None:
+            con.close()
 
 
 def _publicar_revision(manifest: Path, normalizacion_dir: Path, ctx: ExecutionContext,
@@ -1351,7 +1426,10 @@ def _publicar_revision(manifest: Path, normalizacion_dir: Path, ctx: ExecutionCo
         raise StageError("E_CONFIG_PENDING",
                          "DuckDB no está disponible. Ejecuta con uv: uv run software/backend.py cargar …",
                          Status.BLOCKED)
-    index, report_ref, report, plan, summary, folder, stamps = _verificar_carga(manifest, normalizacion_dir)
+    try:
+        index, report_ref, report, plan, summary, folder, stamps = _verificar_carga(manifest, normalizacion_dir)
+    except (KeyError, TypeError, AttributeError) as error:
+        raise StageError("E_NORMALIZATION_DATA", "Faltan campos válidos en los metadatos de la normalización.") from error
     root = (work_root or DEFAULT_WORK_ROOT).resolve()
     root.mkdir(parents=True, exist_ok=True)
     bases = root / "bases"
@@ -2216,7 +2294,7 @@ def index_audit(db, path, digest, seed, config, ctx):
         profiles.clear()
     try:
         for record in iter_csv_records(path, spec, ctx, header_out=header, repeated_header=original_header,
-                                       required_columns=("title", "ticker"), report_progress=True):
+                                       required_columns=("title",), report_progress=True):
             is_repeated = bool(original_header) and tuple(original_header) == record.fields
             profile = index_audit_record(db, record, header, digest, seed, config, ctx.run_id, is_repeated)
             if profile is not None:
@@ -3327,6 +3405,15 @@ def main() -> int:
     load = commands.add_parser("cargar", help="Publicar una revisión inicial en DuckDB")
     load.add_argument("manifest", type=Path)
     load.add_argument("normalizacion", type=Path)
+    resolve = commands.add_parser("resolver-ticker", help="Consultar ticker histórico por nombre y fecha, sin Qwen")
+    resolve.add_argument("nombre")
+    resolve.add_argument("fecha", type=date.fromisoformat)
+    resolve.add_argument("--catalogo", type=Path, default=DATA_DIR / "catalogo_empresas.json")
+    extend = commands.add_parser("importar-cotizaciones", help="Incorporar un CSV de cotizaciones fechadas al catálogo")
+    extend.add_argument("origen", type=Path)
+    extend.add_argument("destino", type=Path)
+    extend.add_argument("--catalogo", type=Path, default=DATA_DIR / "catalogo_empresas.json")
+    extend.add_argument("--revision", required=True)
     verify = commands.add_parser("verificar", help="Ejecutar comprobaciones internas")
     confirm = commands.add_parser("confirmar-plan", help="Confirmar una simulación vigente sin aplicar tratamientos")
     confirm.add_argument("manifest", type=Path)
@@ -3337,6 +3424,10 @@ def main() -> int:
     try:
         if args.command == "diagnostico":
             print(diagnose())
+        elif args.command == "resolver-ticker":
+            print(json.dumps(resolver_ticker(args.nombre, args.fecha, args.catalogo), ensure_ascii=True))
+        elif args.command == "importar-cotizaciones":
+            print(importar_cotizaciones(args.catalogo, args.origen, args.destino, args.revision))
         elif args.command == "verificar":
             verificar_sistema(args.suite)
             print(f"Comprobaciones de {args.suite} superadas.")
