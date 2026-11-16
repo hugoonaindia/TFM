@@ -1210,6 +1210,15 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Archivos: `software/backend.py`, `software/frontend.py`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json` y este diario.
 - Pendiente: re-simulación del usuario con la nueva retroalimentación; normalización y carga; cadena real de T088; P07–P12.
 
+## T114 - Preparación para la prueba e2e del día siguiente
+
+- Fecha: 16 de noviembre de 2026. Herramienta: OpenCode (LongCat 2.5 Free) con PowerShell. Intervención de verificación, sin cambios de código ni de datos.
+- Petición literal: «mañana hago la prueba, deja todo listo para mañana».
+- Verificaciones ejecutadas: repositorio limpio en `main` con T113 al frente (commit `206bf4d`); sin procesos `llama-server` activos (se cerró un superviviente, PID 27452, que escapó al cierre de la ventana del usuario) y sin ventana abierta; disco con 335,1 GB libres; muestra `<raiz>/20000.csv` íntegra (huella `583107d5…`); auditoría del usuario `8286f50b…` con su borrador de 6 decisiones (BODY_MISSING, COMPANY_ROLE_UNVERIFIED, COVERAGE_UNKNOWN, TICKER_UNVERIFIED, TIME_MIDNIGHT, TITLE_REPEAT_CANDIDATE) intacto; documentación 0.1.88/T113 con huella verificada. Las cinco suites internas quedaron en verde en T113.
+- Guía de la prueba para mañana (con la ventana abierta por `uv run software/frontend.py`): 1) Abrir manifiesto → `output/runs/8286f50b464e4a8b856807ccc16621ea/manifest.json`; 2) Simular impacto (~30 min; barra determinada de vínculos empresariales y consultas a Qwen con tope duro T112); 3) revisar informe (contabilidad T111: resueltas por catálogo sin revisión); 4) Ejecutar normalización; 5) Cargar a DuckDB. El registro del día documentará el resultado.
+- Archivos: este diario. Sin cambios de código ni datos.
+- Pendiente: la prueba e2e del usuario; después, la cadena real de T088; P07–P12.
+
 ## T107 - Prueba real del pipeline completo con muestra de 20.000 registros
 
 - Nota de numeración: esta entrada se registró primero como T101 y se renumeró a T107 al detectar la colisión con la intervención paralela de corrección de la carga (diario T101, JSON 0.1.80, commit 8dea4d8). La carpeta de la prueba conserva el nombre `T101-muestra-real-duckdb`, creado antes de detectar la colisión. La prueba se ejecutó con el código de T100 (commit 3e722c2), antes de las correcciones de carga de las intervenciones T101 y T102 paralelas; los recuentos corresponden a esa versión.
