@@ -14,7 +14,7 @@
     "integridad_seccion_15": {
       "algoritmo": "SHA256",
       "normalizacion": "UTF-8; saltos LF; sin espacios iniciales ni finales en la sección completa",
-      "valor": "ff886c5fd5c4e04d6a2e55a42f0edc41a8a102b40a5e30b52f6045b5ad2ffce4"
+      "valor": "1065bd5f95cbd861ea00aa072ab3bf272764053d08ffb216377541c8918b0c8f"
     },
     "nota_integridad": "La huella corresponde exclusivamente a la sección 15, no al documento maestro completo.",
     "historial_versiones": [
