@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.14.7"
-# dependencies = ["customtkinter==5.2.2"]
+# dependencies = ["customtkinter==5.2.2", "duckdb==2.0.0", "pytz==2026.6"]
 # ///
 """Interfaz local de la aplicación del TFM."""
 

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.14.7"
-# dependencies = []
+# dependencies = ["duckdb==2.0.0", "pytz==2026.6"]
 # ///
 """Contratos y ejecución del TFM."""
 
@@ -1084,6 +1084,335 @@ def normalizar_auditoria(manifest: Path, preview_path: Path, ctx: ExecutionConte
         check_cancelled(ctx)
         folder.rename(target)
     return target / "informe_normalizacion.json"
+
+
+BASE_SCHEMA_VERSION = 1
+NEWS_ID_ALGORITHM = "sha256_revision_representante_v1"
+DISPOSITION_SCOPES = ("sentiment", "temporal", "assignment", "analytical_row")
+BASE_DDL = """
+CREATE TABLE dataset_revision (revision_id VARCHAR PRIMARY KEY, parent_revision_id VARCHAR,
+    schema_version INTEGER NOT NULL, source_sha256 VARCHAR NOT NULL, audit_id VARCHAR NOT NULL,
+    plan_sha256 VARCHAR NOT NULL, run_id VARCHAR NOT NULL, status VARCHAR NOT NULL);
+CREATE TABLE source_rows (source_row_id VARCHAR PRIMARY KEY, source_sha256 VARCHAR NOT NULL,
+    record_ordinal BIGINT NOT NULL, line_start BIGINT NOT NULL, line_end BIGINT NOT NULL,
+    raw_fields_json JSON NOT NULL, row_hash VARCHAR NOT NULL, storage_role VARCHAR NOT NULL);
+CREATE TABLE news (news_id VARCHAR PRIMARY KEY, title_original VARCHAR NOT NULL, title_clean VARCHAR,
+    source_name VARCHAR, date_original VARCHAR, published_date DATE, published_at TIMESTAMPTZ,
+    time_precision VARCHAR, text_revision INTEGER NOT NULL);
+CREATE TABLE news_provenance (news_id VARCHAR NOT NULL, source_row_id VARCHAR NOT NULL,
+    PRIMARY KEY (news_id, source_row_id));
+CREATE TABLE companies (company_id VARCHAR PRIMARY KEY, name VARCHAR, identity_status VARCHAR NOT NULL,
+    identity_source VARCHAR);
+CREATE TABLE assignments (news_id VARCHAR NOT NULL, company_id VARCHAR NOT NULL, ticker_observed VARCHAR,
+    ticker_inferred VARCHAR, assignment_source VARCHAR NOT NULL, validity_status VARCHAR NOT NULL,
+    PRIMARY KEY (news_id, company_id));
+CREATE TABLE row_dispositions (source_row_id VARCHAR NOT NULL, scope VARCHAR NOT NULL,
+    disposition VARCHAR NOT NULL, rule_ids_json JSON NOT NULL, reason_codes_json JSON NOT NULL,
+    representative_source_row_id VARCHAR, PRIMARY KEY (source_row_id, scope));
+CREATE TABLE sessions (calendar_id VARCHAR NOT NULL, session DATE NOT NULL, open_at TIMESTAMPTZ,
+    close_at TIMESTAMPTZ, calendar_revision VARCHAR, PRIMARY KEY (calendar_id, session));
+CREATE TABLE prices (price_revision VARCHAR NOT NULL, instrument_id VARCHAR NOT NULL, session DATE NOT NULL,
+    instrument_kind VARCHAR NOT NULL, open DOUBLE, close DOUBLE, volume BIGINT, adjustment_policy VARCHAR,
+    source_ref VARCHAR, PRIMARY KEY (price_revision, instrument_id, session));
+CREATE TABLE measurements (measurement_id VARCHAR PRIMARY KEY, system VARCHAR NOT NULL,
+    model_revision VARCHAR, tokenizer_revision VARCHAR, rules_json JSON, code_sha256 VARCHAR NOT NULL);
+CREATE TABLE sentiment (news_id VARCHAR NOT NULL, company_id VARCHAR NOT NULL, measurement_id VARCHAR NOT NULL,
+    label VARCHAR, p_positive DOUBLE, p_negative DOUBLE, p_neutral DOUBLE, positive_count BIGINT,
+    negative_count BIGINT, token_count BIGINT, status VARCHAR NOT NULL, truncated BOOLEAN, reason VARCHAR,
+    PRIMARY KEY (news_id, company_id, measurement_id));
+CREATE TABLE news_sessions (news_id VARCHAR NOT NULL, company_id VARCHAR NOT NULL,
+    mapping_revision VARCHAR NOT NULL, entry_session DATE, availability_rule VARCHAR,
+    status VARCHAR NOT NULL, reason VARCHAR, PRIMARY KEY (news_id, company_id, mapping_revision));
+CREATE TABLE aggregates (aggregate_revision VARCHAR NOT NULL, company_id VARCHAR NOT NULL,
+    entry_session DATE NOT NULL, measurement_id VARCHAR NOT NULL, positive_indicator DOUBLE,
+    negative_indicator DOUBLE, neutral_indicator DOUBLE, news_count BIGINT, coverage_status VARCHAR,
+    eligibility_status VARCHAR, PRIMARY KEY (aggregate_revision, company_id, entry_session, measurement_id));
+CREATE TABLE panel (panel_revision VARCHAR NOT NULL, company_id VARCHAR NOT NULL, entry_session DATE NOT NULL,
+    measurement_id VARCHAR NOT NULL, end_1 DATE, end_20 DATE, r_1 DOUBLE, r_20 DOUBLE, r_1_20 DOUBLE,
+    PRIMARY KEY (panel_revision, company_id, entry_session, measurement_id));
+CREATE TABLE annotations (protocol_revision VARCHAR NOT NULL, round_id VARCHAR NOT NULL,
+    news_id VARCHAR NOT NULL, company_id VARCHAR NOT NULL, evaluator_id VARCHAR NOT NULL, label VARCHAR,
+    is_pilot BOOLEAN, comment VARCHAR, PRIMARY KEY (protocol_revision, round_id, news_id, company_id, evaluator_id));
+CREATE TABLE adjudications (protocol_revision VARCHAR NOT NULL, round_id VARCHAR NOT NULL,
+    news_id VARCHAR NOT NULL, company_id VARCHAR NOT NULL, final_label VARCHAR NOT NULL, reason VARCHAR,
+    PRIMARY KEY (protocol_revision, round_id, news_id, company_id));
+"""
+
+
+def revision_news_id(revision_id: str, representative_source_row_id: str) -> str:
+    """news_id v1: hash de revisión y fila representante."""
+    return sha256(json_bytes([NEWS_ID_ALGORITHM, revision_id, representative_source_row_id]))
+
+
+def duckdb_version() -> str | None:
+    try:
+        import duckdb
+    except ImportError:
+        return None
+    return duckdb.__version__
+
+
+def _hash_archivo(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _verificar_carga(manifest: Path, normalizacion_dir: Path) -> tuple:
+    """Verifica auditoría, plan confirmado, propuestas e informe de normalización."""
+    index, report_ref, report = abrir_auditoria(manifest)
+    verify_audit_index(index.path, index.sha256, fingerprint(index.path))
+    if not report["audit_complete"]:
+        raise ValueError("La carga a DuckDB exige una auditoría completa.")
+    folder = normalizacion_dir.resolve(strict=True)
+    plan = json.loads((folder / "plan_confirmado.json").read_bytes())
+    rules = borrador_auditoria(report_ref, report)
+    if (plan.get("status") != "confirmed" or plan.get("audit_id") != report["audit_id"]
+            or plan.get("source_sha256") != report["source_sha256"]
+            or plan.get("audit_index_sha256") != index.sha256
+            or plan.get("plan_draft_sha256") != sha256(json_bytes(impact_draft(report_ref, report, rules)))
+            or plan.get("rules") != [rules[code] for code in sorted(rules)]
+            or plan.get("plan_sha256") != sha256(json_bytes({k: v for k, v in plan.items() if k != "plan_sha256"}))):
+        raise ValueError("El plan confirmado no coincide con la auditoría y su borrador.")
+    if proposals := plan.get("company_proposals_ref"):
+        if _hash_archivo(Path(proposals["path"])) != proposals["sha256"]:
+            raise ValueError("Las propuestas empresariales cambiaron desde la confirmación.")
+    summary = json.loads((folder / "informe_normalizacion.json").read_bytes())
+    if (summary.get("audit_id") != report["audit_id"] or summary.get("source_sha256") != report["source_sha256"]
+            or summary.get("plan_sha256") != plan["plan_sha256"]):
+        raise ValueError("El informe de normalización no corresponde al plan confirmado.")
+    if summary["counts"]["rows"] != report["counts"]["records_parsed"]:
+        raise ValueError("Las filas normalizadas no cuadran con la auditoría.")
+    if (summary.get("data_sha256") != _hash_archivo(folder / "datos_normalizados.jsonl")
+            or summary.get("exclusions_sha256") != _hash_archivo(folder / "exclusiones_analiticas.jsonl")):
+        raise ValueError("Los datos normalizados no coinciden con su huella.")
+    return index, report_ref, report, plan, summary, folder
+
+
+def _iterar_normalizados(folder: Path) -> Iterator[dict]:
+    import heapq
+
+    def leer(path: Path) -> Iterator[dict]:
+        with path.open("rb") as stream:
+            for line in stream:
+                yield json.loads(line)
+
+    return heapq.merge(leer(folder / "datos_normalizados.jsonl"),
+                       leer(folder / "exclusiones_analiticas.jsonl"),
+                       key=lambda item: item["ordinal"])
+
+
+def _vaciar(con, sql: str, buffer: list, ctx: ExecutionContext) -> None:
+    if not buffer:
+        return
+    con.execute("BEGIN TRANSACTION")
+    con.executemany(sql, buffer)
+    con.execute("COMMIT")
+    buffer.clear()
+
+
+def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dict, folder: Path,
+                    revision_id: str, ctx: ExecutionContext) -> dict:
+    """Rellena el esquema v1 desde el índice auditado y los datos normalizados."""
+    import duckdb
+
+    columns = report["columns"]
+    title_column = columns.index("title") if "title" in columns else None
+    date_column = columns.index("date") if "date" in columns else None
+    con = duckdb.connect(str(db_path))
+    try:
+        for statement in BASE_DDL.split(";"):
+            if statement.strip():
+                con.execute(statement)
+        pending_by_scope = {"temporal": "temporal", "assignment": "assignment"}
+        with closing(sqlite3.connect(index.path.as_uri() + "?mode=ro", uri=True)) as audit_db, \
+                closing(audit_db.execute("""
+                    SELECT r.ordinal, r.source_row_id, r.fields, r.line_start, r.line_end, r.content_hash,
+                           r.representative, d.day,
+                           (SELECT i.code FROM issues i WHERE i.audit_id = ?
+                              AND i.source_row_id = r.source_row_id AND i.field = 'date'
+                              AND i.code IN ('TIME_DAY_UNKNOWN', 'TIME_CLOCK_MISSING', 'TIME_MIDNIGHT',
+                                             'TIME_ZONE_UNKNOWN', 'TIME_MIDNIGHT_ZONE_UNKNOWN')
+                             LIMIT 1) AS time_cause
+                    FROM audit_rows r LEFT JOIN observed_dates d USING(ordinal)
+                    WHERE r.parsed = 1 ORDER BY r.ordinal
+                """, (report["audit_id"],))) as cursor:
+            seen_assignment: dict = {}
+            companies: dict = {}
+            buffers = {
+                "source_rows": ("INSERT INTO source_rows VALUES (?, ?, ?, ?, ?, CAST(? AS JSON), ?, ?)", []),
+                "news": ("INSERT INTO news VALUES (?, ?, ?, ?, ?, CAST(? AS DATE), NULL, ?, ?)", []),
+                "news_provenance": ("INSERT INTO news_provenance VALUES (?, ?)", []),
+                "row_dispositions": ("INSERT INTO row_dispositions VALUES (?, ?, ?, CAST(? AS JSON), CAST(? AS JSON), ?)", []),
+                "assignments": ("INSERT INTO assignments VALUES (?, ?, ?, ?, ?, ?)", []),
+            }
+            total = 0
+            for item, (ordinal, source_row_id, fields, line_start, line_end, content_hash,
+                       representative, day, time_cause) in zip(_iterar_normalizados(folder), cursor):
+                check_cancelled(ctx)
+                if item["ordinal"] != ordinal or item["source_row_id"] != source_row_id \
+                        or item["representative"] != representative:
+                    raise ValueError("Los datos normalizados no corresponden al índice auditado.")
+                total += 1
+                rep_row_id = f'{report["source_sha256"]}:{representative}' if representative is not None else source_row_id
+                news_id = revision_news_id(revision_id, rep_row_id)
+                storage_role = "provenance_only" if "analytical_row" in item["excluded_scopes"] else "analytical"
+                sql, buffer = buffers["source_rows"]
+                buffer.append((source_row_id, report["source_sha256"], ordinal, line_start, line_end,
+                               fields, content_hash, storage_role))
+                buffers["news_provenance"][1].append((news_id, source_row_id))
+                original = dict(zip(columns, json.loads(fields)))
+                if representative is None:
+                    title = original.get("title", "") if title_column is not None else ""
+                    clean = item["values"].get("title", "")
+                    buffers["news"][1].append((
+                        news_id, title, clean if clean != title else None, item["source"],
+                        original.get("date") if date_column is not None else None,
+                        day, time_cause or "complete", 1 if clean != title else 0))
+                company = item["company_id"]
+                proposal = item["company_proposal"] or {}
+                if company:
+                    identity, source_tag, validity = "catalog_verified", "catalog_rule", "accepted"
+                    ticker_inferred = item["ticker_inferred"]
+                elif proposal.get("company_id"):
+                    company, identity, validity = proposal["company_id"], "pending", "pending_review"
+                    source_tag = proposal.get("method") or "llama_cpp"
+                    ticker_inferred = proposal.get("ticker")
+                if company:
+                    previous = companies.get(company, ("pending", None))
+                    if previous[0] != "catalog_verified" or identity == "catalog_verified":
+                        companies[company] = (identity, source_tag if identity == "catalog_verified" else previous[1])
+                    binding = (news_id, company, item["ticker_original"], ticker_inferred, source_tag, validity)
+                    existing = seen_assignment.setdefault((news_id, company), binding)
+                    if existing != binding:
+                        raise ValueError("Asignaciones contradictorias para la misma noticia.")
+                    if existing is binding:
+                        buffers["assignments"][1].append(binding)
+                pending_scopes = {pending_by_scope.get(code, "sentiment") for code in item["pending"]}
+                for scope in DISPOSITION_SCOPES:
+                    excluded = scope in item["excluded_scopes"]
+                    if not excluded and scope not in pending_scopes:
+                        continue
+                    reasons = sorted(code for code in item["pending"]
+                                     if pending_by_scope.get(code, "sentiment") == scope)
+                    buffers["row_dispositions"][1].append((
+                        source_row_id, scope, "excluded" if excluded else "pending",
+                        json.dumps(item["rules"]), json.dumps(reasons),
+                        f'{report["source_sha256"]}:{item["representative"]}'
+                        if scope == "analytical_row" and item["representative"] is not None else None))
+                if total % 20000 == 0:
+                    for sql, buffer in buffers.values():
+                        _vaciar(con, sql, buffer, ctx)
+            for sql, buffer in buffers.values():
+                _vaciar(con, sql, buffer, ctx)
+        if total != report["counts"]["records_parsed"]:
+            raise ValueError("Las filas cargadas no cuadran con la auditoría.")
+        con.executemany("INSERT INTO companies VALUES (?, NULL, ?, ?)",
+                        ((company, identity, source) for company, (identity, source) in sorted(companies.items())))
+        counts = con.execute("""
+            SELECT (SELECT count(*) FROM source_rows), (SELECT count(*) FROM news),
+                   (SELECT count(*) FROM news_provenance), (SELECT count(*) FROM assignments)
+        """).fetchone()
+        duplicates = report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"]
+        if counts[:3] != (total, total - duplicates, total):
+            raise ValueError("Los recuentos de la base no cuadran con la auditoría.")
+        if con.execute("SELECT count(*) FROM news_provenance p WHERE NOT EXISTS "
+                       "(SELECT 1 FROM news n WHERE n.news_id = p.news_id)").fetchone()[0]:
+            raise ValueError("La base contiene procedencia sin noticia.")
+        if con.execute("SELECT count(*) FROM assignments a WHERE NOT EXISTS "
+                       "(SELECT 1 FROM companies c WHERE c.company_id = a.company_id)").fetchone()[0]:
+            raise ValueError("La base contiene asignaciones sin empresa registrada.")
+        con.execute("INSERT INTO dataset_revision VALUES (?, NULL, ?, ?, ?, ?, ?, 'active')",
+                    (revision_id, BASE_SCHEMA_VERSION, report["source_sha256"], report["audit_id"],
+                     plan["plan_sha256"], ctx.run_id))
+        con.execute("CHECKPOINT")
+        return {"revision_id": revision_id, "source_rows": total, "news": total - duplicates,
+                "provenance": total, "assignments": len(seen_assignment), "companies": len(companies)}
+    finally:
+        con.close()
+
+
+def _publicar_revision(manifest: Path, normalizacion_dir: Path, ctx: ExecutionContext,
+                       work_root: Path | None = None) -> tuple[ArtifactRef, ...]:
+    """Publica una revisión inicial inmutable: staging → mover → registrar y activar."""
+    if duckdb_version() is None:
+        raise StageError("E_CONFIG_PENDING",
+                         "DuckDB no está disponible. Ejecuta con uv: uv run software/backend.py cargar …",
+                         Status.BLOCKED)
+    index, report_ref, report, plan, summary, folder = _verificar_carga(manifest, normalizacion_dir)
+    root = (work_root or DEFAULT_WORK_ROOT).resolve()
+    bases = root / "bases"
+    registry = root / "publicacion.sqlite"
+    revision_id = uuid4().hex
+    target = bases / revision_id
+    if target.exists():
+        raise StageError("E_RUN_EXISTS", f"La revisión {revision_id} ya existe.")
+    registry_conn = None
+    try:
+        registry_conn = sqlite3.connect(registry, timeout=0, isolation_level=None)
+        registry_conn.execute("BEGIN IMMEDIATE")
+    except sqlite3.OperationalError:
+        if registry_conn is not None:
+            registry_conn.close()
+        raise StageError("E_DATABASE_LOCKED",
+                         "Otra carga mantiene bloqueado el registro de publicaciones.") from None
+    try:
+        registry_conn.execute("CREATE TABLE IF NOT EXISTS revisions ("
+                              "revision_id TEXT PRIMARY KEY, status TEXT NOT NULL, path TEXT NOT NULL,"
+                              "manifest_sha256 TEXT NOT NULL, created_at TEXT NOT NULL, audit_id TEXT NOT NULL,"
+                              "source_sha256 TEXT NOT NULL, plan_sha256 TEXT NOT NULL)")
+        registry_conn.execute("CREATE TABLE IF NOT EXISTS pointer ("
+                              "singleton INTEGER PRIMARY KEY CHECK (singleton = 1),"
+                              "revision_id TEXT NOT NULL REFERENCES revisions(revision_id))")
+        check_cancelled(ctx)
+        with TemporaryDirectory(dir=root) as staging:
+            staging_dir = Path(staging) / "revision"
+            staging_dir.mkdir()
+            counts = _construir_base(staging_dir / "datos.duckdb", index, report, plan, summary,
+                                     folder, revision_id, ctx)
+            revision_manifest = {
+                "schema_version": BASE_SCHEMA_VERSION, "revision_id": revision_id, "status": "complete",
+                "audit_id": report["audit_id"], "source_sha256": report["source_sha256"],
+                "plan_sha256": plan["plan_sha256"], "run_id": ctx.run_id,
+                "news_id_algorithm": NEWS_ID_ALGORITHM, "counts": counts,
+                "normalizacion": {"data_sha256": summary["data_sha256"],
+                                  "exclusions_sha256": summary["exclusions_sha256"],
+                                  "informe_sha256": _hash_archivo(folder / "informe_normalizacion.json")},
+                "audit": {"index_sha256": index.sha256, "report_sha256": report_ref.sha256},
+                "outputs": [{"name": "datos.duckdb",
+                             "sha256": _hash_archivo(staging_dir / "datos.duckdb"),
+                             "bytes": (staging_dir / "datos.duckdb").stat().st_size}],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            digest = write_json(staging_dir / "revision_manifest.json", revision_manifest)
+            bases.mkdir(parents=True, exist_ok=True)
+            staging_dir.rename(target)
+        registry_conn.execute("INSERT INTO revisions VALUES (?, 'active', ?, ?, ?, ?, ?, ?)",
+                              (revision_id, str(target), digest, datetime.now(timezone.utc).isoformat(),
+                               report["audit_id"], report["source_sha256"], plan["plan_sha256"]))
+        registry_conn.execute("INSERT INTO pointer VALUES (1, ?) "
+                              "ON CONFLICT(singleton) DO UPDATE SET revision_id = excluded.revision_id",
+                              (revision_id,))
+        registry_conn.execute("COMMIT")
+    except BaseException:
+        try:
+            registry_conn.execute("ROLLBACK")
+        except sqlite3.Error:
+            pass
+        raise
+    finally:
+        registry_conn.close()
+    ctx.emit(f"Revisión {revision_id[:12]} activada en {target.name}/datos.duckdb.")
+    return (ArtifactRef(target / "datos.duckdb", revision_manifest["outputs"][0]["sha256"], BASE_SCHEMA_VERSION,
+                        ctx.run_id, "complete"),
+            ArtifactRef(target / "revision_manifest.json", digest, BASE_SCHEMA_VERSION, ctx.run_id, "complete"))
+
+
+def cargar_datos_validados(manifest: Path, normalizacion_dir: Path, ctx: ExecutionContext,
+                           work_root: Path | None = None) -> StageResult:
+    """Publica la revisión inicial de DuckDB desde un plan confirmado y su normalización."""
+    config = {"manifest": str(Path(manifest).resolve()), "normalizacion_dir": str(Path(normalizacion_dir).resolve())}
+    return run_data_stage(ctx, "cargar", "revision", config,
+                          lambda: _publicar_revision(manifest, normalizacion_dir, ctx, work_root))
 
 
 def environment() -> dict[str, str]:
@@ -2337,6 +2666,94 @@ def export_audit_samples(db, directory, limit, ctx):
                 writer.writerow(row)
 
 
+def _flujo_tratamientos_sintetico(root: Path):
+    """Auditado sintético de cuatro filas → simulación → plan confirmado → normalización."""
+    from unittest.mock import patch
+
+    source = root / "news.csv"
+    source.write_bytes(b"title;ticker;date\n"
+                       b"Apple Inc reports record quarter;AAPL;2020-05-01\n"
+                       b"Apple Inc reports record quarter;AAPL;2020-05-01\n"
+                       b"Apple and Microsoft both raise guidance;MSFT;2020-05-01\n"
+                       b"Weekend sports results;NA;2020-05-02\n")
+    spec = CsvSpec("utf-8", ";", '"', None, True, True,
+                   {"title": "title", "ticker": "ticker", "date": "date"})
+    audit_ctx = ExecutionContext("trat", root / "audit", Event(), lambda _: None)
+    result = auditar_noticias(source, audit_ctx.output_dir, 42,
+                              config=AuditConfig(spec, csv_confirmed=True, date_formats=("%Y-%m-%d",)),
+                              ctx=audit_ctx)
+    assert result.status == Status.SUCCEEDED, result.blockers
+    files = {ref.path.name: ref for ref in result.artifacts}
+    report = json.loads(files["informe_auditoria.json"].path.read_bytes())
+    assert report["counts"]["records_parsed"] == 4
+    assert report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"] == 1
+    assert report["issues"]["COMPANY_ROLE_UNVERIFIED"]["numerator"] == 4
+
+    listing = (date(2020, 1, 1), date(2020, 12, 31))
+    aliases = {"apple": {(("apple", "inc"), "sec:1", date.min, date.max),
+                         (("apple",), "sec:2", date.min, date.max)},
+               "microsoft": {(("microsoft",), "sec:3", date.min, date.max)}}
+    listings = {"sec:1": {("AAPL", "XNAS", *listing)}, "sec:2": {("AAPL", "XNAS", *listing)},
+                "sec:3": {("MSFT", "XNAS", *listing)}}
+    reference = {"sec:1": ("AAPL",)}
+
+    def fake_catalog(path):
+        # Mismo contrato que load_company_catalog: alias ordenados por longitud descendente.
+        ordered = {first: sorted(entries, key=lambda item: (-len(item[0]), item))
+                   for first, entries in aliases.items()}
+        return "fake", "0" * 64, ordered, listings, reference
+
+    class FakeRuntime:
+        def start(self, ctx):
+            pass
+
+        def close(self):
+            pass
+
+    queries = []
+
+    def fake_infer(runtime, title, candidates):
+        queries.append(title)
+        return "sec:3", "Microsoft both raise"
+
+    draft = {"COMPANY_ROLE_UNVERIFIED": {"action": "disambiguate_company_llama",
+                                         "reason": "Mitigación global de la revisión."},
+             "ROW_EXACT_DUPLICATE": {"action": "deduplicate_exact", "reason": "Copias exactas."}}
+    validated = borrador_auditoria(files["informe_auditoria.json"], report, draft)
+    simulate_ctx = ExecutionContext("sim", root / "sim", Event(), lambda _: None)
+    with patch(f"{__name__}.load_company_catalog", side_effect=fake_catalog), \
+         patch(f"{__name__}.infer_company_llama", side_effect=fake_infer):
+        preview = simular_impacto(files["audit.sqlite"], files["informe_auditoria.json"],
+                                  report, simulate_ctx, expected_rules=validated,
+                                  company_runtime=FakeRuntime())
+    assert len(queries) == 1, "Qwen solo ante varias candidatas"
+    assert preview["baseline_count"] == 4
+    assert preview["excluded_count"] == 1 and preview["consolidated_count"] == 1
+    company = preview["company_disambiguation"]
+    assert company["candidate_counts"] == {"none": 1, "one": 2, "multiple": 1}
+    assert company["queried"] == 1 and company["proposed"] == 3 and company["pending"] == 1
+    assert company["proposed_by_model"] == 1
+
+    tampered = simulate_ctx.output_dir / "impacto_tratamientos.json"
+    payload_text = tampered.read_text(encoding="utf-8").replace('"baseline_count":4', '"baseline_count":5')
+    assert payload_text != tampered.read_text(encoding="utf-8")
+    broken = simulate_ctx.output_dir / "roto.json"
+    broken.write_text(payload_text, encoding="utf-8")
+    confirm_ctx = ExecutionContext("conf", root / "conf", Event(), lambda _: None)
+    try:
+        confirmar_plan(audit_ctx.output_dir / "manifest.json", broken, confirm_ctx)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("La confirmación aceptó un impacto alterado.")
+    plan_path = confirmar_plan(audit_ctx.output_dir / "manifest.json", tampered, confirm_ctx)
+    assert json.loads(plan_path.read_bytes())["status"] == "confirmed"
+    normalizar_auditoria(audit_ctx.output_dir / "manifest.json", tampered, confirm_ctx)
+    return {"files": files, "report": report, "preview": preview, "impact": tampered,
+            "plan": plan_path, "normalizacion": confirm_ctx.output_dir / "normalizacion",
+            "manifest": audit_ctx.output_dir / "manifest.json"}
+
+
 def verificar_sistema(suite: str) -> int:
     if suite == "auditoria":
         with TemporaryDirectory(prefix="tfm-audit-") as temporary:
@@ -2690,94 +3107,9 @@ def verificar_sistema(suite: str) -> int:
             assert producer_manifest["outputs"][0]["sha256"] == sha256(payload)
         return 0
     if suite == "tratamientos":
-        from unittest.mock import patch
-
         with TemporaryDirectory(prefix="tfm-tratamientos-") as temporary:
-            root = Path(temporary)
-            source = root / "news.csv"
-            payload = (b"title;ticker;date\n"
-                       b"Apple Inc reports record quarter;AAPL;2020-05-01\n"
-                       b"Apple Inc reports record quarter;AAPL;2020-05-01\n"
-                       b"Apple and Microsoft both raise guidance;MSFT;2020-05-01\n"
-                       b"Weekend sports results;NA;2020-05-02\n")
-            source.write_bytes(payload)
-            spec = CsvSpec("utf-8", ";", '"', None, True, True,
-                           {"title": "title", "ticker": "ticker", "date": "date"})
-            ctx = ExecutionContext("trat", root / "audit", Event(), lambda _: None)
-            config = AuditConfig(spec, csv_confirmed=True, date_formats=("%Y-%m-%d",))
-            result = auditar_noticias(source, ctx.output_dir, 42, config=config, ctx=ctx)
-            assert result.status == Status.SUCCEEDED, result.blockers
-            files = {ref.path.name: ref for ref in result.artifacts}
-            report = json.loads(files["informe_auditoria.json"].path.read_bytes())
-            assert report["counts"]["records_parsed"] == 4
-            assert report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"] == 1
-            assert report["issues"]["COMPANY_ROLE_UNVERIFIED"]["numerator"] == 4
-
-            date_min, date_max = date.min, date.max
-            listing = (date(2020, 1, 1), date(2020, 12, 31))
-            aliases = {"apple": {(("apple", "inc"), "sec:1", date_min, date_max),
-                                 (("apple",), "sec:2", date_min, date_max)},
-                       "microsoft": {(("microsoft",), "sec:3", date_min, date_max)}}
-            listings = {"sec:1": {("AAPL", "XNAS", *listing)},
-                        "sec:2": {("AAPL", "XNAS", *listing)},
-                        "sec:3": {("MSFT", "XNAS", *listing)}}
-            reference = {"sec:1": ("AAPL",)}
-
-            def fake_catalog(path):
-                # Mismo contrato que load_company_catalog: alias ordenados por longitud descendente.
-                ordered = {first: sorted(entries, key=lambda item: (-len(item[0]), item))
-                           for first, entries in aliases.items()}
-                return "fake", "0" * 64, ordered, listings, reference
-
-            class FakeRuntime:
-                def start(self, ctx):
-                    pass
-
-                def close(self):
-                    pass
-
-            queries = []
-
-            def fake_infer(runtime, title, candidates):
-                queries.append(title)
-                return "sec:3", "Microsoft both raise"
-
-            draft = {"COMPANY_ROLE_UNVERIFIED": {"action": "disambiguate_company_llama",
-                                                 "reason": "Mitigación global de la revisión."},
-                     "ROW_EXACT_DUPLICATE": {"action": "deduplicate_exact", "reason": "Copias exactas."}}
-            validated = borrador_auditoria(files["informe_auditoria.json"], report, draft)
-            simulate_ctx = ExecutionContext("sim", root / "sim", Event(), lambda _: None)
-            with patch(f"{__name__}.load_company_catalog", side_effect=fake_catalog), \
-                 patch(f"{__name__}.infer_company_llama", side_effect=fake_infer):
-                preview = simular_impacto(files["audit.sqlite"], files["informe_auditoria.json"],
-                                          report, simulate_ctx, expected_rules=validated,
-                                          company_runtime=FakeRuntime())
-            assert len(queries) == 1, "Qwen solo ante varias candidatas"
-            assert preview["baseline_count"] == 4
-            assert preview["excluded_count"] == 1 and preview["consolidated_count"] == 1
-            company = preview["company_disambiguation"]
-            assert company["candidate_counts"] == {"none": 1, "one": 2, "multiple": 1}
-            assert company["queried"] == 1 and company["proposed"] == 3 and company["pending"] == 1
-            assert company["proposed_by_model"] == 1
-
-            tampered = simulate_ctx.output_dir / "impacto_tratamientos.json"
-            payload_text = tampered.read_text(encoding="utf-8").replace('"baseline_count":4', '"baseline_count":5')
-            assert payload_text != tampered.read_text(encoding="utf-8")
-            broken = simulate_ctx.output_dir / "roto.json"
-            broken.write_text(payload_text, encoding="utf-8")
-            confirm_ctx = ExecutionContext("conf", root / "conf", Event(), lambda _: None)
-            try:
-                confirmar_plan(ctx.output_dir / "manifest.json", broken, confirm_ctx)
-            except ValueError:
-                pass
-            else:
-                raise AssertionError("La confirmación aceptó un impacto alterado.")
-
-            plan_path = confirmar_plan(ctx.output_dir / "manifest.json", tampered, confirm_ctx)
-            plan = json.loads(plan_path.read_bytes())
-            assert plan["status"] == "confirmed" and plan["company_proposals_ref"]["sha256"]
-            normalizar_auditoria(ctx.output_dir / "manifest.json", tampered, confirm_ctx)
-            folder = confirm_ctx.output_dir / "normalizacion"
+            flow = _flujo_tratamientos_sintetico(Path(temporary))
+            folder = flow["normalizacion"]
             summary = json.loads((folder / "informe_normalizacion.json").read_bytes())
             assert summary["counts"] == {"rows": 4, "written": 3, "consolidated": 1, "excluded": 1,
                                          "pending_rows": 2, "changed_text": 0}
@@ -2791,6 +3123,80 @@ def verificar_sistema(suite: str) -> int:
                           (folder / "exclusiones_analiticas.jsonl").read_bytes().splitlines()]
             assert len(exclusions) == 1 and exclusions[0]["representative"] == 1
             assert exclusions[0]["company_id"] == "sec:1"
+        return 0
+    if suite == "duckdb":
+        import duckdb
+
+        with TemporaryDirectory(prefix="tfm-duckdb-") as temporary:
+            root = Path(temporary)
+            flow = _flujo_tratamientos_sintetico(root)
+            load_ctx = ExecutionContext("load", root / "load", Event(), lambda _: None)
+            first = cargar_datos_validados(flow["manifest"], flow["normalizacion"], load_ctx, work_root=root)
+            assert first.status == Status.SUCCEEDED, first.blockers
+            revision = json.loads(first.artifacts[1].path.read_bytes())
+            base_path = first.artifacts[0].path
+            assert revision["status"] == "complete" and revision["counts"]["news"] == 3
+            assert _hash_archivo(base_path) == revision["outputs"][0]["sha256"]
+            with closing(sqlite3.connect(root / "publicacion.sqlite")) as registry:
+                assert registry.execute("SELECT revision_id FROM pointer").fetchone()[0] == revision["revision_id"]
+                assert registry.execute("SELECT count(*) FROM revisions").fetchone()[0] == 1
+            con = duckdb.connect(str(base_path), read_only=True)
+            try:
+                counts = con.execute("SELECT (SELECT count(*) FROM source_rows), (SELECT count(*) FROM news),"
+                                     " (SELECT count(*) FROM news_provenance), (SELECT count(*) FROM assignments),"
+                                     " (SELECT count(*) FROM companies)").fetchone()
+                assert counts == (4, 3, 4, 2, 2), counts
+                assert dict(con.execute("SELECT storage_role, count(*) FROM source_rows GROUP BY 1").fetchall()) == {
+                    "analytical": 3, "provenance_only": 1}
+                assert con.execute("SELECT count(*) FROM news WHERE published_date IS NOT NULL"
+                                   " AND time_precision = 'TIME_CLOCK_MISSING' AND text_revision = 0").fetchone()[0] == 3
+                assert con.execute("SELECT validity_status, count(*) FROM assignments GROUP BY 1 ORDER BY 1").fetchall() == [
+                    ("accepted", 1), ("pending_review", 1)]
+                assert con.execute("SELECT count(*) FROM companies WHERE identity_status = 'pending'").fetchone()[0] == 1
+                provenance_only = con.execute("SELECT source_row_id FROM source_rows"
+                                              " WHERE storage_role = 'provenance_only'").fetchone()[0]
+                representative_row = con.execute("SELECT source_row_id FROM source_rows WHERE record_ordinal = 1").fetchone()[0]
+                assert con.execute("SELECT disposition, representative_source_row_id FROM row_dispositions"
+                                   " WHERE source_row_id = ? AND scope = 'analytical_row'",
+                                   (provenance_only,)).fetchone() == ("excluded", representative_row)
+                assert con.execute("SELECT audit_id, status FROM dataset_revision").fetchone() == (
+                    flow["report"]["audit_id"], "active")
+                assert con.execute("SELECT count(*) FROM news_provenance p WHERE NOT EXISTS"
+                                   " (SELECT 1 FROM news n WHERE n.news_id = p.news_id)").fetchone()[0] == 0
+            finally:
+                con.close()
+
+            tampered_dir = root / "norm_copia"
+            shutil.copytree(flow["normalizacion"], tampered_dir)
+            data = tampered_dir / "datos_normalizados.jsonl"
+            data.write_bytes(data.read_bytes() + b"\n")
+            broken_ctx = ExecutionContext("broken", root / "broken", Event(), lambda _: None)
+            broken = cargar_datos_validados(flow["manifest"], tampered_dir, broken_ctx, work_root=root)
+            assert broken.status == Status.FAILED and not broken.artifacts
+
+            second_ctx = ExecutionContext("load2", root / "load2", Event(), lambda _: None)
+            second = cargar_datos_validados(flow["manifest"], flow["normalizacion"], second_ctx, work_root=root)
+            assert second.status == Status.SUCCEEDED
+            second_revision = json.loads(second.artifacts[1].path.read_bytes())["revision_id"]
+            with closing(sqlite3.connect(root / "publicacion.sqlite")) as registry:
+                assert registry.execute("SELECT count(*) FROM revisions").fetchone()[0] == 2
+                assert registry.execute("SELECT revision_id FROM pointer").fetchone()[0] == second_revision
+            assert first.artifacts[0].path.exists()
+
+            with closing(sqlite3.connect(root / "publicacion.sqlite", timeout=0, isolation_level=None)) as blocker:
+                blocker.execute("BEGIN IMMEDIATE")
+                locked_ctx = ExecutionContext("locked", root / "locked", Event(), lambda _: None)
+                locked = cargar_datos_validados(flow["manifest"], flow["normalizacion"], locked_ctx, work_root=root)
+                assert locked.status == Status.FAILED
+                assert locked.blockers[0].startswith("E_DATABASE_LOCKED")
+                blocker.execute("ROLLBACK")
+
+            cancelled_ctx = ExecutionContext("cancelled", root / "cancelled", Event(), lambda _: None)
+            cancelled_ctx.cancel_event.set()
+            cancelled = cargar_datos_validados(flow["manifest"], flow["normalizacion"], cancelled_ctx, work_root=root)
+            assert cancelled.status == Status.CANCELLED
+            with closing(sqlite3.connect(root / "publicacion.sqlite")) as registry:
+                assert registry.execute("SELECT count(*) FROM revisions").fetchone()[0] == 2
         return 0
     if suite != "contratos":
         raise ValueError(f"Suite pendiente de implementación: {suite}")
@@ -2865,12 +3271,15 @@ def main() -> int:
     query.add_argument("--limit", type=int, default=200)
     identity = commands.add_parser("validar-identidad", help="Verificar identidades y duplicados de una auditoría")
     identity.add_argument("manifest", type=Path)
+    load = commands.add_parser("cargar", help="Publicar una revisión inicial en DuckDB")
+    load.add_argument("manifest", type=Path)
+    load.add_argument("normalizacion", type=Path)
     verify = commands.add_parser("verificar", help="Ejecutar comprobaciones internas")
     confirm = commands.add_parser("confirmar-plan", help="Confirmar una simulación vigente sin aplicar tratamientos")
     confirm.add_argument("manifest", type=Path)
     confirm.add_argument("impact", type=Path)
     verify.add_argument("--suite", required=True,
-                        choices=("contratos", "fuente", "auditoria", "tratamientos", "integracion"))
+                        choices=("contratos", "fuente", "auditoria", "tratamientos", "duckdb", "integracion"))
     args = parser.parse_args()
     try:
         if args.command == "diagnostico":
@@ -2914,6 +3323,8 @@ def main() -> int:
                                      parent_source_sha256=args.parent_source_sha256, sample_method=args.sample_method,
                                      parent_source_path=args.parent_source_path)
                 result = auditar_noticias(args.csv, ctx.output_dir, args.seed, config=config, ctx=ctx)
+            elif args.command == "cargar":
+                result = cargar_datos_validados(args.manifest, args.normalizacion, ctx)
             else:
                 config = InspectionConfig(encoding=args.encoding, delimiter=args.delimiter, sample_limit=args.sample_limit)
                 result = inspeccionar_csv(args.csv, config, ctx)
