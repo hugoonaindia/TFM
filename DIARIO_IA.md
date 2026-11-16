@@ -1200,6 +1200,16 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Archivos: `software/backend.py`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json`, `AGENTS.md` y este diario.
 - Pendiente: el usuario repite la simulación (si vuelve a atascarse, el mensaje del aborto lo dirá y lo reproduciré de forma controlada); normalización y carga; cadena real de T088; P07–P12.
 
+## T113 - Barra de progreso determinada y texto de etapa
+
+- Fecha: 16 de noviembre de 2026. Herramienta: OpenCode (LongCat 2.5 Free) con PowerShell, Python 3.11.9 y uv (CPython 3.14.7).
+- Petición literal: «quiero que el front end informe adecuadamente de lo que esta pasando, una barra de progreso o que informe con letras de lo que pasa».
+- Cambios en `backend.py`: `ExecutionContext` incorpora el callback opcional `stage_progress(done, total, texto)` con ayudante `_informar`; las tres etapas largas lo usan: vínculos empresariales (total previo conocido con un recuento de la incidencia; informa filas examinadas y consultas a Qwen cada 25 filas), normalización (cada 20.000 filas, con pendencias acumuladas) y carga a DuckDB (cada 20.000 filas). Sin cambios de contratos de datos.
+- Cambios en `frontend.py`: nuevo evento de cola «bar» con barra determinada (porcentaje real done/total) e indeterminada mientras no llegue avance; el texto de etapa va a la barra de estado y al registro de operaciones; las operaciones Simular impacto, Ejecutar normalización y Cargar a DuckDB activan la barra desde el inicio.
+- Validación ejecutada: `py_compile` correcto; suites `contratos`, `fuente`, `auditoria`, `tratamientos` y `duckdb` superadas; ruff (selectores reales) sin hallazgos; `git diff --check` sin errores. No se ejecutó la ventana visualmente; el avance real se comprobará en la re-simulación del usuario.
+- Archivos: `software/backend.py`, `software/frontend.py`, `DOCUMENTO_MAESTRO.md`, `ESPECIFICACIONES_TECNICAS.json` y este diario.
+- Pendiente: re-simulación del usuario con la nueva retroalimentación; normalización y carga; cadena real de T088; P07–P12.
+
 ## T107 - Prueba real del pipeline completo con muestra de 20.000 registros
 
 - Nota de numeración: esta entrada se registró primero como T101 y se renumeró a T107 al detectar la colisión con la intervención paralela de corrección de la carga (diario T101, JSON 0.1.80, commit 8dea4d8). La carpeta de la prueba conserva el nombre `T101-muestra-real-duckdb`, creado antes de detectar la colisión. La prueba se ejecutó con el código de T100 (commit 3e722c2), antes de las correcciones de carga de las intervenciones T101 y T102 paralelas; los recuentos corresponden a esa versión.

@@ -391,7 +391,8 @@ class TfmWindow(ctk.CTk):
         run_id = uuid4().hex
         return backend.ExecutionContext(run_id, RUNS / run_id, self.cancel_event,
                                         lambda text: self.events.put(("progress", text)),
-                                        lambda read, total, rows: self.events.put(("audit_bytes", (read, total, rows))))
+                                        lambda read, total, rows: self.events.put(("audit_bytes", (read, total, rows))),
+                                        lambda done, total, text: self.events.put(("bar", (done, total, text))))
 
     def log_operation(self, message):
         self.operation_log.configure(state="normal")
@@ -399,7 +400,7 @@ class TfmWindow(ctk.CTk):
         self.operation_log.see("end")
         self.operation_log.configure(state="disabled")
 
-    def start(self, label, work, done, cancellable=False, audit_progress=False):
+    def start(self, label, work, done, cancellable=False, audit_progress=False, with_bar=False):
         if self.finished:
             return
         self.finished = done
@@ -408,7 +409,7 @@ class TfmWindow(ctk.CTk):
         self.cancel.configure(state="normal" if cancellable else "disabled")
         self.status.set(label)
         self.log_operation(label)
-        if audit_progress:
+        if audit_progress or with_bar:
             self.audit_bar.pack(fill="x", padx=8, pady=(0, 5), before=self.tabs)
             self.audit_bar.configure(mode="indeterminate")
             self.audit_bar.start()
@@ -446,6 +447,19 @@ class TfmWindow(ctk.CTk):
                     else:
                         self.audit_bar.configure(mode="indeterminate")
                         self.audit_bar.start()
+                continue
+            if kind == "bar":
+                if not self.cancel_event.is_set():
+                    done, total, text = payload
+                    self.audit_bar.stop()
+                    if total:
+                        self.audit_bar.configure(mode="determinate")
+                        self.audit_bar.set(min(done / total, 1.0))
+                    else:
+                        self.audit_bar.configure(mode="indeterminate")
+                        self.audit_bar.start()
+                    self.status.set(text)
+                    self.log_operation(text)
                 continue
             done, self.finished = self.finished, None
             self.audit_bar.stop()
@@ -816,7 +830,7 @@ class TfmWindow(ctk.CTk):
                    lambda: backend.simular_impacto(index, ref, report, ctx, expected_rules=rules,
                                                    company_runtime=self.company_runtime),
                    lambda result: self.show_impact(result, ctx.output_dir / "impacto_tratamientos.json"),
-                   cancellable=True)
+                   cancellable=True, with_bar=True)
 
     def run_normalization(self):
         if not self.impact_path or self.finished:
@@ -825,7 +839,7 @@ class TfmWindow(ctk.CTk):
         impact_path, ctx = self.impact_path, self.context()
         self.start("Ejecutando normalización…",
                    lambda: backend.normalizar_auditoria(manifest, impact_path, ctx),
-                   self.show_normalization, cancellable=True)
+                   self.show_normalization, cancellable=True, with_bar=True)
 
     def show_normalization(self, path):
         report = json.loads(path.read_bytes())
@@ -847,7 +861,7 @@ class TfmWindow(ctk.CTk):
         ctx = self.context()
         self.start("Cargando la revisión en DuckDB…",
                    lambda: backend.cargar_datos_validados(manifest, target, ctx),
-                   self.show_load, cancellable=True)
+                   self.show_load, cancellable=True, with_bar=True)
 
     def show_load(self, result):
         revision = json.loads(result.artifacts[1].path.read_bytes())

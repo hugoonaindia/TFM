@@ -84,6 +84,12 @@ class ExecutionContext:
     cancel_event: Event
     emit: Callable[[str], None]
     audit_progress: Callable[[int, int, int], None] | None = None
+    stage_progress: Callable[[int, int, str], None] | None = None
+
+
+def _informar(ctx: ExecutionContext, done: int, total: int, text: str) -> None:
+    if ctx.stage_progress is not None:
+        ctx.stage_progress(done, total, text)
 
 
 @dataclass(frozen=True)
@@ -735,6 +741,11 @@ def preview_company_assignments(db, report, ctx, runtime=None):
         raise ValueError("La auditoría debe tener una columna mapeada como titular.")
     title_index = report["columns"].index("title")
     ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    total_rows = db.execute("""
+        SELECT count(*) FROM issues i JOIN audit_rows r USING(source_row_id)
+        WHERE i.audit_id = ? AND i.code = 'COMPANY_ROLE_UNVERIFIED' AND r.parsed = 1
+    """, (report["audit_id"],)).fetchone()[0]
+    _informar(ctx, 0, total_rows, f"Vínculo empresarial · 0 de {total_rows:,} filas")
     output = ctx.output_dir / "propuestas_empresa.jsonl"
     counts = dict(examined=0, queried=0, proposed=0, pending=0, proposed_by_model=0)
     candidate_counts = {"none": 0, "one": 0, "multiple": 0}
@@ -812,6 +823,10 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                     samples[method].append(item)
                 if counts["examined"] % 100 == 0:
                     ctx.emit(f"Vínculo empresarial · {counts['examined']:,} filas examinadas")
+                if counts["examined"] % 25 == 0:
+                    _informar(ctx, counts["examined"], total_rows,
+                              f"Vínculo empresarial · {counts['examined']:,} de {total_rows:,} filas · "
+                              f"{counts['queried']:,} consultas a Qwen")
             vaciar_proposals()
         check_cancelled(ctx)
         temporary.replace(output)
@@ -1202,6 +1217,10 @@ def normalizar_auditoria(manifest: Path, preview_path: Path, ctx: ExecutionConte
                 counts["changed_text"] += changed
                 if counts["rows"] % 50000 == 0:
                     ctx.emit(f"Normalización · {counts['rows']:,} filas procesadas")
+                if counts["rows"] % 20000 == 0:
+                    _informar(ctx, counts["rows"], report["counts"]["records_parsed"],
+                              f"Normalización · {counts['rows']:,} de {report['counts']['records_parsed']:,} filas · "
+                              f"{counts['pending_rows']:,} con pendencias")
         if proposal or (proposal_ref and proposal_hash.hexdigest() != proposal_ref["sha256"]):
             raise ValueError("Las propuestas no cuadran con el archivo confirmado.")
         if counts["rows"] != report["counts"]["records_parsed"]:
@@ -1444,6 +1463,8 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                 if total % 20000 == 0:
                     for sql, buffer in buffers.values():
                         _vaciar(con, sql, buffer, ctx)
+                    _informar(ctx, total, report["counts"]["records_parsed"],
+                              f"Carga en DuckDB · {total:,} de {report['counts']['records_parsed']:,} filas")
             for sql, buffer in buffers.values():
                 _vaciar(con, sql, buffer, ctx)
         if total != report["counts"]["records_parsed"]:
