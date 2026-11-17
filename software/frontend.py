@@ -160,6 +160,7 @@ class TfmWindow(ctk.CTk):
         self.simulate = self.button(row, "Ejecutar mitigaciones e impacto", self.simulate_impact)
         self.normalize = self.button(row, "Ejecutar normalización", self.run_normalization)
         self.load_base = self.button(row, "Cargar a DuckDB", self.run_load)
+        self.sentiment_base = self.button(row, "Aplicar sentimiento (FinBERT)", self.run_sentiment)
         self.impact = ctk.CTkTextbox(impact, wrap="word", state="disabled")
         self.impact.pack(fill="both", expand=True, padx=5, pady=8)
         self.reset_impact()
@@ -462,14 +463,17 @@ class TfmWindow(ctk.CTk):
                     self.status.set(text)
                     self.log_operation(text)
                 continue
-            done, self.finished = self.finished, None
-            self.audit_bar.stop()
-            self.audit_bar.pack_forget()
-            self.cancel.configure(state="disabled")
-            if self.closing:
-                self.company_runtime.close()
-                self.destroy()
-                return
+            if kind == "sentiment":
+                self.show_sentiment(payload)
+                continue
+        done, self.finished = self.finished, None
+        self.audit_bar.stop()
+        self.audit_bar.pack_forget()
+        self.cancel.configure(state="disabled")
+        if self.closing:
+            self.company_runtime.close()
+            self.destroy()
+            return
             self.refresh_controls()
             if kind == "error":
                 self.status.set(payload)
@@ -896,6 +900,128 @@ class TfmWindow(ctk.CTk):
         self.log_operation(message)
         self.status.set(message.splitlines()[0])
         messagebox.showinfo("Carga a DuckDB terminada", message, parent=self)
+
+    def run_sentiment(self):
+        if self.finished:
+            return
+        path = filedialog.askopenfilename(title="Seleccionar base DuckDB (datos.duckdb)",
+                                          filetypes=[("DuckDB", "*.duckdb"), ("Todos", "*.*")])
+        if not path:
+            return
+        db_path = Path(path)
+        label = "Aplicando FinBERT sobre " + db_path.name + "…"
+
+        def worker():
+            try:
+                result = backend.aplicar_sentimiento_finbert(db_path, ctx=self.context())
+                self.events.put(("sentiment", result))
+            except Exception as error:
+                self.events.put(("error", f"{type(error).__name__}: {error}"))
+
+        self.finished = "sentiment"
+        self.refresh_controls()
+        self.status.set(label)
+        self.log_operation(label)
+        Thread(target=worker).start()
+
+    def show_sentiment(self, result):
+        message = ("Sentimiento aplicado. " + str(result.get("news", 0)) + " noticias. "
+                   + str(result.get("assignments", 0)) + " asignaciones. modelo " + str(result.get("model"))
+                   + " . dispositivo " + str(result.get("device")) + ". measurement_id: "
+                   + str(result.get("measurement_id")))
+        self.log_operation(message)
+        self.status.set(message.splitlines()[0])
+        self.finished = None
+        self.refresh_controls()
+        messagebox.showinfo("Sentimiento aplicado", message, parent=self)
+
+    def show_impact(self, result, path):
+        self.impact_path = path
+        self.refresh_controls()
+        gate = result["quality_gate"]
+        rate = f"{gate['exclusion_rate']:.2%}" if gate["exclusion_rate"] is not None else "sin población"
+        lines = ["Mitigaciones ejecutadas en orden · resultado para revisar",
+                 "1. Limpieza y revalidación del titular",
+                 "2. Separación de duplicados exactos",
+                 "3. Identificación empresarial y resolución con Qwen",
+                 "4. Validación de ticker histórico, tiempo y decisiones",
+                 "5. Control final antes de DuckDB", "",
+                 f"{result['baseline_count']:,} filas interpretadas",
+                 f"{result['consolidated_count']:,} copias exactas separadas (fuera del porcentaje)",
+                 f"{gate['unique_count']:,} noticias únicas",
+                 f"{result['kept_count']:,} admitidas · cero pendientes",
+                 f"{result['excluded_unique_count']:,} excluidas por calidad · {rate}",
+                 f"{result['changed_text']:,} titulares normalizados (incluye copias)", "",
+                 ("CARGA BLOQUEADA · pérdida superior al 10 % o población vacía. Revisa las decisiones y las causas."
+                  if gate["blocked"] else "Umbral superado correctamente · puedes normalizar y después cargar."),
+                 "La normalización conserva las exclusiones fuera de DuckDB, con sus motivos.",
+                 "Los rechazos estructurales se contabilizan aparte: " + str(result["structural_rejects_outside_baseline"]),
+                 "", "Motivos de exclusión (pueden solaparse)"]
+        reason_names = {"title_missing": "Titular vacío", "text_unrecoverable": "Texto irrecuperable",
+                        "temporal_unresolved": "Disponibilidad temporal sin resolver",
+                        "company_unresolved": "Vínculo empresarial sin resolver", "no_candidate": "Sin empresa candidata",
+                        "role_unresolved": "Qwen se abstuvo o no pasó los controles",
+                        "catalog_listing_unverified": "Sin ticker histórico verificado",
+                        "catalog_listing_ambiguous": "Varias cotizaciones históricas posibles",
+                        "date_unresolved": "Fecha sin resolver",
+                        "coverage_restriction_unresolved": "Restricción de cobertura sin resolver"}
+        lines.extend(f"{reason_names.get(reason, reason)} · {count:,}" for reason, count in result["reasons"].items())
+        if company := result.get("company_disambiguation"):
+            lines += ["", f"Catálogo {company['catalog_version']} · {company['examined']:,} titulares examinados",
+                      f"{company['queried']:,} consultas a Qwen · {company['proposed_by_model']:,} vínculos con ticker resueltos por el modelo",
+                      "La resolución automática del modelo supera controles de formato y evidencia; no garantiza acierto semántico."]
+        lines += ["", "Pérdida por ticker observado, fuente y año",
+                  "El ticker original es una referencia sin verificar; las filas sin ticker forman un grupo desconocido.",
+                  "Informativa: una pérdida concentrada no bloquea la carga por sí sola.",
+                  "Selecciona las empresas por calidad y cobertura antes de calcular correlaciones."]
+        for group in result["by_company_source_period"]:
+            label = " / ".join(str(group.get(k) or "desconocido") for k in ("ticker", "source", "year"))
+            lines.append(f"{label} · {group['excluded_count']:,}/{group['unique_count']:,} excluidas · {group['exclusion_rate']:.1%}")
+        if result["strata_truncated"]:
+            lines.append("Se muestran 50 grupos. El desglose completo está en " + result["groups_ref"]["path"])
+        self.show_text(self.impact, "\n".join(lines))
+        self.tabs.set("Impacto")
+        self.status.set("Mitigaciones terminadas. Revisa el impacto antes de normalizar.")
+
+
+def create_window():
+    return TfmWindow()
+
+
+def verificar_interfaz():
+    """Contratos de callbacks sin abrir una ventana ni iniciar llama.cpp."""
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    logs, scheduled = [], []
+    widget = SimpleNamespace(stop=lambda: None, pack_forget=lambda: None, configure=lambda **kw: None)
+    window = SimpleNamespace(status=SimpleNamespace(set=logs.append), log_operation=logs.append,
+                             events=Queue(), cancel_event=Event(), audit_bar=widget, cancel=widget,
+                             closing=False, refresh_controls=lambda: None, poll=lambda: None,
+                             after=lambda *args: scheduled.append(args))
+    with patch.object(messagebox, "showinfo"), patch.object(messagebox, "showerror"):
+        for state in (backend.Status.FAILED, backend.Status.CANCELLED, backend.Status.BLOCKED):
+            TfmWindow.show_load(window, backend.StageResult("test", state, blockers=("motivo original",)))
+        assert len(logs) == 6 and set(logs) == {"motivo original"}
+        def broken_callback(_):
+            raise ValueError("fallo de presentación")
+        window.finished = broken_callback
+        window.events.put(("done", None))
+        TfmWindow.poll(window)
+        assert scheduled and window.finished is None
+        assert "fallo de presentación" in logs[-1]
+    print("Comprobaciones de callbacks de interfaz superadas.")
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["--verificar-ui"]:
+        verificar_interfaz()
+    else:
+        create_window().mainloop()
+
+        self.status.set(message.splitlines()[0])
+        messagebox.showinfo("Sentimiento aplicado", message, parent=self)
 
     def show_impact(self, result, path):
         self.impact_path = path

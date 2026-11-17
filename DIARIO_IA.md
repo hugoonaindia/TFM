@@ -1305,3 +1305,11 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 
 - Los cinco puntos del plan quedaron implementados y verificados con las suites: evaluación secuencial compartida con progreso (5 etapas, ledger `evaluacion_filas.jsonl` por fila), confirmación por huellas sin repetir inferencia, carga que materializa exactamente el ledger con el umbral del 10 % y exclusiones externas, frontend con cadena/recuentos/bloqueo y estados fallidos corregidos, y suites en verde (incluida `integracion`, que ya no es el placeholder P12).
 - Las dos decisiones pendientes las tomó el usuario el 17 de noviembre: (1) las propuestas de Qwen se aceptan automáticamente (suprime la revisión prevista de T096/T085 para el vínculo empresarial; la validación humana de la sección 7 sigue referida a la medición del sentimiento); (2) los homónimos no se desambiguan: el corpus es financiero y las coincidencias léxicas se aceptan como referencias a la empresa, por lo que la candidata única del catálogo vuelve a vincularse sin Qwen (el atajo conservador `direct_company_reference` se retiró con sus pruebas). Registro: cierre en T119 del diario.
+
+## T121 - Uso de GPU (CUDA) para Qwen3 en el vinculo empresarial
+
+- Fecha: 17 de noviembre de 2026. Herramienta: OpenCode.
+- Peticion literal: "si me gustaria que usara la gpu si es posible, tengo una 5070 ti".
+- Cambio en `software/backend.py`: `_resolver_llama_server()` busca un build de llama.cpp con soporte CUDA (variable `LLAMA_CUDA_DIR`, ubicaciones conocidas como hermes y, si no, el bundled/PATH) y lo prefiere sobre el build CPU/Vulkan de `output/modelo/`. Si el build tiene `ggml-cuda.dll`, arranca con `-ngl 99` para descargar las capas a la GPU. La identidad registra `backend: cuda|cpu`. Verificado: smoke test con la RTX 5070 Ti arranca en ~1.7 s, una consulta en ~0.13 s (frente a ~1.6 s en CPU) y las suites `tratamientos`, `duckdb` y `contratos` pasan. El build CPU sigue como respaldo si no hay CUDA.
+- Impacto esperado: la fase de vinculo empresarial (896 consultas Qwen en la muestra de 20.000) pasa de ~12 min a ~1-2 min; el corpus completo de ~585.000 consultas de ~5,4 dias a ~1 dia.
+- Archivos: `software/backend.py`. Sin cambios de datos ni de documentacion estructural.

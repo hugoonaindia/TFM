@@ -434,6 +434,69 @@ COMPANY_PROMPT = (
 )
 
 
+def _resolver_llama_server(model_dir):
+    """Busca un ejecutable llama-server, prefiriendo builds con CUDA (GPU).
+
+    Devuelve (Path | None, bool) donde el bool indica si el build tiene soporte CUDA.
+    Orden de preferencia: builds CUDA conocidos, el bundled en output/modelo/,
+    PATH y, por último, el fallback 'llama serve'.
+    """
+    candidatos = []  # lista de (Path, usa_gpu)
+
+    def es_cuda(directorio):
+        return (directorio / "ggml-cuda.dll").is_file() or (directorio / "ggml-cuda12.dll").is_file()
+
+    # 1. Build CUDA indicado por el usuario.
+    env_dir = os.environ.get("LLAMA_CUDA_DIR")
+    if env_dir:
+        d = Path(env_dir)
+        if (d / "llama-server.exe").is_file():
+            candidatos.append((d / "llama-server.exe", es_cuda(d)))
+
+    # 2. Ubicaciones conocidas de builds CUDA (hermes y otras).
+    bases = [
+        Path.home() / "AppData" / "Local" / "hermes" / "tools",
+        Path.home() / "AppData" / "Local" / "llama.cpp",
+        Path.home() / "AppData" / "Local" / "Programs",
+    ]
+    for base in bases:
+        if not base.is_dir():
+            continue
+        for sub in sorted(base.iterdir(), key=lambda x: x.name):
+            if not sub.is_dir():
+                continue
+            exe = sub / "llama-server.exe"
+            if exe.is_file() and es_cuda(sub):
+                candidatos.append((exe, True))
+
+    # 3. Build bundled en output/modelo/.
+    bundled = model_dir / "llama-server.exe"
+    if bundled.is_file():
+        candidatos.append((bundled, es_cuda(model_dir)))
+
+    # 4. PATH.
+    for name in ("llama-server", "llama-server.exe"):
+        found = shutil.which(name)
+        if found:
+            d = Path(found).parent
+            candidatos.append((Path(found), es_cuda(d)))
+
+    # 5. Fallback 'llama serve'.
+    for name in ("llama", "llama.exe"):
+        found = shutil.which(name)
+        if found:
+            d = Path(found).parent
+            candidatos.append((Path(found), es_cuda(d)))
+
+    if not candidatos:
+        return None, False
+    # Preferir CUDA; entre los builds CUDA, el de mayor versión (último en orden).
+    cuda = [c for c in candidatos if c[1]]
+    if cuda:
+        return cuda[-1]
+    return candidatos[0]
+
+
 class CompanyModelRuntime:
     """Own the local inference process for one application session."""
 
@@ -448,37 +511,36 @@ class CompanyModelRuntime:
             return
         self.close()
         model_dir = DEFAULT_WORK_ROOT / "modelo"
-        executable = next((path for name in ("llama-server", "llama-server.exe")
-                           if (path := model_dir / name).is_file()), None)
-        command = [str(executable)] if executable else []
-        if not command and (executable := shutil.which("llama-server")):
-            command = [executable]
-        if not command and (executable := shutil.which("llama")):
-            command = [executable, "serve"]
-        if not command:
-            raise ValueError("Falta llama.cpp. Instálalo en PATH o coloca llama-server en output/modelo/.")
         weights = model_dir / "Qwen3-1.7B-Q8_0.gguf"
         if not weights.is_file():
             raise ValueError(f"Faltan los pesos de Qwen3-1.7B. Coloca el GGUF en {weights}.")
+        executable, usa_gpu = _resolver_llama_server(model_dir)
+        if executable is None:
+            raise ValueError("Falta llama.cpp. Instálalo en PATH, coloca llama-server en output/modelo/ "
+                             "o define LLAMA_CUDA_DIR apuntando a un build con CUDA.")
         check_cancelled(ctx)
         ctx.emit("Registrando huellas de Qwen y llama.cpp…")
-        inputs = (weights, Path(command[0]))
+        inputs = (weights, executable)
         stamps = {path: fingerprint(path) for path in inputs}
         self.identity = {"weights_path": str(weights.resolve()), "weights_sha256": hash_file(weights, ctx),
-                         "executable_path": str(inputs[1].resolve()),
-                         "executable_sha256": hash_file(inputs[1], ctx)}
+                          "executable_path": str(executable.resolve()),
+                          "executable_sha256": hash_file(executable, ctx),
+                          "backend": "cuda" if usa_gpu else "cpu"}
         for path, stamp in stamps.items():
             check_unchanged(path, stamp)
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
-        ctx.emit("Cargando Qwen3-1.7B con llama.cpp…")
+        ctx.emit(f"Cargando Qwen3-1.7B con llama.cpp ({'GPU/CUDA' if usa_gpu else 'CPU'})…")
+        args = [str(executable), "-m", str(weights), "--alias", COMPANY_MODEL, "--host", "127.0.0.1",
+                "--port", str(port), "--jinja", "--parallel", str(QWEN_PARALLEL),
+                "-c", str(4096 * QWEN_PARALLEL)]
+        if usa_gpu:
+            args += ["-ngl", "99"]
         try:
             self.process = subprocess.Popen(
-                [*command, "-m", str(weights), "--alias", COMPANY_MODEL, "--host", "127.0.0.1",
-                 "--port", str(port), "--jinja", "--parallel", str(QWEN_PARALLEL),
-                 "-c", str(4096 * QWEN_PARALLEL)],
+                args,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
@@ -1787,6 +1849,159 @@ def cargar_datos_validados(manifest: Path, normalizacion_dir: Path, ctx: Executi
     config = {"manifest": str(Path(manifest).resolve()), "normalizacion_dir": str(Path(normalizacion_dir).resolve())}
     return run_data_stage(ctx, "cargar", "revision", config,
                           lambda: _publicar_revision(manifest, normalizacion_dir, ctx, work_root))
+
+
+
+def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert",  # domain-complex
+                                scope: str = "title", batch_size: int = 32,
+                                forzar: bool = False, ctx: ExecutionContext | None = None) -> dict:
+    """Aplica FinBERT sobre el titular de las noticias publicadas en DuckDB.
+
+    Calcula un sentimiento por (news_id, company_id) a partir de las asignaciones
+    ya resueltas. Es idempotente por measurement_id (derivado del modelo, alcance
+    y código). Requiere torch y transformers instalados (uv run --with torch
+    --with transformers ...); usa GPU si está disponible.
+    """
+    try:
+        import torch
+        from transformers import AutoTokenizer, AutoModelForSequenceClassification
+    except ImportError as error:
+        raise StageError("E_CONFIG_PENDING",
+                         "Faltan torch/transformers. Instálalos con: "
+                         "uv pip install torch transformers (GPU: uv pip install torch "
+                         "--index-url https://download.pytorch.org/whl/cu128) y vuelve a ejecutar.",
+                         Status.BLOCKED) from error
+    try:
+        import duckdb
+    except ImportError as error:
+        raise StageError("E_CONFIG_PENDING", "DuckDB no está disponible.", Status.BLOCKED) from error
+
+    if ctx is None:
+        ctx = ExecutionContext(uuid4().hex, db_path.parent, Event(), lambda _: None)
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    check_cancelled(ctx)
+
+    device = 0 if torch.cuda.is_available() else -1
+    ctx.emit(f"Cargando FinBERT ({model_name}) en {'GPU' if device >= 0 else 'CPU'}…")
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    model = AutoModelForSequenceClassification.from_pretrained(model_name)
+    model.eval()
+    if device >= 0:
+        model.to(f"cuda:{device}")
+
+    import hashlib as _hl
+    code_sha = _hl.sha256(Path(__file__).read_bytes()).hexdigest()
+    measurement_id = sha256(json_bytes([model_name, scope, code_sha, "finbert_v1"]))
+    ctx.emit(f"measurement_id = {measurement_id[:12]}…")
+
+    con = duckdb.connect(str(db_path))
+    try:
+        # Idempotencia: si ya existe, no recalcular salvo --forzar.
+        exists = con.execute(
+            "SELECT count(*) FROM measurements WHERE measurement_id = ?", [measurement_id]).fetchone()[0]
+        if exists and not forzar:
+            n = con.execute("SELECT count(*) FROM sentiment WHERE measurement_id = ?",
+                            [measurement_id]).fetchone()[0]
+            ctx.emit(f"Medición ya aplicada ({n} filas). Usa --forzar para recalcular.")
+            return {"measurement_id": measurement_id, "status": "already_applied", "rows": n}
+
+        # Si forzar, borrar resultados previos de esta medición.
+        if exists and forzar:
+            con.execute("DELETE FROM sentiment WHERE measurement_id = ?", [measurement_id])
+            con.execute("DELETE FROM measurements WHERE measurement_id = ?", [measurement_id])
+
+        # Leer noticias + asignaciones.
+        if scope == "title":
+            sql = ("SELECT n.news_id, COALESCE(n.title_clean, n.title_original) AS texto, "
+                   "a.company_id FROM news n JOIN assignments a ON n.news_id = a.news_id")
+        else:
+            sql = ("SELECT n.news_id, COALESCE(n.title_clean, n.title_original) AS texto, "
+                   "a.company_id FROM news n JOIN assignments a ON n.news_id = a.news_id")
+        rows = con.execute(sql).fetchall()
+        if not rows:
+            raise ValueError("No hay noticias con asignaciones en la base.")
+
+        # Agrupar por news_id para no repetir inferencia.
+        por_noticia = {}
+        for news_id, texto, company_id in rows:
+            por_noticia.setdefault(news_id, {"texto": texto, "companies": []})
+            por_noticia[news_id]["companies"].append(company_id)
+
+        total = len(por_noticia)
+        ctx.emit(f"Aplicando FinBERT sobre {total:,} noticias ({len(rows):,} asignaciones)…")
+
+        labels_map = {0: "negative", 1: "neutral", 2: "positive"}
+        # FinBERT (ProsusAI) usa id2label con NEGATIVE/NEUTRAL/POSITIVE.
+        id2label = getattr(model.config, "id2label", None) or {}
+        # Normalizar a minúsculas.
+        id2label = {int(k): str(v).lower() for k, v in id2label.items()}
+
+        resultados = {}  # news_id -> (label, p_pos, p_neg, p_neu, token_count, truncated)
+        hechas = 0
+        items = list(por_noticia.items())
+        for i in range(0, len(items), batch_size):
+            check_cancelled(ctx)
+            batch = items[i:i + batch_size]
+            textos = [ (it[1]["texto"] or "").strip() for it in batch ]
+            # Tokenizar para contar y detectar truncamiento.
+            enc = tokenizer(textos, truncation=True, max_length=512, padding=True,
+                            return_tensors="pt", return_length=True)
+            input_ids = enc["input_ids"]
+            token_counts = enc.get("length", input_ids.shape[1] * torch.ones(len(textos), dtype=torch.long))
+            # Detectar truncamiento: si algún texto tiene más de 512 tokens.
+            enc_full = tokenizer(textos, truncation=False, padding=False)
+            full_lens = [len(ids) for ids in enc_full["input_ids"]]
+            truncated_flags = [fl > 512 for fl in full_lens]
+
+            with torch.no_grad():
+                outputs = model(input_ids.to(model.device) if device >= 0 else input_ids)
+                probs = torch.softmax(outputs.logits, dim=-1).cpu()
+
+            for j, (news_id, info) in enumerate(batch):
+                p = probs[j]
+                # Mapear índices a labels según id2label.
+                scores = {id2label.get(idx, str(idx)): float(p[idx]) for idx in range(p.shape[0])}
+                p_pos = scores.get("positive", 0.0)
+                p_neg = scores.get("negative", 0.0)
+                p_neu = scores.get("neutral", 0.0)
+                label = max(scores, key=scores.get)
+                tc = int(token_counts[j]) if torch.is_tensor(token_counts) else int(token_counts[j])
+                if tc > 512:
+                    tc = 512
+                resultados[news_id] = (label, p_pos, p_neg, p_neu, tc, truncated_flags[j])
+            hechas += len(batch)
+            _informar(ctx, hechas, total, f"Sentimiento · {hechas:,}/{total:,} noticias")
+
+        # Escribir measurement.
+        con.execute("INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?)",
+                    [measurement_id, "finbert", model_name, tokenizer.name_or_path if hasattr(tokenizer, "name_or_path") else model_name,
+                     json.dumps({"scope": scope, "batch_size": batch_size}), code_sha])
+
+        # Escribir sentiment por asignación.
+        insertados = 0
+        for news_id, info in por_noticia.items():
+            label, p_pos, p_neg, p_neu, tc, trunc = resultados[news_id]
+            for company_id in info["companies"]:
+                con.execute("""INSERT INTO sentiment
+                    (news_id, company_id, measurement_id, label, p_positive, p_negative, p_neutral,
+                     positive_count, negative_count, token_count, status, truncated, reason)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    [news_id, company_id, measurement_id, label, p_pos, p_neg, p_neu,
+                     1 if label == "positive" else 0,
+                     1 if label == "negative" else 0,
+                     tc, "ok", trunc, None])
+                insertados += 1
+
+        con.commit()
+        ctx.emit(f"Sentimiento aplicado: {insertados:,} filas en sentiment.")
+        return {"measurement_id": measurement_id, "status": "applied", "news": total,
+                "assignments": insertados, "model": model_name, "scope": scope,
+                "device": "cuda" if device >= 0 else "cpu"}
+    finally:
+        try:
+            con.close()
+        except Exception:
+            pass
 
 
 def environment() -> dict[str, str]:
@@ -3733,6 +3948,12 @@ def main() -> int:
     load = commands.add_parser("cargar", help="Publicar una revisión inicial en DuckDB")
     load.add_argument("manifest", type=Path)
     load.add_argument("normalizacion", type=Path)
+    sentiment = commands.add_parser("sentimiento", help="Aplicar FinBERT sobre el titular de las noticias en DuckDB")
+    sentiment.add_argument("duckdb", type=Path, help="Ruta a datos.duckdb de una revisión publicada")
+    sentiment.add_argument("--modelo", default="ProsusAI/finbert", help="Modelo HuggingFace de sentimiento")
+    sentiment.add_argument("--alcance", choices=("title",), default="title", help="Texto a analizar")
+    sentiment.add_argument("--lote", type=int, default=32, help="Tamaño de lote")
+    sentiment.add_argument("--forzar", action="store_true", help="Recalcular aunque ya exista la medición")
     resolve = commands.add_parser("resolver-ticker", help="Consultar ticker histórico por nombre y fecha, sin Qwen")
     resolve.add_argument("nombre")
     resolve.add_argument("fecha", type=date.fromisoformat)
@@ -3763,6 +3984,12 @@ def main() -> int:
             run_id = uuid4().hex
             ctx = ExecutionContext(run_id, PROJECT_ROOT / "output" / "runs" / run_id, Event(), lambda _: None)
             print(confirmar_plan(args.manifest, args.impact, ctx))
+        elif args.command == "sentimiento":
+            run_id = uuid4().hex
+            ctx = ExecutionContext(run_id, PROJECT_ROOT / "output" / "runs" / run_id, Event(), print)
+            print(json.dumps(aplicar_sentimiento_finbert(args.duckdb, model_name=args.modelo,
+                                                        scope=args.alcance, batch_size=args.lote,
+                                                        forzar=args.forzar, ctx=ctx), ensure_ascii=False, indent=2))
         elif args.command == "validar-identidad":
             ctx = ExecutionContext(uuid4().hex, PROJECT_ROOT / "output" / "runs", Event(), lambda _: None)
             print(json.dumps(validar_identidad_auditada(args.manifest, ctx), ensure_ascii=True))
