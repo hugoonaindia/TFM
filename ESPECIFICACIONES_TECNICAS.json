@@ -1,10 +1,10 @@
 {
   "metadatos": {
     "nombre": "Especificaciones técnicas del TFM",
-    "version_documento": "0.1.92",
+    "version_documento": "0.1.93",
     "fecha_actualizacion": "2026-11-17",
     "idioma": "es",
-    "registro_intervencion": "T120",
+    "registro_intervencion": "T122",
     "fuente_principal": "DOCUMENTO_MAESTRO.md",
     "seccion_principal": "15",
     "estado": "t120_consultas_qwen_paralelas",
@@ -14,10 +14,11 @@
     "integridad_seccion_15": {
       "algoritmo": "SHA256",
       "normalizacion": "UTF-8; saltos LF; sin espacios iniciales ni finales en la sección completa",
-      "valor": "430abd532232335e44d8d335c5e42f6f2438bdcea4dd03fe161d85790d88c2b4"
+      "valor": "8e2aee6a7ab8267f6b4b5c2e27793e284f266c557529ce152579f480dc0844cc"
     },
     "nota_integridad": "La huella corresponde exclusivamente a la sección 15, no al documento maestro completo.",
     "historial_versiones": [
+      {"version":"0.1.93","intervencion":"T122","descripcion":"T122 (17 de noviembre de 2026). FinBERT puntúa titulares con asignaciones aceptadas y usa la máscara de atención del tokenizador. Escribe una copia de trabajo sentimiento.duckdb en la ejecución y conserva la revisión publicada y su huella. La copia no activa una revisión hija ni acredita validación científica. La interfaz reutiliza la cola de operaciones con progreso y cancelación."},
       {"version":"0.1.92","intervencion":"T120","descripcion":"Consultas a Qwen en paralelo (8 slots llama.cpp + ThreadPoolExecutor) con fusión por ordinal y reintentos en serie."},
       {"version":"0.1.91","intervencion":"T119","descripcion":"Diccionario NasdaqTrader (2026-11-17.1), anotación de origen, vía rápida de candidata única y admisión de todas las noticias en DuckDB; T117 cerrado con decisiones del usuario."},
       {"version":"0.1.90","intervencion":"T116","descripcion":"Revisión lógica y conceptual: hallazgos reproducidos y pendientes de corrección; cinco suites pasan, integración pendiente."},

@@ -965,6 +965,8 @@ Identidad T068: company_id es estable y distinto del ticker, que puede cambiar c
 
 ### 15.21 Calendario, precios, medición y anotación
 
+T122 (17 de noviembre de 2026). FinBERT puntúa titulares con asignaciones aceptadas y usa la máscara de atención del tokenizador. Escribe una copia de trabajo sentimiento.duckdb en la ejecución y conserva la revisión publicada y su huella. La copia no activa una revisión hija ni acredita validación científica. La interfaz reutiliza la cola de operaciones con progreso y cancelación.
+
 Decisión T076. Aplicar una regla global para tickers ausentes: resolver la empresa con un catálogo versionado de nombres, alias, mercados y vigencias. Inferir el ticker solo si hay una cotización inequívoca en la fecha y el titular sitúa claramente a la empresa como protagonista. Si se identifica la empresa pero hay varias cotizaciones posibles, conservar su identificador y dejar el ticker pendiente. Guardar en DuckDB el ticker original, el identificador de empresa, el ticker inferido y el estado de resolución.
 
 Criterio de anotación propuesto en T076. Evaluar el sentimiento por empresa y con evidencia textual. Una mención incidental queda sin etiqueta de sentimiento. Neutral corresponde a una afirmación sobre la empresa sin valoración ni efecto claro. Si falta contexto para decidir, marcar como indeterminado. En comparaciones y titulares con varias empresas, anotar el papel y el efecto expresado para cada una. Un LLM local puede proponer el papel, la polaridad y el fragmento de evidencia. Evaluarlo contra una muestra anotada manualmente antes de automatizar casos ambiguos.

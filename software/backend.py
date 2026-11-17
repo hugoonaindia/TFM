@@ -1852,7 +1852,32 @@ def cargar_datos_validados(manifest: Path, normalizacion_dir: Path, ctx: Executi
 
 
 
-def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert",  # domain-complex
+def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert",
+                                scope: str = "title", batch_size: int = 32,
+                                forzar: bool = False, ctx: ExecutionContext | None = None) -> dict:
+    """Genera una copia de trabajo sin modificar la revisión publicada."""
+    if scope != "title" or batch_size < 1:
+        raise ValueError("FinBERT requiere alcance title y un lote positivo.")
+    db_path = db_path.resolve(strict=True)
+    if ctx is None:
+        ctx = ExecutionContext(uuid4().hex, DEFAULT_WORK_ROOT / "runs" / uuid4().hex, Event(), lambda _: None)
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    output = ctx.output_dir / "sentimiento.duckdb"
+    if output.exists():
+        raise FileExistsError(output)
+    with TemporaryDirectory(dir=ctx.output_dir) as temporary:
+        staged = Path(temporary) / output.name
+        stamp = fingerprint(db_path)
+        shutil.copyfile(db_path, staged)
+        check_unchanged(db_path, stamp)
+        result = _puntuar_copia_finbert(staged, model_name=model_name, scope=scope,
+                                      batch_size=batch_size, forzar=forzar, ctx=ctx)
+        check_cancelled(ctx)
+        staged.rename(output)
+    return {**result, "database_path": str(output)}
+
+
+def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert",  # domain-complex
                                 scope: str = "title", batch_size: int = 32,
                                 forzar: bool = False, ctx: ExecutionContext | None = None) -> dict:
     """Aplica FinBERT sobre el titular de las noticias publicadas en DuckDB.
@@ -1913,10 +1938,10 @@ def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/fi
         # Leer noticias + asignaciones.
         if scope == "title":
             sql = ("SELECT n.news_id, COALESCE(n.title_clean, n.title_original) AS texto, "
-                   "a.company_id FROM news n JOIN assignments a ON n.news_id = a.news_id")
+                   "a.company_id FROM news n JOIN assignments a ON n.news_id = a.news_id WHERE a.validity_status = 'accepted'")
         else:
             sql = ("SELECT n.news_id, COALESCE(n.title_clean, n.title_original) AS texto, "
-                   "a.company_id FROM news n JOIN assignments a ON n.news_id = a.news_id")
+                   "a.company_id FROM news n JOIN assignments a ON n.news_id = a.news_id WHERE a.validity_status = 'accepted'")
         rows = con.execute(sql).fetchall()
         if not rows:
             raise ValueError("No hay noticias con asignaciones en la base.")
@@ -1930,7 +1955,6 @@ def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/fi
         total = len(por_noticia)
         ctx.emit(f"Aplicando FinBERT sobre {total:,} noticias ({len(rows):,} asignaciones)…")
 
-        labels_map = {0: "negative", 1: "neutral", 2: "positive"}
         # FinBERT (ProsusAI) usa id2label con NEGATIVE/NEUTRAL/POSITIVE.
         id2label = getattr(model.config, "id2label", None) or {}
         # Normalizar a minúsculas.
@@ -1946,15 +1970,14 @@ def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/fi
             # Tokenizar para contar y detectar truncamiento.
             enc = tokenizer(textos, truncation=True, max_length=512, padding=True,
                             return_tensors="pt", return_length=True)
-            input_ids = enc["input_ids"]
-            token_counts = enc.get("length", input_ids.shape[1] * torch.ones(len(textos), dtype=torch.long))
             # Detectar truncamiento: si algún texto tiene más de 512 tokens.
             enc_full = tokenizer(textos, truncation=False, padding=False)
             full_lens = [len(ids) for ids in enc_full["input_ids"]]
             truncated_flags = [fl > 512 for fl in full_lens]
 
             with torch.no_grad():
-                outputs = model(input_ids.to(model.device) if device >= 0 else input_ids)
+                outputs = model(**{key: value.to(model.device) for key, value in enc.items()
+                                   if key in tokenizer.model_input_names})
                 probs = torch.softmax(outputs.logits, dim=-1).cpu()
 
             for j, (news_id, info) in enumerate(batch):
@@ -1965,9 +1988,7 @@ def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/fi
                 p_neg = scores.get("negative", 0.0)
                 p_neu = scores.get("neutral", 0.0)
                 label = max(scores, key=scores.get)
-                tc = int(token_counts[j]) if torch.is_tensor(token_counts) else int(token_counts[j])
-                if tc > 512:
-                    tc = 512
+                tc = min(full_lens[j], 512)
                 resultados[news_id] = (label, p_pos, p_neg, p_neu, tc, truncated_flags[j])
             hechas += len(batch)
             _informar(ctx, hechas, total, f"Sentimiento · {hechas:,}/{total:,} noticias")

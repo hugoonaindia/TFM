@@ -1313,3 +1313,9 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Cambio en `software/backend.py`: `_resolver_llama_server()` busca un build de llama.cpp con soporte CUDA (variable `LLAMA_CUDA_DIR`, ubicaciones conocidas como hermes y, si no, el bundled/PATH) y lo prefiere sobre el build CPU/Vulkan de `output/modelo/`. Si el build tiene `ggml-cuda.dll`, arranca con `-ngl 99` para descargar las capas a la GPU. La identidad registra `backend: cuda|cpu`. Verificado: smoke test con la RTX 5070 Ti arranca en ~1.7 s, una consulta en ~0.13 s (frente a ~1.6 s en CPU) y las suites `tratamientos`, `duckdb` y `contratos` pasan. El build CPU sigue como respaldo si no hay CUDA.
 - Impacto esperado: la fase de vinculo empresarial (896 consultas Qwen en la muestra de 20.000) pasa de ~12 min a ~1-2 min; el corpus completo de ~585.000 consultas de ~5,4 dias a ~1 dia.
 - Archivos: `software/backend.py`. Sin cambios de datos ni de documentacion estructural.
+
+## T122 - Revisión y corrección del flujo local
+
+- Fecha: 17 de noviembre de 2026. Herramienta: Codex, PowerShell y uv. Petición literal: «revisa el proyecto entero y arregla los problemas que encuentres, commit».
+- Revisados Git, documentación, contratos y rutas de auditoría, normalización, DuckDB y FinBERT. Corregidos el sondeo de eventos mal indentado, el punto de entrada duplicado, el flujo de progreso/cancelación y la escritura de FinBERT sobre una revisión publicada. Se pasa la máscara de atención y se puntúan solo asignaciones aceptadas.
+- Verificados callbacks y suites contratos, fuente, auditoria e integracion (incluye limpieza, tratamientos y DuckDB). Quedan pendientes la inferencia real de FinBERT, publicación de revisiones hijas y etapas científicas restantes.
