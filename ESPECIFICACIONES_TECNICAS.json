@@ -1,23 +1,24 @@
 {
   "metadatos": {
     "nombre": "Especificaciones técnicas del TFM",
-    "version_documento": "0.1.91",
+    "version_documento": "0.1.92",
     "fecha_actualizacion": "2026-11-17",
     "idioma": "es",
-    "registro_intervencion": "T119",
+    "registro_intervencion": "T120",
     "fuente_principal": "DOCUMENTO_MAESTRO.md",
     "seccion_principal": "15",
-    "estado": "t119_admision_total_y_diccionario_ampliado",
+    "estado": "t120_consultas_qwen_paralelas",
     "naturaleza": "Documento de especificación; no es configuración ejecutable ni JSON Schema.",
     "convencion_null": "Valor desconocido o pendiente, nunca aprobación implícita.",
     "mantenimiento": "Actualizar este archivo y el maestro en la misma intervención cuando cambien las especificaciones. Ante discrepancias, revisar el maestro, fuente principal, y registrar la corrección en el diario.",
     "integridad_seccion_15": {
       "algoritmo": "SHA256",
       "normalizacion": "UTF-8; saltos LF; sin espacios iniciales ni finales en la sección completa",
-      "valor": "40513568c75cd22f39cebcd9e2f7fbc868ef607b1c4c93c95226c94744942bbd"
+      "valor": "430abd532232335e44d8d335c5e42f6f2438bdcea4dd03fe161d85790d88c2b4"
     },
     "nota_integridad": "La huella corresponde exclusivamente a la sección 15, no al documento maestro completo.",
     "historial_versiones": [
+      {"version":"0.1.92","intervencion":"T120","descripcion":"Consultas a Qwen en paralelo (8 slots llama.cpp + ThreadPoolExecutor) con fusión por ordinal y reintentos en serie."},
       {"version":"0.1.91","intervencion":"T119","descripcion":"Diccionario NasdaqTrader (2026-11-17.1), anotación de origen, vía rápida de candidata única y admisión de todas las noticias en DuckDB; T117 cerrado con decisiones del usuario."},
       {"version":"0.1.90","intervencion":"T116","descripcion":"Revisión lógica y conceptual: hallazgos reproducidos y pendientes de corrección; cinco suites pasan, integración pendiente."},
       {"version":"0.1.89","intervencion":"T115","descripcion":"Referencias de Alpha Vantage en el catálogo local."},
