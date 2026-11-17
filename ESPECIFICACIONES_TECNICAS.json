@@ -1,23 +1,24 @@
 {
   "metadatos": {
     "nombre": "Especificaciones técnicas del TFM",
-    "version_documento": "0.1.90",
-    "fecha_actualizacion": "2026-11-16",
+    "version_documento": "0.1.91",
+    "fecha_actualizacion": "2026-11-17",
     "idioma": "es",
-    "registro_intervencion": "T116",
+    "registro_intervencion": "T119",
     "fuente_principal": "DOCUMENTO_MAESTRO.md",
     "seccion_principal": "15",
-    "estado": "t116_revision_logica_con_hallazgos_pendientes",
+    "estado": "t119_admision_total_y_diccionario_ampliado",
     "naturaleza": "Documento de especificación; no es configuración ejecutable ni JSON Schema.",
     "convencion_null": "Valor desconocido o pendiente, nunca aprobación implícita.",
     "mantenimiento": "Actualizar este archivo y el maestro en la misma intervención cuando cambien las especificaciones. Ante discrepancias, revisar el maestro, fuente principal, y registrar la corrección en el diario.",
     "integridad_seccion_15": {
       "algoritmo": "SHA256",
       "normalizacion": "UTF-8; saltos LF; sin espacios iniciales ni finales en la sección completa",
-      "valor": "5fb122367fff4df17a6bcd3078a5da2eea18e23391dacdd89b41de6df94f81ff"
+      "valor": "40513568c75cd22f39cebcd9e2f7fbc868ef607b1c4c93c95226c94744942bbd"
     },
     "nota_integridad": "La huella corresponde exclusivamente a la sección 15, no al documento maestro completo.",
     "historial_versiones": [
+      {"version":"0.1.91","intervencion":"T119","descripcion":"Diccionario NasdaqTrader (2026-11-17.1), anotación de origen, vía rápida de candidata única y admisión de todas las noticias en DuckDB; T117 cerrado con decisiones del usuario."},
       {"version":"0.1.90","intervencion":"T116","descripcion":"Revisión lógica y conceptual: hallazgos reproducidos y pendientes de corrección; cinco suites pasan, integración pendiente."},
       {"version":"0.1.89","intervencion":"T115","descripcion":"Referencias de Alpha Vantage en el catálogo local."},
       {"version":"0.1.88","intervencion":"T113","descripcion":"Barra de progreso determinada y texto de etapa para vínculos, normalización y carga a DuckDB."},
