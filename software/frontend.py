@@ -23,22 +23,22 @@ CSV_DATA_DIR = backend.DATA_DIR
 FNSPID_CSV = CSV_DATA_DIR / "All_external.csv"
 ACTIONS = {
     "keep_and_flag": "Conservar y marcar",
-    "pending_review": "Dejar pendiente de revisión",
+    "pending_review": "Excluir hasta disponer de evidencia",
     "exclude_scope": "Excluir del alcance indicado",
     "deduplicate_exact": "Borrar duplicados",
     "normalize_text_copy": "Normalizar una copia",
     "verify_publication_time": "Verificar hora en la fuente",
     "use_documented_day_end": "Asignar tras el fin del día",
     "keep_sentiment_pending_time": "Conservar para sentimiento",
-    "resolve_company_from_title": "Proponer empresa desde el titular",
+    "resolve_company_from_title": "Resolver empresa y ticker",
     "disambiguate_company_llama": "Identificar empresa y ticker automáticamente",
     "manual_company_assignment": "Asignar empresa con evidencia",
 }
 
 ISSUE_ACTION_NAMES = {
     "TICKER_MISSING": {
-        "resolve_company_from_title": "Proponer empresa desde el titular · validar catálogo",
-        "manual_company_assignment": "Asignar empresa con evidencia verificable",
+        "resolve_company_from_title": "Resolver empresa y ticker con catálogo y Qwen",
+        "manual_company_assignment": "Excluir hasta aportar evidencia verificable",
         "keep_and_flag": "Conservar para titulares, sin vínculo empresarial",
         "exclude_scope": "Excluir del panel de empresa y precios",
     },
@@ -91,6 +91,7 @@ class TfmWindow(ctk.CTk):
         self.rules = {}
         self.selected_code = None
         self.normalizacion_dir = None
+        self.load_allowed = False
         self.controls = []
         self.action_values = {}
         self.detail_window = None
@@ -156,7 +157,7 @@ class TfmWindow(ctk.CTk):
         impact = self.tabs.add("Impacto")
         self.tabs.set("Archivo")
         row = self.line(impact)
-        self.simulate = self.button(row, "Simular impacto", self.simulate_impact)
+        self.simulate = self.button(row, "Ejecutar mitigaciones e impacto", self.simulate_impact)
         self.normalize = self.button(row, "Ejecutar normalización", self.run_normalization)
         self.load_base = self.button(row, "Cargar a DuckDB", self.run_load)
         self.impact = ctk.CTkTextbox(impact, wrap="word", state="disabled")
@@ -278,7 +279,7 @@ class TfmWindow(ctk.CTk):
         self.action.configure(state=state if self.selected_code else "disabled")
         self.simulate.configure(state=state if self.rules else "disabled")
         self.normalize.configure(state=state if self.impact_path and self.report["audit_complete"] else "disabled")
-        self.load_base.configure(state=state if self.normalizacion_dir else "disabled")
+        self.load_base.configure(state=state if self.normalizacion_dir and self.load_allowed else "disabled")
 
     @property
     def decision_codes(self):
@@ -475,7 +476,13 @@ class TfmWindow(ctk.CTk):
                 self.log_operation(f"Operación interrumpida: {payload}")
                 messagebox.showerror("Operación interrumpida", payload, parent=self)
             else:
-                done(payload)
+                try:
+                    done(payload)
+                except Exception as error:
+                    message = f"No se pudo mostrar el resultado: {type(error).__name__}: {error}"
+                    self.status.set(message)
+                    self.log_operation(message)
+                    messagebox.showerror("Error al mostrar el resultado", message, parent=self)
         self.after(100, self.poll)
 
     def request_cancel(self):
@@ -644,8 +651,9 @@ class TfmWindow(ctk.CTk):
     def choose_strategy(self, code):
         self.decision_feedback.configure(text="")
         recommended, options = backend.estrategias_incidencia(code)
-        if code == "TICKER_MISSING":
-            options.pop("disambiguate_company_llama", None)
+        # Opciones antiguas siguen legibles en borradores, pero no se ofrecen como soluciones nuevas.
+        options.pop("manual_company_assignment", None)
+        options.pop("resolve_company_from_title", None)
         rule = self.rules.get(code)
         self.action_values = {}
         labels = []
@@ -655,8 +663,11 @@ class TfmWindow(ctk.CTk):
             labels.append(label)
         labels.append("Sin decisión")
         self.action.configure(values=labels)
+        saved_action = rule["action"] if rule else None
+        if saved_action == "resolve_company_from_title":
+            saved_action = "disambiguate_company_llama"
         selected = next((label for label, action in self.action_values.items()
-                         if rule and action == rule["action"]), None)
+                         if action == saved_action), None)
         self.action.set(selected or (labels[0] if code in self.decision_codes else "Sin decisión"))
         self.update_strategy(self.action.get())
         self.refresh_controls()
@@ -819,6 +830,7 @@ class TfmWindow(ctk.CTk):
     def reset_impact(self):
         self.impact_path = None
         self.normalizacion_dir = None
+        self.load_allowed = False
         self.normalize.configure(state="disabled")
         self.show_text(self.impact, "Guarda tus decisiones y pulsa Simular impacto para revisar el borrador vigente.")
 
@@ -845,16 +857,19 @@ class TfmWindow(ctk.CTk):
         report = json.loads(path.read_bytes())
         counts = report["counts"]
         self.normalizacion_dir = path.parent
-        message = (f"Normalización terminada. {counts['rows']:,} filas · "
+        self.load_allowed = not report["quality_gate"]["blocked"]
+        message = (f"Normalización terminada. {counts['written']:,} noticias admitidas · "
                    f"{counts['consolidated']:,} duplicados separados · "
-                   f"{counts['pending_rows']:,} con revisión pendiente.\n{path.parent}")
+                   f"{counts['excluded']:,} excluidas por calidad · cero pendientes.\n"
+                   + ("Carga bloqueada: pérdida superior al 10 % o población vacía.\n" if not self.load_allowed else "")
+                   + str(path.parent))
         self.log_operation(message)
         self.status.set(message.splitlines()[0])
         self.refresh_controls()
         messagebox.showinfo("Normalización terminada", message, parent=self)
 
     def run_load(self):
-        if not self.normalizacion_dir or self.finished:
+        if not self.normalizacion_dir or not self.load_allowed or self.finished:
             return
         manifest = self.report_ref.path.parent.parent / "manifest.json"
         target = self.normalizacion_dir
@@ -864,6 +879,14 @@ class TfmWindow(ctk.CTk):
                    self.show_load, cancellable=True, with_bar=True)
 
     def show_load(self, result):
+        if result.status != backend.Status.SUCCEEDED:
+            message = "\n".join(result.blockers) or f"Carga {result.status}."
+            self.status.set(message)
+            self.log_operation(message)
+            messagebox.showinfo("Carga no completada", message, parent=self)
+            return
+        if len(result.artifacts) != 2:
+            raise ValueError("La carga no devolvió sus dos productos verificados.")
         revision = json.loads(result.artifacts[1].path.read_bytes())
         counts = revision["counts"]
         message = (f"Revisión {revision['revision_id'][:12]} publicada. "
@@ -877,101 +900,84 @@ class TfmWindow(ctk.CTk):
     def show_impact(self, result, path):
         self.impact_path = path
         self.refresh_controls()
-        labels = {"sentiment": "Sentimiento", "temporal": "Asignación temporal", "assignment": "Panel por empresa"}
-        assessment = result["impact_assessment"]
-        impact_lines = ["\nImpacto y riesgo de sesgo de selección"]
-        names = {"plan": "Borrador completo", "consolidation": "Consolidación exacta", **labels}
-        for key, metric in assessment["metrics"].items():
-            level = metric["level"]
-            name = names.get(key, key)
-            if level is None:
-                impact_lines.append(f"{name} · Sin datos para evaluar")
-                continue
-            detail = f"{name} · {level.upper()} · {metric['rate']:.1%} de filas afectadas"
-            if group := metric["group"]:
-                dimension = {"ticker": "ticker", "source": "fuente", "year": "año"}[group["dimension"]]
-                detail += (f" · Mayor diferencia: {metric['largest_gap'] * 100:.1f} puntos en "
-                           f"{dimension} {group['value'] if group['value'] is not None else '(desconocido)'} "
-                           f"({group['affected']:,}/{group['size']:,} filas)")
-            if not metric["eligible_groups"]:
-                detail += " · Sin grupos con tamaño suficiente para comparar"
-            if metric["fully_affected_small_groups"]:
-                detail += f" · {metric['fully_affected_small_groups']:,} grupos pequeños con todas sus filas afectadas"
-            impact_lines.append(detail)
-        thresholds = " / ".join(f"{value:.0%}" for value in assessment["thresholds"])
-        impact_lines += [
-            f"Umbrales orientativos: {thresholds}. Se usa el mayor valor entre proporción afectada y diferencia con un grupo.",
-            f"Comparación por grupos desde {assessment['min_group_rows']} filas. La escala no estima cuánto se sesgará el resultado.",
-            "La eliminación de columnas no forma parte del tratamiento actual. Las marcas por sí solas no quitan filas.",
-        ]
-        if assessment["coverage_uncertain"]:
-            impact_lines.append("El efecto de los intervalos de cobertura queda sin clasificar por filas.")
-        lines = [f"Ejecución {result['audit_id']}", f"Borrador {result['plan_draft_sha256'][:12]}",
-                 "Alcance: auditoría completa del archivo" if result["audit_complete"] else
-                 "Alcance: auditoría parcial o muestral; cifras limitadas a los registros auditados.",
-                 *impact_lines,
-                 "\nFilas interpretadas y efecto incremental del borrador",
+        gate = result["quality_gate"]
+        rate = f"{gate['exclusion_rate']:.2%}" if gate["exclusion_rate"] is not None else "sin población"
+        lines = ["Mitigaciones ejecutadas en orden · resultado para revisar",
+                 "1. Limpieza y revalidación del titular",
+                 "2. Separación de duplicados exactos",
+                 "3. Identificación empresarial y resolución con Qwen",
+                 "4. Validación de ticker histórico, tiempo y decisiones",
+                 "5. Control final antes de DuckDB", "",
                  f"{result['baseline_count']:,} filas interpretadas",
-                 f"{result['kept_count']:,} sin exclusión ni revisión añadida por el borrador",
-                 f"{result['excluded_count']:,} con exclusión en algún alcance o consolidación",
-                 f"{result['pending_count']:,} pendientes sin exclusión",
-                 f"{result['marked_kept_count']:,} conservadas con marca del borrador",
-                 f"{result['overlap_count']:,} alcanzadas por varias reglas",
-                 f"{result['consolidated_count']:,} copias exactas a consolidar",
-                 f"{result['normalization_pending_count']:,} con normalización pendiente de revalidación",
-                 "\nExclusiones por alcance, descontadas las copias consolidadas"]
+                 f"{result['consolidated_count']:,} copias exactas separadas (fuera del porcentaje)",
+                 f"{gate['unique_count']:,} noticias únicas",
+                 f"{result['kept_count']:,} admitidas · cero pendientes",
+                 f"{result['excluded_unique_count']:,} excluidas por calidad · {rate}",
+                 f"{result['changed_text']:,} titulares normalizados (incluye copias)", "",
+                 ("CARGA BLOQUEADA · pérdida superior al 10 % o población vacía. Revisa las decisiones y las causas."
+                  if gate["blocked"] else "Umbral superado correctamente · puedes normalizar y después cargar."),
+                 "La normalización conserva las exclusiones fuera de DuckDB, con sus motivos.",
+                 "Los rechazos estructurales se contabilizan aparte: " + str(result["structural_rejects_outside_baseline"]),
+                 "", "Motivos de exclusión (pueden solaparse)"]
+        reason_names = {"title_missing": "Titular vacío", "text_unrecoverable": "Texto irrecuperable",
+                        "temporal_unresolved": "Disponibilidad temporal sin resolver",
+                        "company_unresolved": "Vínculo empresarial sin resolver", "no_candidate": "Sin empresa candidata",
+                        "role_unresolved": "Qwen se abstuvo o no pasó los controles",
+                        "catalog_listing_unverified": "Sin ticker histórico verificado",
+                        "catalog_listing_ambiguous": "Varias cotizaciones históricas posibles",
+                        "date_unresolved": "Fecha sin resolver",
+                        "coverage_restriction_unresolved": "Restricción de cobertura sin resolver"}
+        lines.extend(f"{reason_names.get(reason, reason)} · {count:,}" for reason, count in result["reasons"].items())
         if company := result.get("company_disambiguation"):
-            candidates = company["candidate_counts"]
-            lines[:0] = [
-                "Propuestas de vínculo empresarial",
-                f"{candidates['none']:,} sin candidata · {candidates['one']:,} con una · "
-                f"{candidates['multiple']:,} con varias",
-                f"{company['examined']:,} filas revisadas · {company['queried']:,} consultadas con Qwen3",
-                f"{result.get('company_assigned_count', 0):,} resueltas por catálogo sin revisión",
-                f"{company['proposed']:,} propuestas de ticker · {company['pending']:,} pendientes",
-                f"{company['proposed_by_model']:,} propuestas de ticker tras consultar el modelo",
-                f"Catálogo {company['catalog_version']} · {company['artifact']}",
-                *(f"Fila {item['ordinal']} · {item['company_id']} · "
-                  f"{item['ticker'] or 'ticker histórico pendiente'}"
-                  + (f" (símbolos de referencia: {', '.join(item.get('reference_tickers', []))})"
-                     if not item["ticker"] and item.get("reference_tickers") else "")
-                  + f" · {item['evidence']}"
-                  for item in company["examples"]),
-                "",
-            ]
-        lines.extend(f"{labels[scope]} · {count:,}" for scope, count in result["per_scope_counts"].items())
-        if result["temporal_review_count"]:
-            lines.append(f"{result['temporal_review_count']:,} filas con mitigación temporal pendiente. "
-                         "La simulación aún no asigna sesiones.")
-        if any(rule["action"] == "use_documented_day_end" for rule in result["per_rule_counts"].values()):
-            lines.append(f"{result['day_end_calendar_candidates']:,} candidatas con día calendario interpretable. "
-                         "La fecha fiable, la zona de referencia y el calendario requieren confirmación.")
-        lines.extend(["Una exclusión por alcance puede conservar la fila para otros usos. La aptitud previa no se evalúa aquí.",
-                      "\nFilas distintas alcanzadas por cada regla"])
-        for code, detail in result["per_rule_counts"].items():
-            rejected = detail["already_rejected_count"]
-            suffix = f" · {rejected:,} rechazos previos fuera de la simulación" if rejected else ""
-            lines.append(f"{code} · {detail['matched_count']:,} · {action_name(code, detail['action'])}{suffix}")
-        if coverage := result["coverage"]:
-            lines.append(f"\nCobertura · {coverage['intervals']:,} intervalos alcanzados · {ACTIONS[coverage['action']]}. "
-                         "Impacto en sesiones y filas pendiente.")
-        lines.append("\nEstratos afectados · ticker / etiqueta de origen / año")
-        for item in result["by_company_source_period"]:
-            name = " / ".join(str(item[dim] or "desconocido") for dim in ("ticker", "source", "year"))
-            lines.append(f"{name} · {item['excluded_count']:,} con exclusión o consolidación · "
-                         f"{item['pending_count']:,} pendientes / {item['baseline_count']:,} filas")
+            lines += ["", f"Catálogo {company['catalog_version']} · {company['examined']:,} titulares examinados",
+                      f"{company['queried']:,} consultas a Qwen · {company['proposed_by_model']:,} vínculos con ticker resueltos por el modelo",
+                      "La resolución automática del modelo supera controles de formato y evidencia; no garantiza acierto semántico."]
+        lines += ["", "Pérdida por ticker observado, fuente y año",
+                  "El ticker original es una referencia sin verificar; las filas sin ticker forman un grupo desconocido.",
+                  "Informativa: una pérdida concentrada no bloquea la carga por sí sola.",
+                  "Selecciona las empresas por calidad y cobertura antes de calcular correlaciones."]
+        for group in result["by_company_source_period"]:
+            label = " / ".join(str(group.get(k) or "desconocido") for k in ("ticker", "source", "year"))
+            lines.append(f"{label} · {group['excluded_count']:,}/{group['unique_count']:,} excluidas · {group['exclusion_rate']:.1%}")
         if result["strata_truncated"]:
-            lines.append("Vista limitada a los 50 estratos con mayor impacto.")
-        if result["examples"]:
-            lines.append("\nEjemplos · ordinales " + ", ".join(str(item["ordinal"]) for item in result["examples"]))
+            lines.append("Se muestran 50 grupos. El desglose completo está en " + result["groups_ref"]["path"])
         self.show_text(self.impact, "\n".join(lines))
         self.tabs.set("Impacto")
-        self.status.set("Simulación completada sobre el borrador guardado.")
+        self.status.set("Mitigaciones terminadas. Revisa el impacto antes de normalizar.")
 
 
 def create_window():
     return TfmWindow()
 
 
+def verificar_interfaz():
+    """Contratos de callbacks sin abrir una ventana ni iniciar llama.cpp."""
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    logs, scheduled = [], []
+    widget = SimpleNamespace(stop=lambda: None, pack_forget=lambda: None, configure=lambda **kw: None)
+    window = SimpleNamespace(status=SimpleNamespace(set=logs.append), log_operation=logs.append,
+                             events=Queue(), cancel_event=Event(), audit_bar=widget, cancel=widget,
+                             closing=False, refresh_controls=lambda: None, poll=lambda: None,
+                             after=lambda *args: scheduled.append(args))
+    with patch.object(messagebox, "showinfo"), patch.object(messagebox, "showerror"):
+        for state in (backend.Status.FAILED, backend.Status.CANCELLED, backend.Status.BLOCKED):
+            TfmWindow.show_load(window, backend.StageResult("test", state, blockers=("motivo original",)))
+        assert len(logs) == 6 and set(logs) == {"motivo original"}
+        def broken_callback(_):
+            raise ValueError("fallo de presentación")
+        window.finished = broken_callback
+        window.events.put(("done", None))
+        TfmWindow.poll(window)
+        assert scheduled and window.finished is None
+        assert "fallo de presentación" in logs[-1]
+    print("Comprobaciones de callbacks de interfaz superadas.")
+
+
 if __name__ == "__main__":
-    create_window().mainloop()
+    import sys
+    if sys.argv[1:] == ["--verificar-ui"]:
+        verificar_interfaz()
+    else:
+        create_window().mainloop()

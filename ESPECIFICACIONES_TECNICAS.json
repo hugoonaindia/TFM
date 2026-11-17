@@ -1,23 +1,24 @@
 {
   "metadatos": {
     "nombre": "Especificaciones técnicas del TFM",
-    "version_documento": "0.1.89",
+    "version_documento": "0.1.90",
     "fecha_actualizacion": "2026-11-16",
     "idioma": "es",
-    "registro_intervencion": "T115",
+    "registro_intervencion": "T116",
     "fuente_principal": "DOCUMENTO_MAESTRO.md",
     "seccion_principal": "15",
-    "estado": "t113_progreso_determinado_en_larga_duracion",
+    "estado": "t116_revision_logica_con_hallazgos_pendientes",
     "naturaleza": "Documento de especificación; no es configuración ejecutable ni JSON Schema.",
     "convencion_null": "Valor desconocido o pendiente, nunca aprobación implícita.",
     "mantenimiento": "Actualizar este archivo y el maestro en la misma intervención cuando cambien las especificaciones. Ante discrepancias, revisar el maestro, fuente principal, y registrar la corrección en el diario.",
     "integridad_seccion_15": {
       "algoritmo": "SHA256",
       "normalizacion": "UTF-8; saltos LF; sin espacios iniciales ni finales en la sección completa",
-      "valor": "98d7aca76fdbafe6752f649b2971d7204b6a626d983c55c149d35834d574027f"
+      "valor": "5fb122367fff4df17a6bcd3078a5da2eea18e23391dacdd89b41de6df94f81ff"
     },
     "nota_integridad": "La huella corresponde exclusivamente a la sección 15, no al documento maestro completo.",
     "historial_versiones": [
+      {"version":"0.1.90","intervencion":"T116","descripcion":"Revisión lógica y conceptual: hallazgos reproducidos y pendientes de corrección; cinco suites pasan, integración pendiente."},
       {"version":"0.1.89","intervencion":"T115","descripcion":"Referencias de Alpha Vantage en el catálogo local."},
       {"version":"0.1.88","intervencion":"T113","descripcion":"Barra de progreso determinada y texto de etapa para vínculos, normalización y carga a DuckDB."},
       {"version":"0.1.87","intervencion":"T112","descripcion":"Consulta a Qwen con tope duro de 90 s y autorrecuperación (reinicio una vez, aborto claro); tras un atasco real de la simulación de la muestra."},

@@ -24,7 +24,7 @@ import unicodedata
 from html import unescape
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, closing
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from enum import StrEnum
 from functools import lru_cache
@@ -273,6 +273,20 @@ def estrategias_incidencia(code: str) -> tuple[str | None, dict[str, tuple[str, 
         "keep_and_flag": ("analytical_row", "Conservar la evidencia marcada, respetando la elegibilidad."),
         "pending_review": ("analytical_row", "Dejar pendiente hasta disponer de evidencia suficiente."),
     }
+    if code in {"COMPANY_ROLE_UNVERIFIED", "TICKER_MISSING", "TICKER_UNVERIFIED"}:
+        return "disambiguate_company_llama", {
+            "disambiguate_company_llama": ("assignment", "Resolver con catálogo y Qwen cuando haya dudas; aceptar solo con evidencia y ticker histórico. Excluir lo no resuelto antes de DuckDB."),
+            "resolve_company_from_title": ("assignment", "Alias compatible de la misma mitigación empresarial: resolver con catálogo y Qwen."),
+            "keep_and_flag": ("analytical_row", "Conservar solo si la cadena resuelve el vínculo; sin resolución se excluye de DuckDB."),
+            "exclude_scope": ("assignment", "Excluir estas noticias de la carga limpia; conservarlas fuera de DuckDB con el motivo."),
+            "pending_review": ("assignment", "Excluir hasta disponer de evidencia verificable."),
+            "manual_company_assignment": ("assignment", "Decisión anterior sin evidencia incorporada: excluir hasta nueva auditoría."),
+        }
+    if code == "ROW_EXACT_DUPLICATE":
+        return "deduplicate_exact", {
+            "deduplicate_exact": ("analytical_row", "Separar copias exactas fuera de DuckDB, conservando trazabilidad externa."),
+            **options,
+        }
     specialized = {
         "ROW_EXACT_DUPLICATE": ("deduplicate_exact", "analytical_row", "Consolidar preservando la procedencia."),
         "TITLE_MISSING": ("exclude_scope", "sentiment", "Excluir de sentimiento por falta de titular."),
@@ -286,25 +300,6 @@ def estrategias_incidencia(code: str) -> tuple[str | None, dict[str, tuple[str, 
         "TEXT_ENCODING_SUSPECT": ("normalize_text_copy", "sentiment", "Revisar si es posible recuperar y revalidar una copia."),
     }
     recommendation = "pending_review"
-    if code == "COMPANY_ROLE_UNVERIFIED":
-        options["disambiguate_company_llama"] = (
-            "assignment", "Identificar empresas con el catálogo. Con una candidata, proponerla directamente; "
-            "con varias, consultar Qwen3. Proponer ticker si hay una cotización histórica inequívoca. "
-            "Conservar los casos pendientes para revisión.")
-        options["exclude_scope"] = ("assignment", "Conservar el titular fuera del panel por empresa.")
-        return "disambiguate_company_llama", options
-    if code == "TICKER_MISSING":
-        return "resolve_company_from_title", {
-            "resolve_company_from_title": ("assignment", specialized[code][2]),
-            "disambiguate_company_llama": (
-                "assignment", "Simular con catálogo histórico. Consultar Qwen3 solo cuando el titular deje dudas."),
-            "manual_company_assignment": (
-                "assignment", "Asignar empresa manualmente solo con evidencia verificable y registrar quién, fuente y versión del mapeo."),
-            "keep_and_flag": (
-                "analytical_row", "Conservar la noticia sin empresa para análisis de titulares; no unirla al panel de precios."),
-            "exclude_scope": (
-                "assignment", "Excluirla del panel vinculado a empresas y precios, conservando la fila original de noticias."),
-        }
     if code in specialized:
         action, scope, description = specialized[code]
         options[action] = scope, description
@@ -444,6 +439,7 @@ class CompanyModelRuntime:
         self.process = None
         self.url = None
         self.opener = build_opener(ProxyHandler({}))
+        self.identity = None
 
     def start(self, ctx):
         if self.process is not None and self.process.poll() is None:
@@ -463,6 +459,14 @@ class CompanyModelRuntime:
         if not weights.is_file():
             raise ValueError(f"Faltan los pesos de Qwen3-1.7B. Coloca el GGUF en {weights}.")
         check_cancelled(ctx)
+        ctx.emit("Registrando huellas de Qwen y llama.cpp…")
+        inputs = (weights, Path(command[0]))
+        stamps = {path: fingerprint(path) for path in inputs}
+        self.identity = {"weights_path": str(weights.resolve()), "weights_sha256": hash_file(weights, ctx),
+                         "executable_path": str(inputs[1].resolve()),
+                         "executable_sha256": hash_file(inputs[1], ctx)}
+        for path, stamp in stamps.items():
+            check_unchanged(path, stamp)
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
@@ -713,15 +717,20 @@ def _inferir_con_recuperacion(runtime, title, candidates, ctx, *, presupuesto: f
     for intento in (1, 2):
         resultado = []
 
-        def trabajar():
+        def trabajar(buffer=resultado):
             try:
-                resultado.append(("ok", infer_company_llama(runtime, title, candidates)))
+                buffer.append(("ok", infer_company_llama(runtime, title, candidates)))
             except Exception as error:  # frontera del proceso externo; se informa arriba
-                resultado.append(("error", error))
+                buffer.append(("error", error))
 
         hilo = Thread(target=trabajar, daemon=True)
         hilo.start()
-        hilo.join(presupuesto)
+        deadline = monotonic() + presupuesto
+        while hilo.is_alive() and monotonic() < deadline:
+            if ctx.cancel_event.is_set():
+                runtime.close()
+                check_cancelled(ctx)
+            hilo.join(min(0.1, max(0, deadline - monotonic())))
         if resultado:
             tipo, valor = resultado[0]
             if tipo == "ok":
@@ -734,22 +743,57 @@ def _inferir_con_recuperacion(runtime, title, candidates, ctx, *, presupuesto: f
                      "si se repite, revisa llama.cpp y los pesos en output/modelo/.")
 
 
+def direct_company_reference(title, candidate):
+    """Atajo conservador de identidad + titular financiero simple; el resto pasa por Qwen."""
+    explicit = re.findall(r"(?<!\w)(?:\$|(?:NASDAQ|NYSE|AMEX)\s*:\s*)([A-Z][A-Z0-9.-]*)\b", title)
+    if len(explicit) != 1 or explicit[0] not in {ticker for ticker, _ in candidate["listings"]}:
+        return False
+    words = company_tokens(title)
+    names = [a for a in candidate["aliases"] if len(a) >= 2 and
+             a[-1] in {"inc", "incorporated", "corp", "corporation", "plc"}]
+    for name in names:
+        prefix = (*name, *company_tokens(explicit[0]))
+        if words[:len(prefix)] != prefix:
+            continue
+        tail = words[len(prefix):]
+        if not tail or tail[0] not in {"reports", "posts", "announces"}:
+            continue
+        if set(tail) & {"says", "said", "according", "vs", "versus", "than", "with", "for", "to", "suppliers", "analysts"}:
+            continue
+        text_tail = title[title.index(explicit[0]) + len(explicit[0]):]
+        if re.search(r"\b[A-Z][a-z]+\b|\b[A-Z]{2,}\b", text_tail):
+            continue
+        return True
+    return False
+
+
 def preview_company_assignments(db, report, ctx, runtime=None):
     version, catalog_hash, aliases, listings, reference_tickers = load_company_catalog(
         DATA_DIR / "catalogo_empresas.json")
     if "title" not in report["columns"]:
         raise ValueError("La auditoría debe tener una columna mapeada como titular.")
-    title_index = report["columns"].index("title")
+    catalog_path = DATA_DIR / "catalogo_empresas.json"
+    payload = catalog_path.read_bytes()
+    if sha256(payload) != catalog_hash:
+        raise ValueError("El catálogo cambió durante su lectura.")
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    snapshot = ctx.output_dir / "catalogo_snapshot.json"
+    snapshot.write_bytes(payload)
+    catalog_snapshot = {"path": str(snapshot.resolve()), "sha256": catalog_hash}
     ctx.output_dir.mkdir(parents=True, exist_ok=True)
     total_rows = db.execute("""
-        SELECT count(*) FROM issues i JOIN audit_rows r USING(source_row_id)
-        WHERE i.audit_id = ? AND i.code = 'COMPANY_ROLE_UNVERIFIED' AND r.parsed = 1
-    """, (report["audit_id"],)).fetchone()[0]
+        SELECT count(*) FROM clean_work WHERE duplicate=0
+        AND json_array_length(json_extract(payload,'$.exclusion_reasons'))=0
+    """).fetchone()[0]
+    por_ticker = {}
+    for company_id, vigencias in listings.items():
+        for ticker, market, start, end in vigencias:
+            por_ticker.setdefault(ticker, []).append((company_id, start, end, market))
     _informar(ctx, 0, total_rows, f"Vínculo empresarial · 0 de {total_rows:,} filas")
     output = ctx.output_dir / "propuestas_empresa.jsonl"
     counts = dict(examined=0, queried=0, proposed=0, pending=0, proposed_by_model=0)
     candidate_counts = {"none": 0, "one": 0, "multiple": 0}
-    samples = {"catalog_rule": [], "llama_cpp": []}
+    samples = {"catalog_rule": [], "llama_cpp": [], "source_ticker": []}
     owned_runtime = runtime is None
     if owned_runtime:
         runtime = CompanyModelRuntime()
@@ -763,12 +807,13 @@ def preview_company_assignments(db, report, ctx, runtime=None):
         # El cursor se cierra aunque el recorrido se interrumpa: sin ello, Windows
         # mantiene el bloqueo del fichero tras cerrar la conexión y enmascara el error.
         with closing(db.execute("""
-                SELECT r.ordinal, r.source_row_id, r.fields, d.day, r.ticker, r.year, r.source
-                FROM issues i JOIN audit_rows r USING(source_row_id)
+                SELECT w.ordinal, r.source_row_id, json_extract(w.payload,'$.values.title'), d.day,
+                       r.ticker, r.year, r.source
+                FROM clean_work w JOIN audit_rows r USING(ordinal)
                 LEFT JOIN observed_dates d USING(ordinal)
-                WHERE i.audit_id = ? AND i.code = 'COMPANY_ROLE_UNVERIFIED' AND r.parsed = 1
-                ORDER BY r.ordinal
-            """, (report["audit_id"],))) as rows, \
+                WHERE w.duplicate=0 AND json_array_length(json_extract(w.payload,'$.exclusion_reasons'))=0
+                ORDER BY w.ordinal
+            """)) as rows, \
                 NamedTemporaryFile(dir=output.parent, delete=False) as stream:
             temporary = Path(stream.name)
             proposals_buffer = []
@@ -779,37 +824,70 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                                    proposals_buffer)
                     proposals_buffer.clear()
 
-            for ordinal, row_id, fields, day, original_ticker, year, source in rows:
+            for ordinal, row_id, title, day, original_ticker, year, source in rows:
                 check_cancelled(ctx)
-                title = json.loads(fields)[title_index]
-                candidates = company_candidates(title, date.fromisoformat(day) if day else None, aliases, listings)
+                fecha = date.fromisoformat(day) if day else None
+                candidates = company_candidates(title, fecha, aliases, listings)
                 company = evidence = ticker = market = None
                 method = "pending"
                 candidate_counts["none" if not candidates else "one" if len(candidates) == 1 else "multiple"] += 1
+                # Anotación de origen: el ticker de FNSPID propone empresa aunque el
+                # titular no la nombre (decisión T119; identidad trazable por método).
+                source_company = None
+                if original_ticker:
+                    ya_candidata = any(original_ticker == t
+                                       for item_c in candidates.values() for (t, m) in item_c["listings"])
+                    if not ya_candidata:
+                        coincide = [comp for comp, start, end, market in por_ticker.get(original_ticker, ())
+                                    if fecha is None or start <= fecha <= end]
+                        if len(coincide) == 1:
+                            source_company = coincide[0]
+                        elif not coincide:
+                            source_company = f"orig:{original_ticker}"
                 if len(candidates) == 1:
                     company, evidence, method = next(iter(candidates)), title, "catalog_rule"
+                elif not candidates and source_company is not None:
+                    company, evidence, method = source_company, f"ticker {original_ticker}", "source_ticker"
                 elif 2 <= len(candidates) <= 16 and len(title) <= 2000:
                     counts["queried"] += 1
                     runtime.start(ctx)
                     company, evidence = _inferir_con_recuperacion(runtime, title, candidates, ctx)
+                    if not company and source_company is not None:
+                        # La abstención de Qwen no anula la anotación de origen.
+                        company, evidence, method = source_company, f"ticker {original_ticker}", "source_ticker"
                     check_cancelled(ctx)
-                    if company:
+                    if company and method == "pending":
                         method = "llama_cpp"
                 if company:
-                    ticker, market = historical_company_listing(title, candidates[company]["listings"])
+                    if company.startswith("orig:"):
+                        ticker, market = original_ticker, None
+                        candidate_for_listing = {"listings": {(ticker, None)}}
+                    elif company in candidates:
+                        ticker, market = historical_company_listing(title, candidates[company]["listings"])
+                        candidate_for_listing = candidates[company]
+                    else:
+                        ticker, market = original_ticker, next(
+                            (m for comp, s, e, m in por_ticker.get(original_ticker, ()) if comp == company), None)
+                        candidate_for_listing = {"listings": {(original_ticker, market)}}
                     if ticker and method == "llama_cpp":
                         counts["proposed_by_model"] += 1
                 counts["examined"] += 1
                 counts["proposed" if ticker else "pending"] += 1
-                reason = ("review_required" if method == "llama_cpp" else
-                          "date_unresolved" if company and not day else
-                          ("catalog_listing_ambiguous" if candidates[company]["listings"] else
-                           "catalog_listing_unverified") if company and ticker is None else
-                          "date_unresolved" if not day else "no_candidate" if not candidates else
-                          "role_unresolved" if not company else None)
+                if company and not ticker:
+                    listings_for_reason = (candidates[company]["listings"] if company in candidates
+                                           else {(original_ticker, None)})
+                    reason = (("catalog_listing_ambiguous" if len(listings_for_reason) > 1
+                               else "catalog_listing_unverified") if method != "source_ticker"
+                              else "source_ticker_uncataloged")
+                elif company:
+                    reason = "date_unresolved" if not day else None
+                elif source_company is not None:
+                    reason = "date_unresolved"
+                else:
+                    reason = "no_candidate"
                 item = {"ordinal": ordinal, "source_row_id": row_id, "company_id": company,
                         "ticker": ticker, "market": market, "evidence": evidence, "method": method,
-                        "reference_tickers": sorted(reference_tickers.get(company, ())),
+                        "reference_tickers": sorted(reference_tickers.get(company, ())) if company else [],
                         "ticker_original": original_ticker, "year": year, "source": source,
                         "date": day, "reason": reason,
                         "candidate_company_ids": sorted(candidates)}
@@ -830,6 +908,7 @@ def preview_company_assignments(db, report, ctx, runtime=None):
             vaciar_proposals()
         check_cancelled(ctx)
         temporary.replace(output)
+        _informar(ctx, counts["examined"], total_rows, "Etapa 3/5 · Identificación terminada")
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
@@ -837,8 +916,9 @@ def preview_company_assignments(db, report, ctx, runtime=None):
             runtime.close()
     return {**counts, "candidate_counts": candidate_counts, "catalog_version": version, "catalog_sha256": catalog_hash,
             "model": COMPANY_MODEL, "prompt_sha256": sha256(COMPANY_PROMPT.encode()), "seed": 42,
+            "runtime": getattr(runtime, "identity", None), "catalog_snapshot": catalog_snapshot,
             "artifact": output.name, "artifact_sha256": digest.hexdigest(),
-            "examples": (samples["llama_cpp"] + samples["catalog_rule"])[:10]}
+            "examples": (samples["llama_cpp"] + samples["catalog_rule"] + samples["source_ticker"])[:10]}
 
 
 def impact_draft(report_ref, report, rules):
@@ -849,201 +929,232 @@ def impact_draft(report_ref, report, rules):
     }
 
 
+CLEAN_POLICY_VERSION = "clean_only_v1"
+
+
+def clean_quality_gate(unique_count, excluded_count):
+    if not (0 <= excluded_count <= unique_count):
+        raise ValueError("Recuentos de exclusión inválidos.")
+    return {"unique_count": unique_count, "excluded_unique_count": excluded_count,
+            "exclusion_rate": excluded_count / unique_count if unique_count else None,
+            "limit": 0.10, "blocked": unique_count == 0 or excluded_count * 10 > unique_count,
+            "policy": CLEAN_POLICY_VERSION}
+
+
+def clean_title(text):
+    # Decodificar antes de retirar etiquetas para no dejar HTML escapado.
+    return " ".join(re.sub(r"</?[a-zA-Z][^<>]*>", " ", unescape(text)).split())
+
+
+def resolved_timestamp(value, formats):
+    instants = set()
+    for fmt in formats:
+        try:
+            directives = set(re.findall(r"%([A-Za-z%])", fmt))
+            stamp = parse_calendar_value(value.strip(), fmt, directives)
+            if "Z" in directives and re.search(r"\b(?:UTC|GMT)\b", value):
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            if stamp.tzinfo is not None and has_calendar_day(directives):
+                instants.add(stamp.astimezone(timezone.utc).isoformat())
+        except ValueError:
+            pass
+    return next(iter(instants)) if len(instants) == 1 else None
+
+
+def _clean_pipeline(db, report, rules, ctx, runtime):
+    """Ejecuta mitigaciones sobre una copia temporal; produce un ledger por fila."""
+    total = report["counts"]["records_parsed"]
+    db.execute("CREATE TEMP TABLE clean_work (ordinal INTEGER PRIMARY KEY, payload TEXT NOT NULL, "
+               "duplicate INTEGER NOT NULL DEFAULT 0, excluded INTEGER NOT NULL DEFAULT 0)")
+    stages = []
+    def progress(number, done, count, name):
+        _informar(ctx, done, count, f"Etapa {number}/5 · {name} · {done:,}/{count:,}")
+    ctx.emit("Etapa 1/5 · Limpiar titulares y revalidar texto")
+    progress(1, 0, total, "Limpieza")
+    query = """SELECT r.ordinal, r.source_row_id, r.fields, r.representative, r.ticker, r.year, r.source,
+        (SELECT json_group_array(json_array(i.code,i.field)) FROM issues i
+         WHERE i.audit_id=? AND i.source_row_id=r.source_row_id)
+        FROM audit_rows r WHERE r.parsed=1 ORDER BY r.ordinal"""
+    changed = 0
+    with closing(db.execute(query, (report["audit_id"],))) as rows:
+        for n, (ordinal, row_id, fields, representative, ticker, year, source, issues) in enumerate(rows, 1):
+            check_cancelled(ctx)
+            values = dict(zip(report["columns"], json.loads(fields)))
+            original_title = values.get("title", "")
+            title = clean_title(original_title)
+            values["title"] = title
+            reasons = []
+            issue_pairs = json.loads(issues)
+            if not title or any(c == "TITLE_MISSING" for c, _ in issue_pairs):
+                reasons.append("title_missing")
+            if "\ufffd" in title or any(ord(c) < 32 for c in title) or re.search(r"</?[a-zA-Z][^<>]*>", title):
+                reasons.append("text_unrecoverable")
+            changed += title != original_title
+            item = {"ordinal": ordinal, "source_row_id": row_id, "values": values,
+                    "representative": representative, "ticker_original": ticker, "year": year, "source": source,
+                    "issues": issue_pairs, "rules": sorted({c for c, _ in issue_pairs if c in rules}),
+                    "flags": [], "pending": [], "excluded_scopes": [], "exclusion_reasons": reasons,
+                    "company_id": None, "ticker_inferred": None, "company_proposal": None, "company_reason": None,
+                    "changed_text": title != original_title, "published_at": None}
+            db.execute("INSERT INTO clean_work(ordinal,payload) VALUES (?,?)", (ordinal, json_bytes(item).decode()))
+            if n % 1000 == 0:
+                progress(1, n, total, "Limpieza")
+    progress(1, total, total, "Limpieza terminada")
+    stages.append({"stage": "text", "input": total, "changed": changed})
+    ctx.emit("Etapa 2/5 · Separar duplicados exactos; conservar evidencia externa")
+    db.execute("UPDATE clean_work SET duplicate=1 WHERE ordinal IN "
+               "(SELECT ordinal FROM audit_rows WHERE representative IS NOT NULL)")
+    duplicates = db.execute("SELECT count(*) FROM clean_work WHERE duplicate=1").fetchone()[0]
+    progress(2, total, total, "Duplicados exactos")
+    stages.append({"stage": "duplicates", "input": total, "removed": duplicates})
+    ctx.emit("Etapa 3/5 · Identificar empresas y resolver ambigüedad")
+    company_enabled = any(r["action"] in {"disambiguate_company_llama", "resolve_company_from_title"}
+                          for r in rules.values())
+    company_preview = preview_company_assignments(db, report, ctx, runtime) if company_enabled else None
+    if not company_enabled:
+        ctx.emit("Identificación no seleccionada: los vínculos sin verificar se excluirán.")
+    stages.append({"stage": "company", "examined": company_preview["examined"] if company_preview else 0})
+    proposals = ctx.output_dir / "propuestas_empresa.jsonl"
+    ctx.emit("Etapa 4/5 · Validar ticker histórico, tiempo y decisiones")
+    formats = tuple(report.get("date_formats", ()))
+    # Las fechas auditadas proceden de la configuración efectiva del informe.
+    reasons_count, groups = {}, {}
+    kept = excluded = assigned = 0
+    ledger_path = ctx.output_dir / "evaluacion_filas.jsonl"
+    with ExitStack() as stack:
+        ps = stack.enter_context(proposals.open("rb")) if company_preview else None
+        def next_proposal():
+            line = ps.readline() if ps else b""
+            return json.loads(line) if line else None
+        proposal = next_proposal()
+        out = stack.enter_context(ledger_path.open("wb"))
+        rows = stack.enter_context(closing(db.execute("SELECT ordinal,payload,duplicate FROM clean_work ORDER BY ordinal")))
+        for n, (ordinal, payload, duplicate) in enumerate(rows, 1):
+            check_cancelled(ctx)
+            item = json.loads(payload)
+            if proposal and proposal["ordinal"] == ordinal:
+                item["company_proposal"] = proposal
+                proposal = next_proposal()
+            if proposal and proposal["ordinal"] < ordinal:
+                raise ValueError("Propuestas empresariales desordenadas.")
+            reasons = set(item["exclusion_reasons"])
+            company = item["company_proposal"]
+            if not duplicate:
+                if company and company.get("ticker") and company.get("company_id") and company.get("method") in {"catalog_rule", "llama_cpp", "source_ticker"}:
+                    item["company_id"] = company["company_id"]
+                    item["ticker_inferred"] = company["ticker"]
+                    assigned += 1
+                else:
+                    # Decisión T119: sin vínculo la fila se admite igualmente para
+                    # sentimiento de titulares; el motivo queda como información.
+                    item["company_reason"] = (company or {}).get("reason") or "company_unresolved"
+                date_causes = {c for c, field in item["issues"] if field == "date"}
+                timestamp = resolved_timestamp(item["values"].get("date", ""), formats)
+                if date_causes or not timestamp:
+                    reasons.add("temporal_unresolved")
+                else:
+                    item["published_at"] = timestamp
+                for code, field in item["issues"]:
+                    rule = rules.get(code)
+                    if not rule:
+                        continue
+                    action = rule["action"]
+                    if action == "exclude_scope" and (rule["scope"] != "sentiment" or field == "title"):
+                        reasons.add("decision:" + code)
+                    elif action == "keep_and_flag":
+                        item["flags"].append(code)
+                    elif action in {"pending_review", "manual_company_assignment", "verify_publication_time"}:
+                        reasons.add("unresolved_decision:" + code)
+                coverage = rules.get("COVERAGE_UNKNOWN", {})
+                if coverage.get("action") in {"pending_review", "exclude_scope"}:
+                    affected = db.execute("""SELECT 1 FROM coverage_issues c JOIN observed_dates d
+                        ON c.entity_id=d.ticker AND c.source_key=? AND d.ordinal=?
+                        AND d.day>=c.interval_start AND d.day<c.interval_end
+                        WHERE c.audit_id=? AND c.code='COVERAGE_UNKNOWN' LIMIT 1""",
+                        (json.dumps(item["source"], ensure_ascii=False), ordinal, report["audit_id"])).fetchone()
+                    if affected:
+                        reasons.add("coverage_restriction_unresolved")
+                excluded += bool(reasons)
+                kept += not reasons
+                for reason in reasons:
+                    reasons_count[reason] = reasons_count.get(reason, 0) + 1
+                # Denominador estable del ticker observado, incluso si no se resolvió la empresa.
+                key = (item["ticker_original"], item["source"], item["year"])
+                group = groups.setdefault(key, {"ticker": key[0], "source": key[1], "year": key[2],
+                                                "unique_count": 0, "excluded_count": 0,
+                                                "basis": "observed_ticker_unverified"})
+                group["unique_count"] += 1
+                group["excluded_count"] += bool(reasons)
+            else:
+                reasons = {"exact_duplicate"}
+            item["exclusion_reasons"] = sorted(reasons)
+            item["excluded_scopes"] = ["analytical_row"] if reasons else []
+            item["disposition"] = "duplicate" if duplicate else "excluded" if reasons else "accepted"
+            item.pop("issues")
+            out.write(json_bytes(item) + b"\n")
+            if n % 1000 == 0:
+                progress(4, n, total, "Ticker, tiempo y elegibilidad")
+        if proposal is not None:
+            raise ValueError("Sobran propuestas empresariales.")
+    progress(4, total, total, "Elegibilidad terminada")
+    gate = clean_quality_gate(total - duplicates, excluded)
+    if kept + excluded + duplicates != total:
+        raise ValueError("Las mitigaciones no cuadran con las filas auditadas.")
+    stages.append({"stage": "eligibility", "accepted": kept, "excluded": excluded, "pending": 0})
+    ctx.emit("Etapa 5/5 · Comprobar recuentos y umbral del 10 %")
+    group_rows = sorted(groups.values(), key=lambda g: (-g["excluded_count"], str(g["ticker"]), str(g["year"])))
+    for group in group_rows:
+        group["exclusion_rate"] = group["excluded_count"] / group["unique_count"]
+    group_path = ctx.output_dir / "exclusiones_por_grupo.json"
+    write_json(group_path, group_rows)
+    progress(5, total, total, "Control final terminado")
+    stages.append({"stage": "gate", **gate})
+    return {"policy_version": CLEAN_POLICY_VERSION, "quality_gate": gate, "stages": stages,
+            "baseline_count": total, "kept_count": kept, "excluded_count": excluded + duplicates,
+            "excluded_unique_count": excluded, "consolidated_count": duplicates, "pending_count": 0,
+            "changed_text": changed, "company_assigned_count": assigned, "reasons": reasons_count,
+            "by_company_source_period": group_rows[:50], "strata_truncated": len(group_rows) > 50,
+            "groups_ref": {"path": str(group_path.resolve()), "sha256": _hash_archivo(group_path)},
+            "evaluation_ref": {"path": str(ledger_path.resolve()), "sha256": _hash_archivo(ledger_path)},
+            "company_disambiguation": company_preview}
+
+
 def simular_impacto(index: ArtifactRef, report_ref: ArtifactRef, report: dict, ctx: ExecutionContext,
                     *, expected_rules: dict | None = None, company_runtime: CompanyModelRuntime | None = None) -> dict:
-    """Calcula impacto incremental sobre las filas interpretadas del índice auditado."""
+    """Ejecuta las mitigaciones en staging; la aplicación reutiliza el ledger verificado."""
     if index.producer_run_id != report["audit_id"] or report_ref.producer_run_id != report["audit_id"]:
         raise ValueError("El índice y el informe deben pertenecer a la misma auditoría.")
     rules = borrador_auditoria(report_ref, report)
     if expected_rules is not None and expected_rules != rules:
-        raise ValueError("El borrador cambió en disco. Vuelve a abrir la auditoría antes de simular.")
+        raise ValueError("El borrador cambió en disco. Vuelve a abrir la auditoría.")
     if not rules:
         raise ValueError("Guarda al menos una decisión antes de simular.")
-    if rules.get("TICKER_MISSING", {}).get("action") == "disambiguate_company_llama":
-        raise ValueError("La mitigación anterior por ticker es obsoleta. Reaudita y guarda la decisión "
-                         "«Papel de la empresa sin verificar».")
-    path = index.path.resolve(strict=True)
-    stamp = fingerprint(path)
+    stamp = fingerprint(index.path)
     ctx.emit("Verificando el índice de auditoría…")
-    verify_audit_index(path, index.sha256, stamp)
+    verify_audit_index(index.path, index.sha256, stamp)
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    if (ctx.output_dir / "impacto_tratamientos.json").exists():
+        raise FileExistsError("El impacto es inmutable. Usa una ejecución nueva.")
+    with closing(sqlite3.connect(index.path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        db.set_progress_handler(lambda: int(ctx.cancel_event.is_set()), 10000)
+        manifest = json.loads((report_ref.path.parent.parent / "manifest.json").read_bytes())
+        config = manifest["effective_config"]
+        if sha256(json_bytes(config)) != manifest["config_sha256"]:
+            raise ValueError("La configuración auditada no coincide con su huella.")
+        result = _clean_pipeline(db, {**report, "date_formats": config["date_formats"]}, rules, ctx, company_runtime)
     check_cancelled(ctx)
-    stable_draft = impact_draft(report_ref, report, rules)
-    scopes = ("sentiment", "temporal", "assignment")
-    row_rules = [rule for rule in stable_draft["rules"] if rule["issue_code"] != "COVERAGE_UNKNOWN"]
-    rule_counts = {}
-    flags, parameters = [], []
-    company_rule_active = False
-    for number, rule in enumerate(row_rules):
-        name = f"r{number}"
-        code = rule["issue_code"]
-        if code == "COMPANY_ROLE_UNVERIFIED" and rule["action"] == "disambiguate_company_llama":
-            # Diseño T111: solo quedan en revisión las filas sin resolución limpia.
-            company_rule_active = True
-            flags.append(f"EXISTS (SELECT 1 FROM company_proposals p WHERE p.ordinal = r.ordinal"
-                         f" AND NOT (p.method = 'catalog_rule' AND p.ticker IS NOT NULL)) AS {name}")
-            rule_counts[code] = {"action": rule["action"], "scope": rule["scope"], "unit": "parsed_rows"}
-            continue
-        predicate = "i.audit_id = ? AND i.source_row_id = r.source_row_id AND i.code = ?"
-        parameters.extend((report["audit_id"], code))
-        if rule["action"] == "deduplicate_exact":
-            predicate += " AND r.representative IS NOT NULL"
-        if rule["scope"] == "sentiment" and rule["action"] == "exclude_scope":
-            predicate += " AND i.field = 'title'"
-        flags.append(f"EXISTS (SELECT 1 FROM issues i WHERE {predicate}) AS {name}")
-        rule_counts[code] = {"action": rule["action"], "scope": rule["scope"], "unit": "parsed_rows"}
-
-    def matches(action, scope=None):
-        selected = [f"r{i}" for i, rule in enumerate(row_rules)
-                    if rule["action"] == action and (scope is None or rule["scope"] == scope)]
-        return " OR ".join(selected) or "0"
-
-    if flags:
-        rule_flags = ", " + ", ".join(flags)
-    else:
-        rule_flags = ""
-    day_end = matches("use_documented_day_end")
-    temporal_review = " OR ".join([matches("pending_review", "temporal"),
-                                  *(matches(action) for action in AMBIGUOUS_TIME_ACTIONS)])
-    company_assigned = ("EXISTS (SELECT 1 FROM company_proposals p WHERE p.ordinal = matched.ordinal"
-                        " AND p.method = 'catalog_rule' AND p.ticker IS NOT NULL)") if company_rule_active else "0"
-    cte = f"""WITH matched AS MATERIALIZED (
-        SELECT ordinal, year, source, ticker{rule_flags} FROM audit_rows r WHERE parsed = 1
-    ), effects AS (
-        SELECT *, ({company_assigned}) AS company_assigned,
-                ({matches("deduplicate_exact")}) AS consolidated,
-                ({matches("pending_review")} OR {matches("normalize_text_copy")} OR {matches("resolve_company_from_title")} OR {matches("disambiguate_company_llama")} OR {matches("manual_company_assignment")} OR {temporal_review}) AS review,
-               ({temporal_review}) AS temporal_review,
-               ({matches("keep_and_flag")}) AS marked,
-               {" + ".join(f"r{i}" for i in range(len(flags))) or "0"} AS matched_count,
-               {", ".join(f'({matches("exclude_scope", scope)}) AS {scope}' for scope in scopes)}
-        FROM matched
-    )"""
-    excluded = "consolidated OR sentiment OR temporal OR assignment"
-    kept = f"NOT ({excluded}) AND NOT review"
-    pending = f"NOT ({excluded}) AND review"
-    metrics = {
-        "excluded_count": excluded, "kept_count": kept, "pending_count": pending,
-        "marked_kept_count": f"({kept}) AND marked",
-        "consolidated_count": "consolidated", "overlap_count": "matched_count > 1",
-        "company_assigned_count": "company_assigned",
-        "normalization_pending_count": matches("normalize_text_copy"),
-        "temporal_review_count": "temporal_review",
-        "day_end_calendar_candidates": f"({day_end}) AND NOT consolidated AND NOT temporal "
-                                       "AND EXISTS (SELECT 1 FROM observed_dates d WHERE d.ordinal = effects.ordinal)",
-        **{scope: f"{scope} AND NOT consolidated" for scope in scopes},
-        **{f"r{i}": f"r{i}" for i in range(len(flags))},
-    }
-    aggregates = ", ".join(f"coalesce(sum({expr}), 0) AS {name}" for name, expr in metrics.items())
-    ctx.emit("Calculando impacto por fila y por estrato…")
-    company_preview = None
-    try:
-        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
-            phase = "Preparando el impacto por fila"
-            started = next_status = monotonic()
-
-            def progress():
-                nonlocal next_status
-                if ctx.cancel_event.is_set():
-                    return 1
-                now = monotonic()
-                if now >= next_status:
-                    ctx.emit(f"{phase} · {int(now - started)} s en esta etapa")
-                    next_status = now + 3
-                return 0
-
-            db.set_progress_handler(progress, 10000)
-            db.row_factory = sqlite3.Row
-            company_preview = None
-            if company_rule_active:
-                # Las propuestas deben existir antes del cálculo: la marca de revisión
-                # distingue lo resuelto por catálogo de lo pendiente.
-                ctx.emit("Revisando vínculos empresariales con el catálogo…")
-                phase = "Revisando vínculos empresariales con el catálogo"
-                started = next_status = monotonic()
-                company_preview = preview_company_assignments(db, report, ctx, company_runtime)
-            # Cache the rule flags once. The totals, groups and examples reuse them.
-            db.execute("CREATE TEMP TABLE impact_effects AS " + cte + " SELECT * FROM effects", parameters)
-            cte = "WITH effects AS (SELECT * FROM impact_effects)"
-            parameters = []
-            phase = "Calculando recuentos y concentración"
-            started = next_status = monotonic()
-            totals = dict(db.execute(cte + " SELECT count(*) AS baseline_count, " + aggregates + " FROM effects",
-                                     parameters).fetchone())
-            ctx.emit("Evaluando volumen y concentración del impacto…")
-            impact_effects = {
-                "plan": "consolidated OR sentiment OR temporal OR assignment OR review",
-                "consolidation": "consolidated",
-                **{scope: f"({scope}{' OR temporal_review' if scope == 'temporal' else ''}) AND NOT consolidated"
-                   for scope in scopes},
-                **{rule["issue_code"]: ("0" if rule["action"] in {"keep_and_flag", "exclude_scope"}
-                                           and rule["scope"] == "analytical_row" else f"r{i}")
-                   for i, rule in enumerate(row_rules)},
-            }
-            assessment = clasificar_impacto(db, cte, parameters, impact_effects, totals["baseline_count"])
-            groups = [dict(row) for row in db.execute(cte + f"""
-                SELECT ticker, source, year, count(*) AS baseline_count,
-                       sum({excluded}) AS excluded_count, sum({pending}) AS pending_count,
-                       sum(consolidated) AS consolidated_count,
-                       sum(({kept}) AND marked) AS marked_kept_count,
-                       sum(sentiment AND NOT consolidated) AS sentiment,
-                       sum(temporal AND NOT consolidated) AS temporal,
-                       sum(assignment AND NOT consolidated) AS assignment
-                FROM effects GROUP BY ticker, source, year
-                HAVING excluded_count > 0 OR pending_count > 0 OR sum(marked) > 0
-                ORDER BY excluded_count DESC, pending_count DESC, ticker, source, year LIMIT 51
-                """, parameters)]
-            examples = [dict(row) for row in db.execute(cte + f"""
-                SELECT ordinal, ticker, year, consolidated, review, sentiment, temporal, assignment
-                FROM effects WHERE ({excluded}) OR review ORDER BY ordinal LIMIT 10
-                """, parameters)]
-            rejected_by_rule = dict(db.execute("""
-                SELECT i.code, count(DISTINCT i.source_row_id)
-                FROM issues i JOIN audit_rows r USING(source_row_id)
-                WHERE i.audit_id = ? AND r.parsed = 0 GROUP BY i.code
-            """, (report["audit_id"],))) if report["counts"]["records_rejected"] else {}
-            coverage = None
-            if rule := rules.get("COVERAGE_UNKNOWN"):
-                count = db.execute("SELECT count(*) FROM coverage_issues WHERE audit_id = ? AND code = ?",
-                                   (report["audit_id"], rule["issue_code"])).fetchone()[0]
-                coverage = {"action": rule["action"], "intervals": count, "sessions": None, "rows": None,
-                            "restriction_pending": rule["action"] == "exclude_scope"}
-    except sqlite3.OperationalError:
-        check_cancelled(ctx)
-        raise
-    check_cancelled(ctx)
-    check_unchanged(path, stamp)
-    if totals["baseline_count"] != report["counts"]["records_parsed"]:
-        raise ValueError("Las filas interpretadas del índice no cuadran con el informe.")
-    if sum(totals[key] for key in ("kept_count", "excluded_count", "pending_count")) != totals["baseline_count"]:
-        raise ValueError("Los estados de impacto no cuadran con la población auditada.")
+    check_unchanged(index.path, stamp)
     if sha256(report_ref.path.read_bytes()) != report_ref.sha256 or borrador_auditoria(report_ref, report) != rules:
         raise ValueError("El informe o el borrador cambió durante la simulación.")
-    for i, rule in enumerate(row_rules):
-        detail = rule_counts[rule["issue_code"]]
-        detail["matched_count"] = totals.pop(f"r{i}")
-        detail["already_rejected_count"] = rejected_by_rule.get(rule["issue_code"], 0)
-    preview = {
-        "schema_version": 1, "audit_id": report["audit_id"], "source_sha256": report["source_sha256"],
-        "audit_report_sha256": report_ref.sha256, "audit_index_sha256": index.sha256,
-        "plan_draft_sha256": sha256(json_bytes(stable_draft)), "input_scope": report["scope"],
-        "audit_complete": report["audit_complete"], "baseline_unit": "parsed_rows",
-        "structural_rejects_outside_baseline": report["counts"]["records_rejected"],
-        **{key: value for key, value in totals.items() if key not in scopes},
-        "per_scope_counts": {scope: totals[scope] for scope in scopes}, "per_rule_counts": rule_counts,
-        "impact_assessment": {
-            "version": 2, "thresholds": list(IMPACT_THRESHOLDS), "min_group_rows": IMPACT_MIN_GROUP,
-            "metrics": assessment, "coverage_uncertain": coverage is not None,
-        },
-        "coverage": coverage, "by_company_source_period": groups[:50], "strata_truncated": len(groups) > 50,
-        "examples": examples,
-    }
-    if company_preview is not None:
-        preview["company_disambiguation"] = company_preview
+    preview = {"schema_version": 2, "audit_id": report["audit_id"], "source_sha256": report["source_sha256"],
+               "audit_report_sha256": report_ref.sha256, "audit_index_sha256": index.sha256,
+               "plan_draft_sha256": sha256(json_bytes(impact_draft(report_ref, report, rules))),
+               "input_scope": report["scope"], "audit_complete": report["audit_complete"],
+               "structural_rejects_outside_baseline": report["counts"]["records_rejected"],
+               "code_sha256": _hash_archivo(Path(__file__)),
+               "prompt": COMPANY_PROMPT, "git_state": git_state(), **result}
     preview["preview_sha256"] = sha256(json_bytes(preview))
-    check_cancelled(ctx)
-    ctx.output_dir.mkdir(parents=True, exist_ok=True)
-    output = ctx.output_dir / "impacto_tratamientos.json"
-    write_json(output, preview)
+    write_json(ctx.output_dir / "impacto_tratamientos.json", preview)
     return preview
 
 
@@ -1055,7 +1166,7 @@ def confirmar_plan(manifest: Path, preview_path: Path, ctx: ExecutionContext) ->
     preview = json.loads(payload)
     rules = borrador_auditoria(report_ref, report)
     preview_hash = preview.get("preview_sha256")
-    if (not rules or preview.get("schema_version") != 1
+    if (not rules or preview.get("schema_version") != 2
             or preview_hash != sha256(json_bytes({k: v for k, v in preview.items() if k != "preview_sha256"}))
             or preview.get("audit_id") != report["audit_id"]
             or preview.get("source_sha256") != report["source_sha256"]
@@ -1065,12 +1176,12 @@ def confirmar_plan(manifest: Path, preview_path: Path, ctx: ExecutionContext) ->
         raise ValueError("El impacto ya no coincide con el borrador y la auditoría. Vuelve a simular.")
     verify_audit_index(index.path, index.sha256, fingerprint(index.path))
     company_ref = None
-    company_action = rules.get("COMPANY_ROLE_UNVERIFIED", {}).get("action")
-    if company_action == "disambiguate_company_llama" and not preview.get("company_disambiguation"):
+    company_action = any(r["action"] in {"disambiguate_company_llama", "resolve_company_from_title"}
+                         for r in rules.values())
+    if company_action and not preview.get("company_disambiguation"):
         raise ValueError("La simulación no contiene las propuestas empresariales esperadas.")
     if company := preview.get("company_disambiguation"):
-        if (rules.get("COMPANY_ROLE_UNVERIFIED", {}).get("action") != "disambiguate_company_llama"
-                or company["artifact"] != "propuestas_empresa.jsonl"):
+        if not company_action or company["artifact"] != "propuestas_empresa.jsonl":
             raise ValueError("La simulación empresarial anterior debe repetirse con la regla vigente.")
         proposals = preview_path.parent / company["artifact"]
         with proposals.open("rb") as stream:
@@ -1078,6 +1189,12 @@ def confirmar_plan(manifest: Path, preview_path: Path, ctx: ExecutionContext) ->
         if digest != company["artifact_sha256"]:
             raise ValueError("Las propuestas empresariales cambiaron desde la simulación.")
         company_ref = {"path": str(proposals), "sha256": digest}
+    if preview.get("policy_version") != CLEAN_POLICY_VERSION or preview.get("code_sha256") != _hash_archivo(Path(__file__)):
+        raise ValueError("La política o el código cambió. Vuelve a ejecutar las mitigaciones.")
+    for key in ("evaluation_ref", "groups_ref"):
+        ref = preview[key]
+        if _hash_archivo(Path(ref["path"])) != ref["sha256"]:
+            raise ValueError("La evaluación de mitigaciones cambió.")
     if borrador_auditoria(report_ref, report) != rules:
         raise ValueError("El borrador cambió durante la confirmación.")
     check_cancelled(ctx)
@@ -1088,6 +1205,9 @@ def confirmar_plan(manifest: Path, preview_path: Path, ctx: ExecutionContext) ->
         "impact_file_sha256": sha256(payload),
         "impact_ref": {"path": str(preview_path), "sha256": sha256(payload)},
         "rules": [rules[code] for code in sorted(rules)],
+        "policy_version": CLEAN_POLICY_VERSION, "evaluation_ref": preview["evaluation_ref"],
+        "groups_ref": preview["groups_ref"], "quality_gate": preview["quality_gate"],
+        "code_sha256": preview["code_sha256"],
     }
     if company_ref:
         plan["company_proposals_ref"] = company_ref
@@ -1099,7 +1219,7 @@ def confirmar_plan(manifest: Path, preview_path: Path, ctx: ExecutionContext) ->
 
 
 def normalizar_auditoria(manifest: Path, preview_path: Path, ctx: ExecutionContext) -> Path:
-    """Aplica el borrador revisado a una copia trazable, antes de cargar a DuckDB."""
+    """Materializa exactamente la evaluación revisada; excluidos siempre fuera de DuckDB."""
     index, _, report = abrir_auditoria(manifest)
     if not report["audit_complete"]:
         raise ValueError("Se necesita una auditoría completa para normalizar.")
@@ -1107,138 +1227,68 @@ def normalizar_auditoria(manifest: Path, preview_path: Path, ctx: ExecutionConte
     target = ctx.output_dir / "normalizacion"
     if target.exists():
         raise FileExistsError(target)
-    with TemporaryDirectory(dir=ctx.output_dir) as temp:
-        folder = Path(temp) / "normalizacion"
+    with TemporaryDirectory(dir=ctx.output_dir) as temporary:
+        folder = Path(temporary) / "normalizacion"
         folder.mkdir()
-        local_ctx = ExecutionContext(ctx.run_id, folder, ctx.cancel_event, ctx.emit)
-        ctx.emit("Verificando el plan y el impacto revisados…")
+        local_ctx = replace(ctx, output_dir=folder)
         plan_path = confirmar_plan(manifest, preview_path, local_ctx)
         plan = json.loads(plan_path.read_bytes())
-        rules = {item["issue_code"]: item for item in plan["rules"]}
-        proposal_ref = plan.get("company_proposals_ref")
-        stamp = fingerprint(index.path)
+        evaluation = Path(plan["evaluation_ref"]["path"])
+        digest = hashlib.sha256()
         counts = dict(rows=0, written=0, consolidated=0, excluded=0, pending_rows=0, changed_text=0)
-        data_hash = hashlib.sha256()
-        excluded_hash = hashlib.sha256()
-        proposal_hash = hashlib.sha256()
-        codes = sorted(set(rules) - {"COVERAGE_UNKNOWN"})
-        placeholders = ",".join("?" for _ in codes)
-        restriction = ("AND i.code IN (" + placeholders + ")") if codes else "AND 0"
-        query = f"""SELECT r.ordinal, r.source_row_id, r.fields, r.representative, r.ticker,
-                    r.year, r.source,
-                    (SELECT json_group_array(json_array(i.code, i.field)) FROM issues i
-                     WHERE i.audit_id = ? AND i.source_row_id = r.source_row_id {restriction})
-                    FROM audit_rows r WHERE r.parsed = 1 ORDER BY r.ordinal"""
-
-        def read_proposal(stream):
-            line = stream.readline()
-            if not line:
-                return None
-            proposal_hash.update(line)
-            return json.loads(line)
-
-        ctx.emit("Aplicando las decisiones a una copia de los datos…")
-        with ExitStack() as stack:
-            db = stack.enter_context(closing(sqlite3.connect(index.path.resolve().as_uri() + "?mode=ro", uri=True)))
-            stream = stack.enter_context((folder / "datos_normalizados.jsonl").open("wb"))
-            exclusions = stack.enter_context((folder / "exclusiones_analiticas.jsonl").open("wb"))
-            proposals = stack.enter_context(Path(proposal_ref["path"]).open("rb")) if proposal_ref else None
-            proposal = read_proposal(proposals) if proposals else None
-            # El cursor se cierra antes que la conexión (orden inverso del ExitStack)
-            # para liberar el bloqueo del fichero en Windows ante una interrupción.
-            cursor = stack.enter_context(closing(db.execute(
-                query, (report["audit_id"], *codes))))
-            for ordinal, row_id, fields, representative, ticker, year, source, issues in cursor:
+        data_hash, exclusions_hash = hashlib.sha256(), hashlib.sha256()
+        ctx.emit("Materializando mitigaciones revisadas: admitidas y exclusiones por separado")
+        total = report["counts"]["records_parsed"]
+        with evaluation.open("rb") as source, (folder / "datos_normalizados.jsonl").open("wb") as data, \
+                (folder / "exclusiones_analiticas.jsonl").open("wb") as exclusions:
+            for line in source:
                 check_cancelled(ctx)
-                values = dict(zip(report["columns"], json.loads(fields)))
-                marks, pending, excluded = set(), set(), set()
-                applied = set()
-                consolidated = changed = False
-                company = None
-                if proposal and proposal["ordinal"] == ordinal:
-                    if proposal["source_row_id"] != row_id:
-                        raise ValueError("Una propuesta empresarial no corresponde a la fila auditada.")
-                    company = proposal
-                    proposal = read_proposal(proposals)
-                if proposal and proposal["ordinal"] <= ordinal:
-                    raise ValueError("Las propuestas empresariales tienen ordinales inválidos.")
-                for code, field in json.loads(issues):
-                    rule = rules[code]
-                    action, scope = rule["action"], rule["scope"]
-                    if action == "deduplicate_exact":
-                        if representative is None:
-                            continue
-                        consolidated = True
-                        excluded.add("analytical_row")
-                    elif action == "keep_and_flag":
-                        marks.add(code)
-                    elif action == "exclude_scope":
-                        if scope == "sentiment" and field != "title":
-                            continue
-                        excluded.add(scope)
-                    elif action == "normalize_text_copy":
-                        if code == "TEXT_HTML" and field in values:
-                            cleaned = " ".join(unescape(re.sub(r"</?[a-zA-Z][^<>]*>", " ", values[field])).split())
-                            changed |= cleaned != values[field]
-                            values[field] = cleaned
-                        pending.add(f"revalidar:{code}")
-                    elif action == "disambiguate_company_llama":
-                        if company is None:
-                            raise ValueError("Falta una propuesta de la simulación para la fila auditada.")
-                        if company.get("method") != "catalog_rule" or not company.get("ticker"):
-                            pending.add("assignment")
-                    elif action in AMBIGUOUS_TIME_ACTIONS:
-                        pending.add("temporal")
-                    elif action in {"pending_review", "resolve_company_from_title", "manual_company_assignment"}:
-                        pending.add(scope)
-                    else:
-                        raise ValueError(f"Tratamiento sin implementación: {action}.")
-                    applied.add(code)
-                accepted = company and company.get("method") == "catalog_rule"
-                item = {"source_row_id": row_id, "ordinal": ordinal, "year": year, "source": source,
-                        "ticker_original": ticker, "values": values, "rules": sorted(applied),
-                        "flags": sorted(marks), "pending": sorted(pending), "excluded_scopes": sorted(excluded),
-                        "representative": representative if consolidated else None,
-                        "company_proposal": company,
-                        "company_id": company["company_id"] if accepted else None,
-                        "ticker_inferred": company["ticker"] if accepted else None}
-                line = json_bytes(item) + b"\n"
-                if "analytical_row" in excluded:
-                    excluded_hash.update(line)
-                    exclusions.write(line)
-                else:
+                digest.update(line)
+                item = json.loads(line)
+                if item["pending"]:
+                    raise ValueError("La evaluación contiene pendientes.")
+                accepted = item["disposition"] == "accepted"
+                if accepted:
+                    if item["exclusion_reasons"] or item["excluded_scopes"] or not item.get("published_at") \
+                            or not item["values"].get("title", "").strip():
+                        raise ValueError("Una fila admitida incumple la elegibilidad.")
+                    data.write(line)
                     data_hash.update(line)
-                    stream.write(line)
                     counts["written"] += 1
+                else:
+                    if item["disposition"] not in {"duplicate", "excluded"} or not item["exclusion_reasons"]:
+                        raise ValueError("Exclusión sin motivo válido.")
+                    exclusions.write(line)
+                    exclusions_hash.update(line)
+                    counts["consolidated"] += item["disposition"] == "duplicate"
+                    counts["excluded"] += item["disposition"] == "excluded"
                 counts["rows"] += 1
-                counts["consolidated"] += consolidated
-                counts["excluded"] += bool(excluded)
-                counts["pending_rows"] += bool(pending)
-                counts["changed_text"] += changed
-                if counts["rows"] % 50000 == 0:
-                    ctx.emit(f"Normalización · {counts['rows']:,} filas procesadas")
-                if counts["rows"] % 20000 == 0:
-                    _informar(ctx, counts["rows"], report["counts"]["records_parsed"],
-                              f"Normalización · {counts['rows']:,} de {report['counts']['records_parsed']:,} filas · "
-                              f"{counts['pending_rows']:,} con pendencias")
-        if proposal or (proposal_ref and proposal_hash.hexdigest() != proposal_ref["sha256"]):
-            raise ValueError("Las propuestas no cuadran con el archivo confirmado.")
-        if counts["rows"] != report["counts"]["records_parsed"]:
-            raise ValueError("Las filas normalizadas no cuadran con la auditoría.")
-        check_unchanged(index.path, stamp)
+                counts["changed_text"] += item["changed_text"]
+                if counts["rows"] % 1000 == 0:
+                    _informar(ctx, counts["rows"], total, f"Normalización · {counts['rows']:,}/{total:,}")
+        if digest.hexdigest() != plan["evaluation_ref"]["sha256"]:
+            raise ValueError("La evaluación cambió durante la normalización.")
+        preview = json.loads(preview_path.read_bytes())
+        if (counts["rows"] != total or counts["written"] != preview["kept_count"]
+                or counts["excluded"] != preview["excluded_unique_count"]
+                or counts["consolidated"] != preview["consolidated_count"]):
+            raise ValueError("Normalización e impacto no coinciden.")
+        gate = clean_quality_gate(total - counts["consolidated"], counts["excluded"])
+        if gate != plan["quality_gate"]:
+            raise ValueError("El umbral no coincide con el impacto.")
         write_json(folder / "informe_normalizacion.json", {
             "audit_id": report["audit_id"], "source_sha256": report["source_sha256"],
             "plan_sha256": plan["plan_sha256"], "data_sha256": data_hash.hexdigest(),
-            "exclusions_sha256": excluded_hash.hexdigest(),
-            "counts": counts, "structural_rejects": report["counts"]["records_rejected"],
-            "coverage_rule_pending": rules.get("COVERAGE_UNKNOWN"),
+            "exclusions_sha256": exclusions_hash.hexdigest(), "policy_version": CLEAN_POLICY_VERSION,
+            "quality_gate": gate, "counts": counts, "structural_rejects": report["counts"]["records_rejected"],
         })
         check_cancelled(ctx)
         folder.rename(target)
+    _informar(ctx, total, total, "Normalización terminada · cero pendientes entre las admitidas")
     return target / "informe_normalizacion.json"
 
 
-BASE_SCHEMA_VERSION = 1
+BASE_SCHEMA_VERSION = 2
 NEWS_ID_ALGORITHM = "sha256_revision_representante_v1"
 DISPOSITION_SCOPES = ("sentiment", "temporal", "assignment", "analytical_row")
 BASE_DDL = """
@@ -1345,6 +1395,21 @@ def _verificar_carga(manifest: Path, normalizacion_dir: Path) -> tuple:
     if (summary.get("data_sha256") != _hash_archivo(data)
             or summary.get("exclusions_sha256") != _hash_archivo(exclusions)):
         raise ValueError("Los datos normalizados no coinciden con su huella.")
+    if plan.get("policy_version") != CLEAN_POLICY_VERSION or summary.get("policy_version") != CLEAN_POLICY_VERSION:
+        raise ValueError("Normalización antigua: repite las mitigaciones con la política de datos limpios.")
+    if plan.get("code_sha256") != _hash_archivo(Path(__file__)):
+        raise ValueError("El código cambió desde la evaluación. Repite las mitigaciones.")
+    for key in ("evaluation_ref", "groups_ref"):
+        ref = plan[key]
+        if _hash_archivo(Path(ref["path"])) != ref["sha256"]:
+            raise ValueError("La evaluación o su desglose cambió.")
+    counts = summary["counts"]
+    gate = clean_quality_gate(counts["rows"] - counts["consolidated"], counts["excluded"])
+    if gate != summary.get("quality_gate") or gate != plan.get("quality_gate") or counts["pending_rows"]:
+        raise ValueError("La elegibilidad no coincide con la evaluación confirmada.")
+    if gate["blocked"]:
+        raise StageError("E_QUALITY_LOSS", "Carga bloqueada: exclusiones superiores al 10 % o población vacía. "
+                         "Revisa las mitigaciones y repite el impacto.", Status.BLOCKED)
     for path, stamp in stamps.items():
         check_unchanged(path, stamp)
     return index, report_ref, report, plan, summary, folder, stamps
@@ -1386,8 +1451,7 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
         for statement in BASE_DDL.split(";"):
             if statement.strip():
                 con.execute(statement)
-        deduplicate = any(rule["issue_code"] == "ROW_EXACT_DUPLICATE" and rule["action"] == "deduplicate_exact"
-                          for rule in plan["rules"])
+        deduplicate = True
         with closing(sqlite3.connect(index.path.as_uri() + "?mode=ro", uri=True)) as audit_db, \
                 closing(audit_db.execute("""
                     SELECT r.ordinal, r.source_row_id, r.fields, r.line_start, r.line_end, r.content_hash,
@@ -1401,14 +1465,16 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                     WHERE r.parsed = 1 ORDER BY r.ordinal
                 """, (report["audit_id"],))) as cursor:
             companies: dict = {}
+            linked = 0
             buffers = {
                 "source_rows": ("INSERT INTO source_rows VALUES (?, ?, ?, ?, ?, CAST(? AS JSON), ?, ?)", []),
-                "news": ("INSERT INTO news VALUES (?, ?, ?, ?, ?, CAST(? AS DATE), NULL, ?, ?)", []),
+                "news": ("INSERT INTO news VALUES (?, ?, ?, ?, ?, CAST(? AS DATE), CAST(? AS TIMESTAMPTZ), ?, ?)", []),
                 "news_provenance": ("INSERT INTO news_provenance VALUES (?, ?)", []),
                 "row_dispositions": ("INSERT INTO row_dispositions VALUES (?, ?, ?, CAST(? AS JSON), CAST(? AS JSON), ?)", []),
                 "assignments": ("INSERT INTO assignments VALUES (?, ?, ?, ?, ?, ?)", []),
             }
-            total = 0
+            total = accepted_count = excluded_count = duplicate_count = 0
+            evaluation_hash = hashlib.sha256()
             for item, (ordinal, source_row_id, fields, line_start, line_end, content_hash,
                        audited_representative, day, time_cause) in zip(_iterar_normalizados(folder), cursor, strict=True):
                 check_cancelled(ctx)
@@ -1417,6 +1483,20 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                         or item["representative"] != representative:
                     raise ValueError("Los datos normalizados no corresponden al índice auditado.")
                 total += 1
+                evaluation_hash.update(json_bytes(item) + b"\n")
+                if total % 1000 == 0:
+                    _informar(ctx, total, report["counts"]["records_parsed"], f"Carga limpia · {total:,} filas verificadas")
+                if item["disposition"] != "accepted":
+                    if item["disposition"] not in {"excluded", "duplicate"} or not item["exclusion_reasons"]:
+                        raise ValueError("Estado de exclusión inválido.")
+                    excluded_count += item["disposition"] == "excluded"
+                    duplicate_count += item["disposition"] == "duplicate"
+                    continue
+                if item["pending"] or item["excluded_scopes"] or item["exclusion_reasons"] or representative is not None:
+                    raise ValueError("No se admiten pendientes ni exclusiones en DuckDB.")
+                if not item.get("published_at") or not item["values"].get("title", "").strip():
+                    raise ValueError("Fila admitida sin titular o tiempo resueltos.")
+                accepted_count += 1
                 rep_row_id = f'{report["source_sha256"]}:{representative}' if representative is not None else source_row_id
                 news_id = revision_news_id(revision_id, rep_row_id)
                 storage_role = "provenance_only" if "analytical_row" in item["excluded_scopes"] else "analytical"
@@ -1431,36 +1511,21 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                     buffers["news"][1].append((
                         news_id, title, clean if clean != title else None, item["source"],
                         original.get("date") if date_column is not None else None,
-                        day, time_cause or ("complete" if day else "unknown"), 1 if clean != title else 0))
-                company = item["company_id"] if representative is None else None
-                proposal = (item["company_proposal"] or {}) if representative is None else {}
+                        day, item["published_at"], time_cause or "complete", 1 if clean != title else 0))
+                company = item["company_id"]
+                proposal = item["company_proposal"] or {}
                 if company:
-                    ticker_inferred = item["ticker_inferred"]
-                    identity, source_tag = "catalog_verified", "catalog_rule"
-                    validity = "accepted" if ticker_inferred else "pending_review"
-                elif proposal.get("company_id"):
-                    company, identity, validity = proposal["company_id"], "pending", "pending_review"
-                    source_tag = proposal.get("method") or "llama_cpp"
-                    ticker_inferred = proposal.get("ticker")
-                if company:
-                    previous = companies.get(company, ("pending", None))
-                    if previous[0] != "catalog_verified" or identity == "catalog_verified":
-                        companies[company] = (identity, source_tag if identity == "catalog_verified" else previous[1])
-                    binding = (news_id, company, item["ticker_original"], ticker_inferred, source_tag, validity)
-                    buffers["assignments"][1].append(binding)
-                pending_scopes = {code if code in DISPOSITION_SCOPES else "sentiment" for code in item["pending"]}
-                for scope in DISPOSITION_SCOPES:
-                    excluded = scope in item["excluded_scopes"]
-                    if not excluded and scope not in pending_scopes:
-                        continue
-                    reasons = sorted(code for code in item["pending"]
-                                     if (code if code in DISPOSITION_SCOPES else "sentiment") == scope)
-                    buffers["row_dispositions"][1].append((
-                        source_row_id, scope, "excluded" if excluded else "pending",
-                        json.dumps(item["rules"]), json.dumps(reasons),
-                        f'{report["source_sha256"]}:{item["representative"]}'
-                        if scope == "analytical_row" and item["representative"] is not None else None))
-                if total % 20000 == 0:
+                    source_tag = proposal.get("method")
+                    if source_tag not in {"catalog_rule", "llama_cpp", "source_ticker"}:
+                        raise ValueError("Asignación con método desconocido en una fila admitida.")
+                    identity = {"catalog_rule": "catalog_verified", "llama_cpp": "model_resolved",
+                                "source_ticker": "source_annotated"}[source_tag]
+                    if company not in companies or identity == "catalog_verified":
+                        companies[company] = (identity, source_tag)
+                    buffers["assignments"][1].append((news_id, company, item["ticker_original"],
+                                                      item["ticker_inferred"], source_tag, "accepted"))
+                    linked += 1
+                if accepted_count % 20000 == 0:
                     for sql, buffer in buffers.values():
                         _vaciar(con, sql, buffer, ctx)
                     _informar(ctx, total, report["counts"]["records_parsed"],
@@ -1476,8 +1541,11 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
             SELECT (SELECT count(*) FROM source_rows), (SELECT count(*) FROM news),
                    (SELECT count(*) FROM news_provenance), (SELECT count(*) FROM assignments)
         """).fetchone()
-        duplicates = report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"] if deduplicate else 0
-        if counts[:3] != (total, total - duplicates, total):
+        if (accepted_count != summary["counts"]["written"] or excluded_count != summary["counts"]["excluded"]
+                or duplicate_count != summary["counts"]["consolidated"]
+                or evaluation_hash.hexdigest() != plan["evaluation_ref"]["sha256"]):
+            raise ValueError("La carga no reproduce la evaluación confirmada.")
+        if counts != (accepted_count, accepted_count, accepted_count, linked):
             raise ValueError("Los recuentos de la base no cuadran con la auditoría.")
         if con.execute("SELECT count(*) FROM news_provenance p WHERE NOT EXISTS "
                        "(SELECT 1 FROM news n WHERE n.news_id = p.news_id)").fetchone()[0]:
@@ -1489,8 +1557,9 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                     (revision_id, BASE_SCHEMA_VERSION, report["source_sha256"], report["audit_id"],
                      plan["plan_sha256"], ctx.run_id))
         con.execute("CHECKPOINT")
-        return {"revision_id": revision_id, "source_rows": total, "news": total - duplicates,
-                "provenance": total, "assignments": counts[3], "companies": len(companies)}
+        return {"revision_id": revision_id, "source_rows": accepted_count, "news": accepted_count,
+                "provenance": accepted_count, "assignments": counts[3], "companies": len(companies),
+                "excluded_external": excluded_count, "duplicates_external": duplicate_count}
     except duckdb.Error as error:
         raise StageError("E_DUCKDB", str(error)) from error
     except (KeyError, TypeError) as error:
@@ -2850,98 +2919,115 @@ def export_audit_samples(db, directory, limit, ctx):
                 writer.writerow(row)
 
 
-def _flujo_tratamientos_sintetico(root: Path):
-    """Auditado sintético de cuatro filas → simulación → plan confirmado → normalización."""
+def _flujo_tratamientos_sintetico(root: Path, *, bad_rows=2, bad_dates=0):
+    """20 noticias únicas y una copia; catálogo/modelo controlados, pipeline real."""
     from unittest.mock import patch
-
     source = root / "news.csv"
-    source.write_bytes(b"title;ticker;date\n"
-                       b"Apple Inc reports record quarter;AAPL;2020-05-01\n"
-                       b"Apple Inc reports record quarter;AAPL;2020-05-01\n"
-                       b"Apple and Microsoft both raise guidance;MSFT;2020-05-01\n"
-                       b"Weekend sports results;NA;2020-05-02\n")
+    rows = [[f"Acme Incorporated $ACME reports quarter {i}", "ACME", "2020-05-01T14:00:00+0000"]
+            for i in range(20)]
+    rows[0][0] = "<b>Acme Incorporated</b> $ACME reports &amp; raises outlook"
+    rows[1][0] = "Acme Incorporated beats Beta Corporation in sales"
+    for i in range(bad_rows):
+        rows[19-i][0] = f"Weekend sports results {i}"
+        rows[19-i][1] = ""
+    for i in range(bad_dates):
+        rows[19-bad_rows-i][2] = "2020-05-01"
+    rows.append(rows[0].copy())
+    with source.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, delimiter=";")
+        writer.writerow(["title", "ticker", "date"])
+        writer.writerows(rows)
     spec = CsvSpec("utf-8", ";", '"', None, True, True,
                    {"title": "title", "ticker": "ticker", "date": "date"})
-    audit_ctx = ExecutionContext("trat", root / "audit", Event(), lambda _: None)
-    result = auditar_noticias(source, audit_ctx.output_dir, 42,
-                              config=AuditConfig(spec, csv_confirmed=True, date_formats=("%Y-%m-%d",)),
-                              ctx=audit_ctx)
+    ctx = ExecutionContext("trat", root / "audit", Event(), lambda _: None)
+    result = auditar_noticias(source, ctx.output_dir, 42,
+                              config=AuditConfig(spec, csv_confirmed=True, date_formats=("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%d")), ctx=ctx)
     assert result.status == Status.SUCCEEDED, result.blockers
     files = {ref.path.name: ref for ref in result.artifacts}
     report = json.loads(files["informe_auditoria.json"].path.read_bytes())
-    assert report["counts"]["records_parsed"] == 4
-    assert report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"] == 1
-    assert report["issues"]["COMPANY_ROLE_UNVERIFIED"]["numerator"] == 4
-
-    listing = (date(2020, 1, 1), date(2020, 12, 31))
-    aliases = {"apple": {(("apple", "inc"), "sec:1", date.min, date.max),
-                         (("apple",), "sec:2", date.min, date.max)},
-               "microsoft": {(("microsoft",), "sec:3", date.min, date.max)}}
-    listings = {"sec:1": {("AAPL", "XNAS", *listing)}, "sec:2": {("AAPL", "XNAS", *listing)},
-                "sec:3": {("MSFT", "XNAS", *listing)}}
-    reference = {"sec:1": ("AAPL",)}
-
-    def fake_catalog(path):
-        # Mismo contrato que load_company_catalog: alias ordenados por longitud descendente.
-        ordered = {first: sorted(entries, key=lambda item: (-len(item[0]), item))
-                   for first, entries in aliases.items()}
-        return "fake", "0" * 64, ordered, listings, reference
-
+    write_json(root / "catalogo_empresas.json", {"version": "fixture", "entries": [
+        {"company_id": "sec:1", "aliases": ["Acme Incorporated"], "ticker": "ACME", "market": "XNAS",
+         "valid_from": "2020-01-01", "valid_to": "2020-12-31"},
+        {"company_id": "sec:2", "aliases": ["Beta Corporation"], "ticker": "BETA", "market": "XNAS",
+         "valid_from": "2020-01-01", "valid_to": "2020-12-31"}]})
     class FakeRuntime:
         def start(self, ctx):
             pass
-
         def close(self):
             pass
-
-    queries = []
-
-    def fake_infer(runtime, title, candidates):
-        queries.append(title)
-        return "sec:3", "Microsoft both raise"
-
-    draft = {"COMPANY_ROLE_UNVERIFIED": {"action": "disambiguate_company_llama",
-                                         "reason": "Mitigación global de la revisión."},
-             "ROW_EXACT_DUPLICATE": {"action": "deduplicate_exact", "reason": "Copias exactas."}}
+    draft = {"COMPANY_ROLE_UNVERIFIED": {"action": "disambiguate_company_llama", "reason": "Resolver o excluir"},
+             "ROW_EXACT_DUPLICATE": {"action": "deduplicate_exact", "reason": "Copias exactas"}}
     validated = borrador_auditoria(files["informe_auditoria.json"], report, draft)
-    simulate_ctx = ExecutionContext("sim", root / "sim", Event(), lambda _: None)
-    with patch(f"{__name__}.load_company_catalog", side_effect=fake_catalog), \
-         patch(f"{__name__}.infer_company_llama", side_effect=fake_infer):
-        preview = simular_impacto(files["audit.sqlite"], files["informe_auditoria.json"],
-                                  report, simulate_ctx, expected_rules=validated,
-                                  company_runtime=FakeRuntime())
-    assert len(queries) == 1, "Qwen solo ante varias candidatas"
-    assert preview["baseline_count"] == 4
-    assert preview["excluded_count"] == 1 and preview["consolidated_count"] == 1
-    assert preview["pending_count"] == 2, "solo Qwen y sin candidata quedan en revisión"
-    assert preview["company_assigned_count"] == 2, "candidata única con ticker: resuelta sin revisión"
-    assert preview["kept_count"] == 1
-    company = preview["company_disambiguation"]
-    assert company["candidate_counts"] == {"none": 1, "one": 2, "multiple": 1}
-    assert company["queried"] == 1 and company["proposed"] == 3 and company["pending"] == 1
-    assert company["proposed_by_model"] == 1
-
-    tampered = simulate_ctx.output_dir / "impacto_tratamientos.json"
-    payload_text = tampered.read_text(encoding="utf-8").replace('"baseline_count":4', '"baseline_count":5')
-    assert payload_text != tampered.read_text(encoding="utf-8")
-    broken = simulate_ctx.output_dir / "roto.json"
-    broken.write_text(payload_text, encoding="utf-8")
-    confirm_ctx = ExecutionContext("conf", root / "conf", Event(), lambda _: None)
+    sim = ExecutionContext("sim", root / "sim", Event(), lambda _: None)
+    with patch(f"{__name__}.DATA_DIR", root), \
+         patch(f"{__name__}.infer_company_llama", return_value=("sec:1", "Acme Incorporated beats Beta Corporation")) as infer:
+        preview = simular_impacto(files["audit.sqlite"], files["informe_auditoria.json"], report, sim,
+                                  expected_rules=validated, company_runtime=FakeRuntime())
+    assert infer.call_count == 1, "No consultar copias ni coincidencias explícitas inequívocas"
+    assert preview["baseline_count"] == 21
+    assert preview["pending_count"] == 0
+    # Decisión T119: sin vínculo la fila se admite; solo lo irrecuperable o lo
+    # decidido se excluye (aquí, ninguna fecha mala implica bad_dates exclusiones).
+    assert preview["kept_count"] == 20 - bad_dates
+    assert preview["excluded_unique_count"] == bad_dates
+    assert preview["company_assigned_count"] == 20 - bad_rows
+    assert preview["consolidated_count"] == 1
+    impact = sim.output_dir / "impacto_tratamientos.json"
+    broken = sim.output_dir / "roto.json"
+    modified = json.loads(impact.read_bytes()); modified["kept_count"] += 1
+    write_json(broken, modified)
+    conf = ExecutionContext("conf", root / "conf", Event(), lambda _: None)
     try:
-        confirmar_plan(audit_ctx.output_dir / "manifest.json", broken, confirm_ctx)
+        confirmar_plan(ctx.output_dir / "manifest.json", broken, conf)
     except ValueError:
         pass
     else:
-        raise AssertionError("La confirmación aceptó un impacto alterado.")
-    plan_path = confirmar_plan(audit_ctx.output_dir / "manifest.json", tampered, confirm_ctx)
-    assert json.loads(plan_path.read_bytes())["status"] == "confirmed"
-    normalizar_auditoria(audit_ctx.output_dir / "manifest.json", tampered, confirm_ctx)
-    return {"files": files, "report": report, "preview": preview, "impact": tampered,
-            "plan": plan_path, "normalizacion": confirm_ctx.output_dir / "normalizacion",
-            "manifest": audit_ctx.output_dir / "manifest.json"}
+        raise AssertionError("Se aceptó un impacto alterado")
+    normalized = normalizar_auditoria(ctx.output_dir / "manifest.json", impact, conf)
+    return {"files": files, "report": report, "preview": preview, "impact": impact,
+            "normalizacion": normalized.parent, "manifest": ctx.output_dir / "manifest.json"}
 
 
 def verificar_sistema(suite: str) -> int:
+    if suite == "integracion":
+        # Integración de preprocesamiento y carga; P07-P12 científicos quedan fuera.
+        for component in ("limpieza", "tratamientos", "duckdb"):
+            verificar_sistema(component)
+        return 0
+    if suite == "limpieza":
+        assert not clean_quality_gate(10, 1)["blocked"], "El 10 % exacto está permitido"
+        assert clean_quality_gate(9, 1)["blocked"], "Más del 10 % debe bloquear"
+        assert clean_quality_gate(0, 0)["blocked"], "No cargar población vacía"
+        assert clean_title(" <b>Acme</b> &amp; earnings ") == "Acme & earnings"
+        candidate = {"aliases": {("apple", "inc")}, "listings": {("AAPL", "XNAS")}}
+        assert not direct_company_reference("Apple Inc $AAPL says Xiaomi will miss estimates", candidate)
+        assert not direct_company_reference("Apple Inc $AAPL reports a deal with Xiaomi", candidate)
+        assert direct_company_reference("Apple Inc $AAPL reports quarterly earnings", candidate)
+        from types import SimpleNamespace
+        title = "Apple Inc reports quarterly earnings"
+        candidates = {"sec:1": candidate}
+        for answer, expected in (
+            ({"company_id": "sec:1", "evidence": title}, "sec:1"),
+            ({"company_id": "other", "evidence": title}, None),
+            ({"company_id": "sec:1", "evidence": "Apple Inc invented evidence"}, None),
+            ({"company_id": "sec:1", "evidence": "Apple Inc"}, None),
+            ({"company_id": "", "evidence": ""}, None),
+        ):
+            response = {"model": COMPANY_MODEL, "choices": [{"finish_reason": "stop",
+                        "message": {"content": json.dumps(answer)}}]}
+            runtime = SimpleNamespace(url="http://127.0.0.1", opener=SimpleNamespace(
+                open=lambda *a, payload=json_bytes(response), **kw: io.BytesIO(payload)))
+            assert infer_company_llama(runtime, title, candidates)[0] == expected
+        with TemporaryDirectory(prefix="tfm-clean-") as temporary:
+            flow = _flujo_tratamientos_sintetico(Path(temporary), bad_rows=0, bad_dates=1)
+            preview = flow["preview"]
+            assert preview["reasons"] == {"temporal_unresolved": 1}, "La fecha pendiente se excluye sin regla temporal"
+            assert preview["by_company_source_period"][0]["unique_count"] == 20
+            assert preview["by_company_source_period"][0]["excluded_count"] == 1
+            rows = [json.loads(line) for line in (flow["normalizacion"] / "datos_normalizados.jsonl").read_bytes().splitlines()]
+            assert all(row["published_at"] and not row["pending"] for row in rows)
+            assert len(rows) == 19
+        return 0
     if suite == "auditoria":
         with TemporaryDirectory(prefix="tfm-audit-") as temporary:
             root = Path(temporary)
@@ -3300,18 +3386,19 @@ def verificar_sistema(suite: str) -> int:
             flow = _flujo_tratamientos_sintetico(Path(temporary))
             folder = flow["normalizacion"]
             summary = json.loads((folder / "informe_normalizacion.json").read_bytes())
-            assert summary["counts"] == {"rows": 4, "written": 3, "consolidated": 1, "excluded": 1,
-                                         "pending_rows": 2, "changed_text": 0}
-            rows = [json.loads(line) for line in
-                    (folder / "datos_normalizados.jsonl").read_bytes().splitlines()]
-            by_ordinal = {row["ordinal"]: row for row in rows}
-            assert by_ordinal[1]["company_id"] == "sec:1" and by_ordinal[1]["ticker_inferred"] == "AAPL"
-            assert by_ordinal[3]["company_id"] is None and by_ordinal[3]["pending"] == ["assignment"]
-            assert by_ordinal[4]["company_proposal"]["reason"] == "no_candidate"
-            exclusions = [json.loads(line) for line in
-                          (folder / "exclusiones_analiticas.jsonl").read_bytes().splitlines()]
+            assert summary["counts"] == {"rows": 21, "written": 20, "consolidated": 1, "excluded": 0,
+                                         "pending_rows": 0, "changed_text": 2}
+            rows = [json.loads(line) for line in (folder / "datos_normalizados.jsonl").read_bytes().splitlines()]
+            assert all(not row["pending"] and row["published_at"] and row["values"]["title"].strip() for row in rows)
+            vinculadas = [row for row in rows if row["company_id"]]
+            assert len(vinculadas) == 18, "Decisión T119: sin candidata ni ticker se admite sin vínculo"
+            assert all(row["company_reason"] for row in rows if not row["company_id"])
+            assert rows[0]["values"]["title"] == "Acme Incorporated $ACME reports & raises outlook"
+            assert rows[1]["company_proposal"]["method"] == "llama_cpp"
+            exclusions = [json.loads(line) for line in (folder / "exclusiones_analiticas.jsonl").read_bytes().splitlines()]
             assert len(exclusions) == 1 and exclusions[0]["representative"] == 1
-            assert exclusions[0]["company_id"] == "sec:1"
+            assert summary["quality_gate"]["exclusion_rate"] == 0.0
+            assert not summary["quality_gate"]["blocked"]
 
             # Tope duro de consulta: un servidor atascado se reinicia una vez y, si
             # vuelve a atascarse, aborta con mensaje claro en lugar de colgar.
@@ -3362,7 +3449,7 @@ def verificar_sistema(suite: str) -> int:
             assert first.status == Status.SUCCEEDED, first.blockers
             revision = json.loads(first.artifacts[1].path.read_bytes())
             base_path = first.artifacts[0].path
-            assert revision["status"] == "complete" and revision["counts"]["news"] == 3
+            assert revision["status"] == "complete" and revision["counts"]["news"] == 20
             assert _hash_archivo(base_path) == revision["outputs"][0]["sha256"]
             with closing(sqlite3.connect(root / "publicacion.sqlite")) as registry:
                 assert registry.execute("SELECT revision_id FROM pointer").fetchone()[0] == revision["revision_id"]
@@ -3372,20 +3459,13 @@ def verificar_sistema(suite: str) -> int:
                 counts = con.execute("SELECT (SELECT count(*) FROM source_rows), (SELECT count(*) FROM news),"
                                      " (SELECT count(*) FROM news_provenance), (SELECT count(*) FROM assignments),"
                                      " (SELECT count(*) FROM companies)").fetchone()
-                assert counts == (4, 3, 4, 2, 2), counts
-                assert dict(con.execute("SELECT storage_role, count(*) FROM source_rows GROUP BY 1").fetchall()) == {
-                    "analytical": 3, "provenance_only": 1}
-                assert con.execute("SELECT count(*) FROM news WHERE published_date IS NOT NULL"
-                                   " AND time_precision = 'TIME_CLOCK_MISSING' AND text_revision = 0").fetchone()[0] == 3
-                assert con.execute("SELECT validity_status, count(*) FROM assignments GROUP BY 1 ORDER BY 1").fetchall() == [
-                    ("accepted", 1), ("pending_review", 1)]
-                assert con.execute("SELECT count(*) FROM companies WHERE identity_status = 'pending'").fetchone()[0] == 1
-                provenance_only = con.execute("SELECT source_row_id FROM source_rows"
-                                              " WHERE storage_role = 'provenance_only'").fetchone()[0]
-                representative_row = con.execute("SELECT source_row_id FROM source_rows WHERE record_ordinal = 1").fetchone()[0]
-                assert con.execute("SELECT disposition, representative_source_row_id FROM row_dispositions"
-                                   " WHERE source_row_id = ? AND scope = 'analytical_row'",
-                                   (provenance_only,)).fetchone() == ("excluded", representative_row)
+                assert counts == (20, 20, 20, 18, 1), counts
+                assert con.execute("SELECT count(*) FROM source_rows WHERE storage_role != 'analytical'").fetchone()[0] == 0
+                assert con.execute("SELECT count(*) FROM news WHERE published_at IS NULL OR time_precision != 'complete'").fetchone()[0] == 0
+                assert con.execute("SELECT count(*) FROM news n WHERE NOT EXISTS"
+                                   " (SELECT 1 FROM assignments a WHERE a.news_id = n.news_id)").fetchone()[0] == 2
+                assert con.execute("SELECT count(*) FROM assignments WHERE validity_status != 'accepted'").fetchone()[0] == 0
+                assert con.execute("SELECT count(*) FROM row_dispositions").fetchone()[0] == 0
                 assert con.execute("SELECT audit_id, status FROM dataset_revision").fetchone() == (
                     flow["report"]["audit_id"], "active")
                 assert con.execute("SELECT count(*) FROM news_provenance p WHERE NOT EXISTS"
@@ -3446,12 +3526,15 @@ def verificar_sistema(suite: str) -> int:
             normalized = normalizar_auditoria(flow["manifest"], sim.output_dir / "impacto_tratamientos.json", norm)
             keep = ExecutionContext("keep-load", root / "keep-load", Event(), lambda _: None)
             kept = cargar_datos_validados(flow["manifest"], normalized.parent, keep, work_root=root)
-            assert kept.status == Status.SUCCEEDED, kept.blockers
-            with closing(duckdb.connect(str(kept.artifacts[0].path), read_only=True)) as con:
-                assert con.execute("SELECT count(*) FROM news").fetchone() == (4,)
-                assert con.execute("SELECT count(*) FROM companies").fetchone() == (0,)
-                assert con.execute("SELECT scope, disposition FROM row_dispositions").fetchall() == [
-                    ("analytical_row", "pending")]
+            assert kept.status == Status.SUCCEEDED, "Una pérdida del 5 % no debe bloquear"
+            high_root = root / "high_loss"
+            high_root.mkdir()
+            high = _flujo_tratamientos_sintetico(high_root, bad_rows=0, bad_dates=3)
+            high_load = cargar_datos_validados(high["manifest"], high["normalizacion"],
+                ExecutionContext("high", root / "high-load", Event(), lambda _: None), work_root=root)
+            assert high_load.status == Status.BLOCKED
+            with closing(sqlite3.connect(root / "publicacion.sqlite")) as registry:
+                assert registry.execute("SELECT count(*) FROM revisions").fetchone()[0] == 3
         return 0
     if suite != "contratos":
         raise ValueError(f"Suite pendiente de implementación: {suite}")
@@ -3543,7 +3626,7 @@ def main() -> int:
     confirm.add_argument("manifest", type=Path)
     confirm.add_argument("impact", type=Path)
     verify.add_argument("--suite", required=True,
-                        choices=("contratos", "fuente", "auditoria", "tratamientos", "duckdb", "integracion"))
+                        choices=("contratos", "fuente", "auditoria", "tratamientos", "duckdb", "limpieza", "integracion"))
     args = parser.parse_args()
     try:
         if args.command == "diagnostico":

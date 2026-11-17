@@ -546,6 +546,10 @@ Todo truncamiento, descarte o transformación relevante deberá ser observable. 
 
 ### 15.10 Comprobaciones críticas propuestas
 
+T116, revisión del 16 de noviembre de 2026. La auditoría de calidad permanece abierta. Se han reproducido falsos positivos semánticos del catálogo (Amazon como selva y Gap como brecha), aceptación basada en una sola candidata aunque otra empresa del titular no esté cubierta, carga de noticias con hora pendiente sin disposición temporal cuando no se guarda la regla correspondiente, y un IndexError del callback de carga ante estados fallidos/cancelados/bloqueados. También se comprobó la divergencia de pendientes entre Impacto y normalización al consolidar duplicados. Siguen pendientes unificar la mitigación empresarial frente a las alternativas de ticker que solo añaden revisión, fechar los alias de entidades y conservar los insumos efectivos de inferencia por versión. Las cinco suites implementadas pasan; integración sigue sin implementar. La revisión no modifica el método aprobado ni corrige código, y no publica datos reales. Evidencias, límites y propuestas en DIARIO_IA T116. Antes de cerrar P03–P06 se deben corregir y probar estos contratos; la carga técnica en DuckDB no acredita elegibilidad científica.
+
+
+
 | Área | Comprobación con sentido científico o técnico |
 |---|---|
 | Identidad y uniones | Claves únicas según granularidad; detectar uniones muchos-a-muchos imprevistas y pérdida de registros |
