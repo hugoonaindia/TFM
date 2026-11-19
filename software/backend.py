@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.14.7"
-# dependencies = ["duckdb==2.0.0", "pytz==2026.6"]
+# dependencies = ["duckdb==2.0.0", "pytz==2026.6", "torch==2.11.0", "transformers==4.57.6", "exchange-calendars==4.11.3", "numpy==2.5.5"]
 # ///
 """Contratos y ejecución del TFM."""
 
@@ -854,6 +854,25 @@ def preview_company_assignments(db, report, ctx, runtime=None):
     for company_id, vigencias in listings.items():
         for ticker, market, start, end in vigencias:
             por_ticker.setdefault(ticker, []).append((company_id, start, end, market))
+
+    def resolver_respuesta(respuesta, title, candidates, original_ticker, day):
+        company, evidence = respuesta
+        ticker = market = None
+        method = "llama_cpp" if company else "pending"
+        if company:
+            ticker, market = historical_company_listing(title, candidates[company]["listings"])
+        elif original_ticker:
+            fecha = date.fromisoformat(day) if day else None
+            matches = [(comp, m) for comp, start, end, m in por_ticker.get(original_ticker, ())
+                       if fecha is None or start <= fecha <= end]
+            companies = {comp for comp, _ in matches}
+            if len(companies) <= 1:
+                company = next(iter(companies)) if companies else f"orig:{original_ticker}"
+                markets = {m for comp, m in matches if comp == company and m}
+                market = next(iter(markets)) if len(markets) == 1 else None
+                ticker, evidence, method = original_ticker, f"ticker {original_ticker}", "source_ticker"
+        return company, evidence, ticker, market, method
+
     _informar(ctx, 0, total_rows, f"Vínculo empresarial · 0 de {total_rows:,} filas")
     output = ctx.output_dir / "propuestas_empresa.jsonl"
     counts = dict(examined=0, queried=0, proposed=0, pending=0, proposed_by_model=0)
@@ -872,6 +891,8 @@ def preview_company_assignments(db, report, ctx, runtime=None):
         # El cursor se cierra aunque el recorrido se interrumpa: sin ello, Windows
         # mantiene el bloqueo del fichero tras cerrar la conexión y enmascara el error.
         qwen_tasks = []
+        qwen_path = None  # Fase C lo consulta aunque no haya consultas a Qwen.
+        fallidas = []
         with closing(db.execute("""
                 SELECT w.ordinal, r.source_row_id, json_extract(w.payload,'$.values.title'), d.day,
                        r.ticker, r.year, r.source
@@ -987,9 +1008,12 @@ def preview_company_assignments(db, report, ctx, runtime=None):
 
             def consultar(tarea):
                 ordinal, title, candidatos = tarea[0], tarea[2], tarea[7]
+                check_cancelled(ctx)
                 try:
                     return ordinal, infer_company_llama(runtime, title, candidatos), False
-                except Exception:
+                except (OSError, ValueError):
+                    # Solo fallo de transporte: los errores de configuración o de
+                    # programación deben propagarse y no disparar reintentos ciegos.
                     return ordinal, (None, None), True
 
             with NamedTemporaryFile(dir=output.parent, delete=False) as qwen_stream:
@@ -1001,16 +1025,14 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                 fallidas = []
                 resultados = {}
                 for ordinal in tareas_por_ordinal:
+                    check_cancelled(ctx)
                     _, respuesta, fallo = futuros[ordinal].result()
                     hechas += 1
                     _, row_id, title, day, original_ticker, year, source, candidates = tareas_por_ordinal[ordinal]
-                    company, evidence = (None, None) if fallo else respuesta
-                    method = "llama_cpp" if company else "pending"
-                    ticker = market = None
-                    if company:
-                        ticker, market = historical_company_listing(title, candidates[company]["listings"])
-                        if ticker:
-                            counts["proposed_by_model"] += 1
+                    company, evidence, ticker, market, method = resolver_respuesta(
+                        (None, None) if fallo else respuesta, title, candidates, original_ticker, day)
+                    if ticker and method == "llama_cpp":
+                        counts["proposed_by_model"] += 1
                     counts["examined"] += 1
                     counts["proposed" if ticker else "pending"] += 1
                     reason = None if ticker else ("role_unresolved" if not company else "date_unresolved" if not day else None)
@@ -1034,16 +1056,22 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                 runtime.close()
                 runtime.start(ctx)
             for ordinal in sorted(fallidas) if fallidas else []:
+                check_cancelled(ctx)
                 tarea = tareas_por_ordinal[ordinal]
                 _, row_id, title, day, original_ticker, year, source, candidates = tarea
                 try:
                     company, evidence = _inferir_con_recuperacion(runtime, title, candidates, ctx)
                 except ValueError:
                     company, evidence = None, None
-                method = "llama_cpp" if company else "pending"
-                ticker = market = None
-                if company:
-                    ticker, market = historical_company_listing(title, candidates[company]["listings"])
+                company, evidence, ticker, market, method = resolver_respuesta(
+                    (company, evidence), title, candidates, original_ticker, day)
+                # El primer intento ya contabilizó esta fila: ajustar antes de
+                # volver a contarla para que proposed_by_model nunca supere proposed.
+                anterior = resultados[ordinal][0]
+                counts["proposed" if anterior["ticker"] else "pending"] -= 1
+                if anterior["method"] == "llama_cpp" and anterior["ticker"]:
+                    counts["proposed_by_model"] -= 1
+                counts["proposed" if ticker else "pending"] += 1
                 if method == "llama_cpp" and ticker:
                     counts["proposed_by_model"] += 1
                 reason = None if ticker else ("role_unresolved" if not company else "date_unresolved" if not day else None)
@@ -1053,8 +1081,7 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                         "ticker_original": original_ticker, "year": year, "source": source,
                         "date": day, "reason": reason,
                         "candidate_company_ids": sorted(candidates)}
-                with open(qwen_path, "rb") as lectura:
-                    pass
+                resultados[ordinal] = (item, False)
                 # Sustituir la línea de reintento en el fichero Qwen: reescribir ordenado.
                 actualizada = {}
                 with open(qwen_path, "rb") as lectura:
@@ -1144,6 +1171,22 @@ def resolved_timestamp(value, formats):
     return next(iter(instants)) if len(instants) == 1 else None
 
 
+def midnight_previous_day(value, formats):
+    """D 00:00 con zona se atribuye a D-1, disponible al terminar ese día."""
+    days = set()
+    for fmt in formats:
+        try:
+            directives = set(re.findall(r"%([A-Za-z%])", fmt))
+            stamp = parse_calendar_value(value.strip(), fmt, directives)
+            if "Z" in directives and re.search(r"\b(?:UTC|GMT)\b", value):
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            if stamp.tzinfo is not None and has_calendar_day(directives) and stamp.time().replace(tzinfo=None) == datetime.min.time():
+                days.add((stamp.date() - timedelta(days=1)).isoformat())
+        except (ValueError, OverflowError):
+            pass
+    return next(iter(days)) if len(days) == 1 else None
+
+
 def _clean_pipeline(db, report, rules, ctx, runtime):
     """Ejecuta mitigaciones sobre una copia temporal; produce un ledger por fila."""
     total = report["counts"]["records_parsed"]
@@ -1231,9 +1274,14 @@ def _clean_pipeline(db, report, rules, ctx, runtime):
                     # Decisión T119: sin vínculo la fila se admite igualmente para
                     # sentimiento de titulares; el motivo queda como información.
                     item["company_reason"] = (company or {}).get("reason") or "company_unresolved"
-                date_causes = {c for c, field in item["issues"] if field == "date"}
+                date_causes = {c for c, field in item["issues"] if field == "date" and (c == "DATE_INVALID" or c in TIME_AMBIGUITY_CAUSES)}
                 timestamp = resolved_timestamp(item["values"].get("date", ""), formats)
-                if date_causes or not timestamp:
+                previous_day = midnight_previous_day(item["values"].get("date", ""), formats) if date_causes == {"TIME_MIDNIGHT"} else None
+                if previous_day and timestamp:
+                    item["published_at"] = timestamp
+                    item["published_date"] = previous_day
+                    item["availability_rule"] = "midnight_previous_day_end"
+                elif date_causes or not timestamp:
                     reasons.add("temporal_unresolved")
                 else:
                     item["published_at"] = timestamp
@@ -1242,6 +1290,11 @@ def _clean_pipeline(db, report, rules, ctx, runtime):
                     if not rule:
                         continue
                     action = rule["action"]
+                    if code == "TITLE_REPEAT_CANDIDATE" and action == "pending_review":
+                        item["flags"].append(code)
+                        continue
+                    if code == "TIME_MIDNIGHT" and previous_day and action != "exclude_scope":
+                        continue
                     if action == "exclude_scope" and (rule["scope"] != "sentiment" or field == "title"):
                         reasons.add("decision:" + code)
                     elif action == "keep_and_flag":
@@ -1249,7 +1302,9 @@ def _clean_pipeline(db, report, rules, ctx, runtime):
                     elif action in {"pending_review", "manual_company_assignment", "verify_publication_time"}:
                         reasons.add("unresolved_decision:" + code)
                 coverage = rules.get("COVERAGE_UNKNOWN", {})
-                if coverage.get("action") in {"pending_review", "exclude_scope"}:
+                if coverage.get("action") == "pending_review":
+                    item["flags"].append("COVERAGE_UNKNOWN")
+                if coverage.get("action") == "exclude_scope":
                     affected = db.execute("""SELECT 1 FROM coverage_issues c JOIN observed_dates d
                         ON c.entity_id=d.ticker AND c.source_key=? AND d.ordinal=?
                         AND d.day>=c.interval_start AND d.day<c.interval_end
@@ -1325,6 +1380,30 @@ def simular_impacto(index: ArtifactRef, report_ref: ArtifactRef, report: dict, c
         if sha256(json_bytes(config)) != manifest["config_sha256"]:
             raise ValueError("La configuración auditada no coincide con su huella.")
         result = _clean_pipeline(db, {**report, "date_formats": config["date_formats"]}, rules, ctx, company_runtime)
+        db.execute("CREATE TEMP TABLE interval_dispositions (ordinal INTEGER PRIMARY KEY,disposition TEXT NOT NULL)")
+        with Path(result["evaluation_ref"]["path"]).open("rb") as stream:
+            for line in stream:
+                item = json.loads(line)
+                db.execute("INSERT INTO interval_dispositions VALUES (?,?)", [item["ordinal"], item["disposition"]])
+        effects_path = ctx.output_dir / "efectos_cobertura.csv"
+        interval_count = 0
+        with effects_path.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["entity_type", "entity_id", "source_key", "interval_start", "interval_end", "status_before", "status_after",
+                             "observed_before", "accepted_after", "excluded_after", "duplicates_after", "unit"])
+            query = """SELECT c.entity_type,c.entity_id,c.source_key,c.interval_start,c.interval_end,c.status,c.status,
+                count(d.ordinal),sum(CASE WHEN e.disposition='accepted' THEN 1 ELSE 0 END),
+                sum(CASE WHEN e.disposition='excluded' THEN 1 ELSE 0 END),sum(CASE WHEN e.disposition='duplicate' THEN 1 ELSE 0 END),c.unit
+                FROM coverage_issues c LEFT JOIN observed_dates d ON d.ticker=c.entity_id AND d.source IS json_extract(c.source_key,'$')
+                AND d.day>=c.interval_start AND d.day<c.interval_end
+                LEFT JOIN interval_dispositions e ON e.ordinal=d.ordinal
+                GROUP BY c.audit_id,c.entity_type,c.entity_id,c.source_key,c.interval_start,c.interval_end,c.code ORDER BY c.entity_id,c.interval_start"""
+            with closing(db.execute(query)) as cursor:
+                for row in cursor:
+                    check_cancelled(ctx)
+                    writer.writerow(row)
+                    interval_count += 1
+        result["coverage_effects_ref"] = {"path": str(effects_path.resolve()), "sha256": _hash_archivo(effects_path), "intervals": interval_count}
     check_cancelled(ctx)
     check_unchanged(index.path, stamp)
     if sha256(report_ref.path.read_bytes()) != report_ref.sha256 or borrador_auditoria(report_ref, report) != rules:
@@ -1356,7 +1435,7 @@ def confirmar_plan(manifest: Path, preview_path: Path, ctx: ExecutionContext) ->
             or preview.get("audit_report_sha256") != report_ref.sha256
             or preview.get("audit_index_sha256") != index.sha256
             or preview.get("plan_draft_sha256") != sha256(json_bytes(impact_draft(report_ref, report, rules)))):
-        raise ValueError("El impacto ya no coincide con el borrador y la auditoría. Vuelve a simular.")
+        raise StageError("E_PLAN_STALE", "El impacto ya no coincide con el borrador y la auditoría. Vuelve a simular.")
     verify_audit_index(index.path, index.sha256, fingerprint(index.path))
     company_ref = None
     company_action = any(r["action"] in {"disambiguate_company_llama", "resolve_company_from_title"}
@@ -1373,13 +1452,13 @@ def confirmar_plan(manifest: Path, preview_path: Path, ctx: ExecutionContext) ->
             raise ValueError("Las propuestas empresariales cambiaron desde la simulación.")
         company_ref = {"path": str(proposals), "sha256": digest}
     if preview.get("policy_version") != CLEAN_POLICY_VERSION or preview.get("code_sha256") != _hash_archivo(Path(__file__)):
-        raise ValueError("La política o el código cambió. Vuelve a ejecutar las mitigaciones.")
+        raise StageError("E_PLAN_STALE", "La política o el código cambió. Vuelve a ejecutar las mitigaciones.")
     for key in ("evaluation_ref", "groups_ref"):
         ref = preview[key]
         if _hash_archivo(Path(ref["path"])) != ref["sha256"]:
             raise ValueError("La evaluación de mitigaciones cambió.")
     if borrador_auditoria(report_ref, report) != rules:
-        raise ValueError("El borrador cambió durante la confirmación.")
+        raise StageError("E_PLAN_STALE", "El borrador cambió durante la confirmación.")
     check_cancelled(ctx)
     plan = {
         "schema_version": 1, "status": "confirmed", "audit_id": report["audit_id"],
@@ -1394,6 +1473,11 @@ def confirmar_plan(manifest: Path, preview_path: Path, ctx: ExecutionContext) ->
     }
     if company_ref:
         plan["company_proposals_ref"] = company_ref
+    if preview.get("coverage_effects_ref"):
+        ref = preview["coverage_effects_ref"]
+        if _hash_archivo(Path(ref["path"])) != ref["sha256"]:
+            raise StageError("E_PLAN_STALE", "El desglose por intervalo fue alterado.")
+        plan["coverage_effects_ref"] = ref
     plan["plan_sha256"] = sha256(json_bytes(plan))
     output = ctx.output_dir / "plan_confirmado.json"
     ctx.output_dir.mkdir(parents=True, exist_ok=True)
@@ -1547,6 +1631,14 @@ def _verificar_carga(manifest: Path, normalizacion_dir: Path) -> tuple:
     index, report_ref, report = abrir_auditoria(manifest)
     if not report["audit_complete"]:
         raise ValueError("La carga a DuckDB exige una auditoría completa.")
+    audit_manifest = json.loads(Path(manifest).read_bytes())
+    source_path = Path(audit_manifest["effective_config"]["source_path"])
+    if not source_path.is_file():
+        alternative = DATA_DIR / source_path.name
+        if alternative.is_file():
+            source_path = alternative
+    if not source_path.is_file() or _hash_archivo(source_path) != report["source_sha256"]:
+        raise StageError("E_SOURCE_CHANGED", "El original auditado falta o cambió desde la auditoría.")
     folder = normalizacion_dir.resolve(strict=True)
     data = folder / "datos_normalizados.jsonl"
     exclusions = folder / "exclusiones_analiticas.jsonl"
@@ -1561,7 +1653,7 @@ def _verificar_carga(manifest: Path, normalizacion_dir: Path) -> tuple:
             or plan.get("plan_draft_sha256") != sha256(json_bytes(impact_draft(report_ref, report, rules)))
             or plan.get("rules") != [rules[code] for code in sorted(rules)]
             or plan.get("plan_sha256") != sha256(json_bytes({k: v for k, v in plan.items() if k != "plan_sha256"}))):
-        raise ValueError("El plan confirmado no coincide con la auditoría y su borrador.")
+        raise StageError("E_PLAN_STALE", "El plan confirmado no coincide con la auditoría y su borrador.")
     impact = plan.get("impact_ref")
     if (not isinstance(impact, dict) or impact.get("sha256") != plan.get("impact_file_sha256")
             or _hash_archivo(Path(impact["path"])) != impact["sha256"]):
@@ -1569,6 +1661,9 @@ def _verificar_carga(manifest: Path, normalizacion_dir: Path) -> tuple:
     if proposals := plan.get("company_proposals_ref"):
         if _hash_archivo(Path(proposals["path"])) != proposals["sha256"]:
             raise ValueError("Las propuestas empresariales cambiaron desde la confirmación.")
+    if effects := plan.get("coverage_effects_ref"):
+        if _hash_archivo(Path(effects["path"])) != effects["sha256"]:
+            raise StageError("E_PLAN_STALE", "El efecto por intervalo cambió desde la confirmación.")
     summary = json.loads((folder / "informe_normalizacion.json").read_bytes())
     if (summary.get("audit_id") != report["audit_id"] or summary.get("source_sha256") != report["source_sha256"]
             or summary.get("plan_sha256") != plan["plan_sha256"]):
@@ -1606,9 +1701,16 @@ def _iterar_normalizados(folder: Path) -> Iterator[dict]:
             for line in stream:
                 yield json.loads(line)
 
-    return heapq.merge(leer(folder / "datos_normalizados.jsonl"),
-                       leer(folder / "exclusiones_analiticas.jsonl"),
-                       key=lambda item: item["ordinal"])
+    # Generador propio: si el consumidor aborta (por ejemplo, un zip con números
+    # de fila distintos), el finally cierra los ficheros antes de levantar el
+    # error real en Windows, donde un handle abierto bloquearía la limpieza.
+    fuentes = [leer(folder / "datos_normalizados.jsonl"),
+               leer(folder / "exclusiones_analiticas.jsonl")]
+    try:
+        yield from heapq.merge(*fuentes, key=lambda item: item["ordinal"])
+    finally:
+        for fuente in fuentes:
+            fuente.close()
 
 
 def _vaciar(con, sql: str, buffer: list, ctx: ExecutionContext) -> None:
@@ -1694,7 +1796,7 @@ def _construir_base(db_path: Path, index, report: dict, plan: dict, summary: dic
                     buffers["news"][1].append((
                         news_id, title, clean if clean != title else None, item["source"],
                         original.get("date") if date_column is not None else None,
-                        day, item["published_at"], time_cause or "complete", 1 if clean != title else 0))
+                        item.get("published_date", day), item["published_at"], item.get("availability_rule", time_cause or "complete"), 1 if clean != title else 0))
                 company = item["company_id"]
                 proposal = item["company_proposal"] or {}
                 if company:
@@ -1852,9 +1954,112 @@ def cargar_datos_validados(manifest: Path, normalizacion_dir: Path, ctx: Executi
 
 
 
+def cobertura_finbert(connection) -> dict:
+    total, linked, valid, eligible = connection.execute("""
+        WITH linked AS (
+            SELECT DISTINCT news_id FROM assignments WHERE validity_status = 'accepted'
+        )
+        SELECT count(*), count(linked.news_id),
+               count(*) FILTER (WHERE trim(coalesce(n.title_clean, n.title_original, '')) <> ''),
+               count(linked.news_id) FILTER (WHERE trim(coalesce(n.title_clean, n.title_original, '')) <> '')
+        FROM news n LEFT JOIN linked USING (news_id)
+    """).fetchone()
+    return {"news_total": total, "news_without_accepted_link": total - linked,
+            "news_without_title": total - valid, "news_eligible": valid,
+            "news_eligible_with_link": eligible}
+
+
+def indicio_idioma_titular(title: str) -> str:
+    """Señal conservadora por escritura y palabras funcionales, sin excluir filas."""
+    scripts = [unicodedata.name(c, "") for c in title if c.isalpha()]
+    if scripts and sum(not name.startswith("LATIN ") for name in scripts) > len(scripts) / 2:
+        return "escritura_no_latina"
+    words = set(re.findall(r"[^\W\d_]+", title.casefold()))
+    english = words & {"the", "and", "with", "from", "after", "their", "will", "its"}
+    other = words & {"los", "las", "para", "sobre", "una", "sus", "des", "les", "avec", "dans",
+                     "pour", "eine", "und", "nach", "com", "uma", "dos"}
+    if len(english) >= 2 and len(other) < 2:
+        return "indicios_ingles"
+    if len(other) >= 2 and len(english) < 2:
+        return "indicios_otro_idioma"
+    return "indeterminado"
+
+
+def calidad_medicion_finbert(connection, measurement_id: str, coverage: dict) -> dict:
+    rows = connection.execute(
+        "SELECT language_signal, count(*), count(*) FILTER (WHERE truncated) "
+        "FROM sentiment_titles WHERE measurement_id=? GROUP BY 1 ORDER BY 1",
+        [measurement_id]).fetchall()
+    if sum(row[1] for row in rows) != coverage["news_eligible"]:
+        raise ValueError("La puntuación por titular no cubre todos los titulares aptos.")
+    links = connection.execute("""
+        SELECT a.assignment_source, count(*),
+               count(*) FILTER (WHERE a.ticker_observed IS NOT NULL AND a.ticker_inferred IS NOT NULL
+                                  AND a.ticker_observed <> a.ticker_inferred)
+        FROM assignments a JOIN sentiment_titles t USING (news_id)
+        WHERE t.measurement_id=? AND a.validity_status='accepted' GROUP BY 1 ORDER BY 1
+    """, [measurement_id]).fetchall()
+    return {"language_signals": {signal: count for signal, count, _ in rows},
+            "truncated_titles": sum(row[2] for row in rows),
+            "links_by_method": {method: {"links": count, "ticker_disagreements": disagreements}
+                                for method, count, disagreements in links}}
+
+
+def preparar_datos(index: ArtifactRef, report_ref: ArtifactRef, report: dict,
+                   rules: dict, ctx: ExecutionContext, *,
+                   company_runtime: CompanyModelRuntime | None = None,
+                   work_root: Path | None = None) -> StageResult:
+    """Evalúa el borrador guardado y publica los datos admitidos."""
+    if not report["audit_complete"]:
+        raise ValueError("Completa la auditoría antes de preparar los datos.")
+    manifest = report_ref.path.parent.parent / "manifest.json"
+    preview = simular_impacto(index, report_ref, report, ctx, expected_rules=rules,
+                             company_runtime=company_runtime)
+    if preview["quality_gate"]["blocked"]:
+        return StageResult(ctx.run_id, Status.BLOCKED, blockers=(
+            f"La revisión supera el límite de exclusiones o no tiene noticias admitidas. "
+            f"Consulta {ctx.output_dir / 'impacto_tratamientos.json'}.",))
+    summary = normalizar_auditoria(manifest, ctx.output_dir / "impacto_tratamientos.json", ctx)
+    load_ctx = replace(ctx, run_id=uuid4().hex, output_dir=ctx.output_dir / "carga")
+    return cargar_datos_validados(manifest, summary.parent, load_ctx, work_root)
+
+
+def base_duckdb_activa(work_root: Path | None = None, *,
+                       ctx: ExecutionContext | None = None) -> Path:
+    root = (work_root or DEFAULT_WORK_ROOT).resolve()
+    registry = root / "publicacion.sqlite"
+    if not registry.is_file():
+        raise ValueError("No hay una base DuckDB activa. Ejecuta Preparar datos.")
+    with closing(sqlite3.connect(registry.as_uri() + "?mode=ro", uri=True)) as connection:
+        row = connection.execute(
+            "SELECT r.revision_id, r.path, r.manifest_sha256 FROM pointer p "
+            "JOIN revisions r ON r.revision_id = p.revision_id WHERE p.singleton = 1"
+        ).fetchone()
+    if row is None:
+        raise ValueError("No hay una base DuckDB activa. Ejecuta Preparar datos.")
+    revision_id, stored_path, digest = row
+    folder = Path(stored_path).resolve()
+    if folder != (root / "bases" / revision_id).resolve():
+        raise ValueError("La ruta registrada de la revisión activa no es válida.")
+    manifest_bytes = (folder / "revision_manifest.json").read_bytes()
+    if sha256(manifest_bytes) != digest:
+        raise ValueError("El manifiesto de la revisión activa no coincide con su huella.")
+    manifest = json.loads(manifest_bytes)
+    if manifest["revision_id"] != revision_id or manifest["status"] != "complete":
+        raise ValueError("La revisión activa no está completa.")
+    db_path = folder / "datos.duckdb"
+    expected = next(item["sha256"] for item in manifest["outputs"] if item["name"] == db_path.name)
+    if ctx:
+        ctx.emit(f"Verificando revisión DuckDB {revision_id[:12]}…")
+    if (hash_file(db_path, ctx) if ctx else _hash_archivo(db_path)) != expected:
+        raise ValueError("La base DuckDB activa no coincide con su huella.")
+    return db_path
+
+
 def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert",
                                 scope: str = "title", batch_size: int = 32,
-                                forzar: bool = False, ctx: ExecutionContext | None = None) -> dict:
+                                forzar: bool = False, ctx: ExecutionContext | None = None,
+                                model_revision: str | None = None) -> dict:
     """Genera una copia de trabajo sin modificar la revisión publicada."""
     if scope != "title" or batch_size < 1:
         raise ValueError("FinBERT requiere alcance title y un lote positivo.")
@@ -1868,18 +2073,199 @@ def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/fi
     with TemporaryDirectory(dir=ctx.output_dir) as temporary:
         staged = Path(temporary) / output.name
         stamp = fingerprint(db_path)
+        source_hash = hash_file(db_path, ctx)
         shutil.copyfile(db_path, staged)
         check_unchanged(db_path, stamp)
         result = _puntuar_copia_finbert(staged, model_name=model_name, scope=scope,
-                                      batch_size=batch_size, forzar=forzar, ctx=ctx)
+                                      batch_size=batch_size, forzar=forzar, ctx=ctx, model_revision=model_revision)
         check_cancelled(ctx)
+        check_unchanged(db_path, stamp)
+        import duckdb
+        with closing(duckdb.connect(str(staged), read_only=True)) as connection:
+            coverage = cobertura_finbert(connection)
+            invalid = connection.execute(
+                "SELECT count(*) FROM sentiment_titles WHERE measurement_id=? AND "
+                "(label NOT IN ('positive','negative','neutral') OR "
+                "p_positive IS NULL OR p_negative IS NULL OR p_neutral IS NULL OR "
+                "NOT isfinite(p_positive) OR NOT isfinite(p_negative) OR NOT isfinite(p_neutral) OR "
+                "p_positive NOT BETWEEN 0 AND 1 OR p_negative NOT BETWEEN 0 AND 1 OR "
+                "p_neutral NOT BETWEEN 0 AND 1 OR abs(p_positive+p_negative+p_neutral-1)>0.00001)",
+                [result["measurement_id"]]).fetchone()[0]
+            if invalid:
+                raise ValueError("La medición contiene probabilidades o etiquetas inválidas.")
+            quality = calidad_medicion_finbert(connection, result["measurement_id"], coverage)
         staged.rename(output)
-    return {**result, "database_path": str(output)}
+    write_json(ctx.output_dir / "sentimiento_manifest.json", {
+        "run_id": ctx.run_id, "status": "complete", "measurement_id": result["measurement_id"],
+        "source": {"path": str(db_path), "sha256": source_hash},
+        "output": {"path": str(output), "sha256": hash_file(output, ctx)},
+        "code_sha256": _hash_archivo(Path(__file__)), "model": model_name,
+        "scope": scope, "device": result.get("device"), "result": result, "coverage": coverage,
+        "probability_sum_tolerance": 0.00001, "quality": quality,
+    })
+    consulta = consultar_sentimiento(output, result["measurement_id"])
+    return {**result, **consulta, "device": result.get("device") or consulta.get("device"),
+            "coverage": coverage, "quality": quality}
+
+
+def asignar_sesiones(db_path: Path, ctx: ExecutionContext) -> dict:
+    """Exporta asignaciones temporales con D05, sin alterar la base fuente."""
+    import duckdb
+    import exchange_calendars as calendars
+    import pandas as pd
+    from bisect import bisect_right
+
+    db_path = db_path.resolve(strict=True)
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    output = ctx.output_dir / "sesiones_noticias.csv"
+    if output.exists():
+        raise FileExistsError(output)
+    stamp = fingerprint(db_path)
+    source_hash = hash_file(db_path, ctx)
+    with closing(duckdb.connect(str(db_path), read_only=True)) as connection:
+        bounds = connection.execute("SELECT min(published_at),max(published_at),count(*) FROM news").fetchone()
+        if not bounds[0] or not bounds[1]:
+            raise ValueError("La base requiere fechas de disponibilidad.")
+        start = pd.Timestamp(bounds[0]).normalize() - pd.Timedelta(days=7)
+        end = pd.Timestamp(bounds[1]).normalize() + pd.Timedelta(days=40)
+        calendar = calendars.get_calendar("XNYS", start=start.date(), end=end.date())
+        schedule = calendar.schedule
+        openings = [pd.Timestamp(value).value for value in schedule["open"]]
+        sessions = [str(value.date()) for value in schedule.index]
+        cursor = connection.execute("SELECT news_id,published_at FROM news ORDER BY news_id")
+        count = 0
+        with TemporaryDirectory(dir=ctx.output_dir) as temporary:
+            staged = Path(temporary) / output.name
+            with staged.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["news_id", "availability_utc", "entry_session", "open_utc", "rule"])
+                while rows := cursor.fetchmany(1000):
+                    for news_id, available in rows:
+                        check_cancelled(ctx)
+                        if available is None:
+                            raise ValueError("Noticia sin disponibilidad temporal.")
+                        instant = pd.Timestamp(available)
+                        index = bisect_right(openings, instant.value)
+                        if index == len(openings):
+                            raise ValueError("Calendario insuficiente para la disponibilidad.")
+                        writer.writerow([news_id, instant.isoformat(), sessions[index],
+                                         pd.Timestamp(openings[index], tz="UTC").isoformat(),
+                                         "first_open_strictly_after"])
+                        count += 1
+                    _informar(ctx, count, bounds[2], f"Calendario NYSE · {count:,}/{bounds[2]:,}")
+            check_unchanged(db_path, stamp)
+            check_cancelled(ctx)
+            staged.rename(output)
+    manifest = {"calendar": "XNYS", "timezone": "America/New_York",
+                "calendar_package_version": calendars.__version__,
+                "rule": "first_open_strictly_after", "rows": count,
+                "source": {"path": str(db_path), "sha256": source_hash},
+                "output": {"path": str(output), "sha256": _hash_archivo(output)}}
+    write_json(ctx.output_dir / "sesiones_manifest.json", manifest)
+    return manifest
+
+
+def listar_mediciones(db_path: Path) -> list[tuple[str, str]]:
+    import duckdb
+    with closing(duckdb.connect(str(Path(db_path).resolve(strict=True)), read_only=True)) as con:
+        return con.execute("SELECT measurement_id,system FROM measurements ORDER BY measurement_id").fetchall()
+
+
+def exportar_sentimiento(db_path: Path, destino: Path, *, measurement_id: str | None = None) -> dict:
+    """Exporta una medición guardada con claves de noticia y empresa."""
+    import duckdb
+    result = consultar_sentimiento(db_path, measurement_id)
+    stamp = fingerprint(db_path)
+    if destino.resolve() == db_path.resolve():
+        raise ValueError("El destino debe ser un CSV distinto de la base.")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    count = 0
+    with TemporaryDirectory(dir=destino.parent) as temporary:
+        staged = Path(temporary) / "resultados.csv"
+        with closing(duckdb.connect(str(db_path.resolve()), read_only=True)) as connection:
+            if result["by_title"]:
+                source = ("FROM sentiment_titles s JOIN news n USING(news_id) "
+                          "LEFT JOIN assignments a ON a.news_id=s.news_id AND a.validity_status='accepted' ")
+            else:
+                source = ("FROM sentiment s JOIN news n USING(news_id) "
+                          "JOIN assignments a ON a.news_id=s.news_id AND a.company_id=s.company_id ")
+            sql = (
+                "SELECT n.news_id,a.company_id,a.ticker_observed,a.ticker_inferred,"
+                "n.title_original,COALESCE(n.title_clean,n.title_original),n.published_date,"
+                "s.measurement_id,s.label,s.p_positive,s.p_negative,s.p_neutral,s.token_count,s.truncated," +
+                ("'scored' AS status,NULL AS reason " if result["by_title"] else "s.status,s.reason ")
+                + source +
+                "WHERE s.measurement_id=?")
+            params = [result["measurement_id"]]
+            if result["by_title"]:
+                sql += (" UNION ALL SELECT n.news_id,a.company_id,a.ticker_observed,a.ticker_inferred,"
+                        "n.title_original,coalesce(n.title_clean,n.title_original),n.published_date,"
+                        "s.measurement_id,s.label,s.p_positive,s.p_negative,s.p_neutral,s.token_count,s.truncated,s.status,s.reason "
+                        "FROM sentiment s JOIN news n USING(news_id) JOIN assignments a ON a.news_id=s.news_id AND a.company_id=s.company_id "
+                        "WHERE s.measurement_id=? AND NOT EXISTS (SELECT 1 FROM sentiment_titles t WHERE t.news_id=s.news_id AND t.measurement_id=s.measurement_id)")
+                params.append(result["measurement_id"])
+            cursor = connection.execute(sql + " ORDER BY 1,2", params)
+            with staged.open("w", encoding="utf-8-sig", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow([column[0] for column in cursor.description])
+                while rows := cursor.fetchmany(1000):
+                    writer.writerows(rows)
+                    count += len(rows)
+        if count != result["export_rows"]:
+            raise ValueError("La exportación no coincide con la medición.")
+        check_unchanged(db_path, stamp)
+        staged.replace(destino)
+    return {"path": str(destino), "rows": count, "sha256": _hash_archivo(destino)}
+
+
+def consultar_sentimiento(db_path: Path, measurement_id: str | None = None) -> dict:
+    """Lee una medición guardada y sus resultados sin ejecutar el modelo."""
+    import duckdb
+    db_path = db_path.resolve(strict=True)
+    with closing(duckdb.connect(str(db_path), read_only=True)) as connection:
+        measurements = connection.execute(
+            "SELECT measurement_id,system,model_revision,rules_json FROM measurements ORDER BY measurement_id").fetchall()
+        if measurement_id is None:
+            if len(measurements) != 1:
+                raise ValueError("Selecciona una base con una única medición o indica measurement_id.")
+            measurement_id = measurements[0][0]
+        selected = next((row for row in measurements if row[0] == measurement_id), None)
+        if selected is None:
+            raise ValueError("No se encontró la medición solicitada.")
+        distribution = dict(connection.execute(
+            "SELECT label,count(*) FROM sentiment WHERE measurement_id=? GROUP BY label ORDER BY label",
+            [measurement_id]).fetchall())
+        # selected = (measurement_id, system, model_revision, rules_json)
+        rules = json.loads(selected[3] or "{}")
+        by_title = rules.get("by_title", False)
+        score_table = "sentiment_titles" if by_title else "sentiment"
+        scope = rules.get("scope", "title")
+        news = connection.execute(f"SELECT count(DISTINCT news_id) FROM {score_table} WHERE measurement_id=?",
+                                  [measurement_id]).fetchone()[0]
+        assignments = sum(distribution.values())
+        export_rows = assignments
+        if by_title:
+            export_rows += connection.execute("""
+                SELECT count(*) FROM sentiment_titles t WHERE measurement_id=? AND NOT EXISTS
+                (SELECT 1 FROM sentiment s WHERE s.news_id=t.news_id AND s.measurement_id=t.measurement_id)
+            """, [measurement_id]).fetchone()[0]
+            distribution = dict(connection.execute(
+                "SELECT label,count(*) FROM sentiment_titles WHERE measurement_id=? GROUP BY 1 ORDER BY 1",
+                [measurement_id]).fetchall())
+        examples = connection.execute(
+            "SELECT n.title_original,s.label,s.p_positive,s.p_negative,s.p_neutral "
+            f"FROM {score_table} s JOIN news n USING(news_id) WHERE s.measurement_id=? "
+            "ORDER BY s.news_id LIMIT 12", [measurement_id]).fetchall()
+    return {"measurement_id": measurement_id, "database_path": str(db_path),
+            "system": selected[1], "model": rules.get("model_name", selected[2]), "scope": scope, "by_title": by_title,
+            "news": news, "assignments": assignments, "export_rows": export_rows,
+            "device": "ejecución guardada", "distribution": distribution, "examples": examples}
 
 
 def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert",  # domain-complex
                                 scope: str = "title", batch_size: int = 32,
-                                forzar: bool = False, ctx: ExecutionContext | None = None) -> dict:
+                                forzar: bool = False, ctx: ExecutionContext | None = None,
+                                model_revision: str | None = None) -> dict:
     """Aplica FinBERT sobre el titular de las noticias publicadas en DuckDB.
 
     Calcula un sentimiento por (news_id, company_id) a partir de las asignaciones
@@ -1892,9 +2278,7 @@ def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert
         from transformers import AutoTokenizer, AutoModelForSequenceClassification
     except ImportError as error:
         raise StageError("E_CONFIG_PENDING",
-                         "Faltan torch/transformers. Instálalos con: "
-                         "uv pip install torch transformers (GPU: uv pip install torch "
-                         "--index-url https://download.pytorch.org/whl/cu128) y vuelve a ejecutar.",
+                         "Faltan las dependencias de FinBERT. Reinicia con uv run software/frontend.py.",
                          Status.BLOCKED) from error
     try:
         import duckdb
@@ -1908,19 +2292,38 @@ def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert
 
     device = 0 if torch.cuda.is_available() else -1
     ctx.emit(f"Cargando FinBERT ({model_name}) en {'GPU' if device >= 0 else 'CPU'}…")
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
-    model = AutoModelForSequenceClassification.from_pretrained(model_name)
+    model = AutoModelForSequenceClassification.from_pretrained(model_name, revision=model_revision)
+    if Path(model_name).is_dir():
+        resolved_revision = sha256(json_bytes([
+            [p.name, hash_file(p, ctx)] for p in sorted(Path(model_name).iterdir()) if p.is_file()]))
+        tokenizer = AutoTokenizer.from_pretrained(model_name)
+    else:
+        resolved_revision = getattr(model.config, "_commit_hash", None)
+        if not resolved_revision:
+            raise ValueError("El modelo no proporciona una revisión inmutable verificable.")
+        tokenizer = AutoTokenizer.from_pretrained(model_name, revision=resolved_revision)
     model.eval()
     if device >= 0:
-        model.to(f"cuda:{device}")
+        try:
+            model.to(f"cuda:{device}")
+        except torch.OutOfMemoryError:
+            model.to("cpu")
+            torch.cuda.empty_cache()
+            device = -1
+            ctx.emit("Memoria GPU insuficiente al cargar: alternativa CPU.")
 
     import hashlib as _hl
     code_sha = _hl.sha256(Path(__file__).read_bytes()).hexdigest()
-    measurement_id = sha256(json_bytes([model_name, scope, code_sha, "finbert_v1"]))
+    measurement_id = sha256(json_bytes([model_name, resolved_revision, scope, code_sha, "finbert_v3"]))
     ctx.emit(f"measurement_id = {measurement_id[:12]}…")
 
     con = duckdb.connect(str(db_path))
     try:
+        con.execute("""CREATE TABLE IF NOT EXISTS sentiment_titles (
+            news_id VARCHAR NOT NULL, measurement_id VARCHAR NOT NULL,
+            label VARCHAR NOT NULL, p_positive DOUBLE NOT NULL, p_negative DOUBLE NOT NULL,
+            p_neutral DOUBLE NOT NULL, token_count BIGINT NOT NULL, truncated BOOLEAN NOT NULL,
+            language_signal VARCHAR NOT NULL, PRIMARY KEY (news_id, measurement_id))""")
         # Idempotencia: si ya existe, no recalcular salvo --forzar.
         exists = con.execute(
             "SELECT count(*) FROM measurements WHERE measurement_id = ?", [measurement_id]).fetchone()[0]
@@ -1933,27 +2336,26 @@ def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert
         # Si forzar, borrar resultados previos de esta medición.
         if exists and forzar:
             con.execute("DELETE FROM sentiment WHERE measurement_id = ?", [measurement_id])
+            con.execute("DELETE FROM sentiment_titles WHERE measurement_id = ?", [measurement_id])
             con.execute("DELETE FROM measurements WHERE measurement_id = ?", [measurement_id])
 
-        # Leer noticias + asignaciones.
-        if scope == "title":
-            sql = ("SELECT n.news_id, COALESCE(n.title_clean, n.title_original) AS texto, "
-                   "a.company_id FROM news n JOIN assignments a ON n.news_id = a.news_id WHERE a.validity_status = 'accepted'")
-        else:
-            sql = ("SELECT n.news_id, COALESCE(n.title_clean, n.title_original) AS texto, "
-                   "a.company_id FROM news n JOIN assignments a ON n.news_id = a.news_id WHERE a.validity_status = 'accepted'")
+        sql = ("SELECT n.news_id, COALESCE(n.title_clean, n.title_original) AS texto, "
+               "a.company_id FROM news n LEFT JOIN assignments a ON n.news_id = a.news_id "
+               "AND a.validity_status = 'accepted' "
+               "WHERE trim(coalesce(n.title_clean, n.title_original, '')) <> ''")
         rows = con.execute(sql).fetchall()
         if not rows:
-            raise ValueError("No hay noticias con asignaciones en la base.")
+            raise ValueError("No hay titulares válidos en la base.")
 
         # Agrupar por news_id para no repetir inferencia.
         por_noticia = {}
         for news_id, texto, company_id in rows:
             por_noticia.setdefault(news_id, {"texto": texto, "companies": []})
-            por_noticia[news_id]["companies"].append(company_id)
+            if company_id is not None:
+                por_noticia[news_id]["companies"].append(company_id)
 
         total = len(por_noticia)
-        ctx.emit(f"Aplicando FinBERT sobre {total:,} noticias ({len(rows):,} asignaciones)…")
+        ctx.emit(f"Aplicando FinBERT sobre {total:,} titulares…")
 
         # FinBERT (ProsusAI) usa id2label con NEGATIVE/NEUTRAL/POSITIVE.
         id2label = getattr(model.config, "id2label", None) or {}
@@ -1962,46 +2364,80 @@ def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert
 
         resultados = {}  # news_id -> (label, p_pos, p_neg, p_neu, token_count, truncated)
         hechas = 0
-        items = list(por_noticia.items())
-        for i in range(0, len(items), batch_size):
+        # Cache por texto realmente puntuado dentro de la revisión del modelo.
+        text_news = {}
+        for nid, info in por_noticia.items():
+            text_news.setdefault(info["texto"].strip(), []).append(nid)
+        items = list(text_news)
+        i, effective_batch, maximum_batch = 0, min(4, batch_size), batch_size
+        adaptations = []
+        while i < len(items):
             check_cancelled(ctx)
-            batch = items[i:i + batch_size]
-            textos = [ (it[1]["texto"] or "").strip() for it in batch ]
+            textos = items[i:i + effective_batch]
             # Tokenizar para contar y detectar truncamiento.
             enc = tokenizer(textos, truncation=True, max_length=512, padding=True,
                             return_tensors="pt", return_length=True)
             # Detectar truncamiento: si algún texto tiene más de 512 tokens.
             enc_full = tokenizer(textos, truncation=False, padding=False)
             full_lens = [len(ids) for ids in enc_full["input_ids"]]
+            if any(length <= tokenizer.num_special_tokens_to_add() for length in full_lens):
+                raise ValueError("Un titular no produce tokens de contenido; no se asigna neutral por defecto.")
             truncated_flags = [fl > 512 for fl in full_lens]
 
-            with torch.no_grad():
-                outputs = model(**{key: value.to(model.device) for key, value in enc.items()
-                                   if key in tokenizer.model_input_names})
-                probs = torch.softmax(outputs.logits, dim=-1).cpu()
+            try:
+                with torch.no_grad():
+                    outputs = model(**{key: value.to(model.device) for key, value in enc.items()
+                                       if key in tokenizer.model_input_names})
+                    probs = torch.softmax(outputs.logits, dim=-1).cpu()
+                    del outputs
+            except torch.OutOfMemoryError:
+                if device < 0:
+                    raise
+                torch.cuda.empty_cache()
+                if effective_batch > 1:
+                    effective_batch = max(1, effective_batch // 2)
+                    maximum_batch = effective_batch
+                    adaptations.append({"action": "reduce_batch", "batch_size": effective_batch})
+                else:
+                    model.to("cpu")
+                    device = -1
+                    adaptations.append({"action": "cpu_fallback", "batch_size": 1})
+                ctx.emit("Memoria insuficiente: " + str(adaptations[-1]))
+                continue
 
-            for j, (news_id, info) in enumerate(batch):
+            for j, text in enumerate(textos):
                 p = probs[j]
                 # Mapear índices a labels según id2label.
-                scores = {id2label.get(idx, str(idx)): float(p[idx]) for idx in range(p.shape[0])}
+                scores = _probabilidades_finbert(p, id2label)
                 p_pos = scores.get("positive", 0.0)
                 p_neg = scores.get("negative", 0.0)
                 p_neu = scores.get("neutral", 0.0)
                 label = max(scores, key=scores.get)
                 tc = min(full_lens[j], 512)
-                resultados[news_id] = (label, p_pos, p_neg, p_neu, tc, truncated_flags[j])
-            hechas += len(batch)
+                for news_id in text_news[text]:
+                    resultados[news_id] = (label, p_pos, p_neg, p_neu, tc, truncated_flags[j])
+                hechas += len(text_news[text])
+            i += len(textos)
+            effective_batch = min(maximum_batch, effective_batch * 2)
             _informar(ctx, hechas, total, f"Sentimiento · {hechas:,}/{total:,} noticias")
 
         # Escribir measurement.
         con.execute("INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?)",
-                    [measurement_id, "finbert", model_name, tokenizer.name_or_path if hasattr(tokenizer, "name_or_path") else model_name,
-                     json.dumps({"scope": scope, "batch_size": batch_size}), code_sha])
+                    [measurement_id, "finbert", resolved_revision, resolved_revision,
+                     json.dumps({"scope": scope, "batch_size": batch_size, "by_title": True,
+                                 "model_name": model_name, "model_revision": resolved_revision,
+                                 "max_length": 512, "truncation": True, "device": "cuda" if device >= 0 else "cpu",
+                                 "adaptations": adaptations, "unique_texts": len(text_news),
+                                 "cache_rule": "exact_stripped_scored_text_model_revision_v1"}), code_sha])
 
         # Escribir sentiment por asignación.
         insertados = 0
         for news_id, info in por_noticia.items():
+            check_cancelled(ctx)
             label, p_pos, p_neg, p_neu, tc, trunc = resultados[news_id]
+            con.execute("INSERT INTO sentiment_titles VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        [news_id, measurement_id, label, p_pos, p_neg, p_neu, tc, trunc,
+                         indicio_idioma_titular(info["texto"])])
             for company_id in info["companies"]:
                 con.execute("""INSERT INTO sentiment
                     (news_id, company_id, measurement_id, label, p_positive, p_negative, p_neutral,
@@ -2017,7 +2453,8 @@ def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert
         ctx.emit(f"Sentimiento aplicado: {insertados:,} filas en sentiment.")
         return {"measurement_id": measurement_id, "status": "applied", "news": total,
                 "assignments": insertados, "model": model_name, "scope": scope,
-                "device": "cuda" if device >= 0 else "cpu"}
+                "model_revision": resolved_revision, "unique_texts": len(text_news),
+                "adaptations": adaptations, "device": "cuda" if device >= 0 else "cpu"}
     finally:
         try:
             con.close()
@@ -2976,7 +3413,7 @@ def parse_calendar_value(value: str, fmt: str, directives: set[str]) -> datetime
         # Quitamos la interpretación ordinal para comprobar la fecha civil por separado.
         for width in range(len(ordinal), 4):
             civil_format = re.sub(
-                r"%%|%j", lambda match: ordinal.zfill(width) if match[0] == "%j" else "%%", fmt,
+                r"%%|%j", lambda match, w=width: ordinal.zfill(w) if match[0] == "%j" else "%%", fmt,
             )
             try:
                 civil_date = datetime.strptime(value, civil_format)
@@ -3336,7 +3773,7 @@ def _flujo_tratamientos_sintetico(root: Path, *, bad_rows=2, bad_dates=0):
     conf = ExecutionContext("conf", root / "conf", Event(), lambda _: None)
     try:
         confirmar_plan(ctx.output_dir / "manifest.json", broken, conf)
-    except ValueError:
+    except (ValueError, StageError):
         pass
     else:
         raise AssertionError("Se aceptó un impacto alterado")
@@ -3345,17 +3782,2908 @@ def _flujo_tratamientos_sintetico(root: Path, *, bad_rows=2, bad_dates=0):
             "normalizacion": normalized.parent, "manifest": ctx.output_dir / "manifest.json"}
 
 
+
+def _copiar_base_trabajo(db_path: Path, ctx: ExecutionContext, suffix: str) -> Path:
+    """Copia una base publicada a un fichero de trabajo sin tocar la original."""
+    db_path = Path(db_path).resolve(strict=True)
+    stamp = fingerprint(db_path)
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    output = ctx.output_dir / (suffix + ".duckdb")
+    if output.exists():
+        raise FileExistsError(output)
+    with TemporaryDirectory(dir=ctx.output_dir) as temporary:
+        staged = Path(temporary) / output.name
+        shutil.copyfile(db_path, staged)
+        check_unchanged(db_path, stamp)
+        check_cancelled(ctx)
+        staged.rename(output)
+    return output
+
+
+def poblar_news_sessions(db_path: Path, csv_path: Path, ctx: ExecutionContext) -> dict:
+    """Carga la asignación temporal (CSV de asignar_sesiones) en news_sessions.
+
+    El CSV producido por asignar_sesiones no incluye company_id: en ese caso se
+    deriva de las asignaciones aceptadas de la base. Una noticia sin vínculo
+    aceptado no entra en la unidad empresa-sesión; la noticia se conserva.
+    """
+    import duckdb
+    db_path = _exigir_copia_trabajo(db_path)
+    csv_path = Path(csv_path).resolve(strict=True)
+    source_hash = hash_file(db_path, ctx)
+    rows = 0
+    sin_vinculo = 0
+    with closing(duckdb.connect(str(db_path))) as connection:
+        por_noticia: dict[str, list[str]] = {}
+        for news_id, company_id in connection.execute(
+                "SELECT news_id, company_id FROM assignments WHERE validity_status='accepted'").fetchall():
+            por_noticia.setdefault(news_id, []).append(company_id)
+        known_news = {row[0] for row in connection.execute("SELECT news_id FROM news").fetchall()}
+        csv_stamp = fingerprint(csv_path)
+        check_cancelled(ctx)
+        connection.execute("BEGIN TRANSACTION")
+        try:
+            connection.execute("DELETE FROM news_sessions WHERE mapping_revision='mapping_v1'")
+            with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
+                reader = csv.DictReader(stream, strict=True)
+                required = {"news_id", "entry_session"}
+                if not required.issubset(reader.fieldnames or ()) or len(set(reader.fieldnames)) != len(reader.fieldnames):
+                    raise ValueError("El CSV requiere cabeceras únicas news_id y entry_session.")
+                batch = []
+                for row in reader:
+                    check_cancelled(ctx)
+                    news_id = (row.get("news_id") or "").strip()
+                    entry = (row.get("entry_session") or "").strip()
+                    if not news_id or not entry or None in row or any(value is None for value in row.values()):
+                        raise ValueError("Fila sin news_id/entry_session o con ancho inválido.")
+                    if news_id not in known_news:
+                        raise ValueError("La asignación temporal referencia una noticia ausente.")
+                    day = date.fromisoformat(entry)
+                    rule = (row.get("rule") or "first_open_strictly_after").strip()
+                    explicit = (row.get("company_id") or "").strip()
+                    accepted = por_noticia.get(news_id, [])
+                    if explicit and explicit not in accepted:
+                        raise ValueError("La empresa explícita no tiene una asignación aceptada para esta noticia.")
+                    companies = [explicit] if explicit else accepted
+                    if not companies:
+                        sin_vinculo += 1
+                        continue
+                    for company_id in companies:
+                        batch.append((news_id, company_id, "mapping_v1", day, rule, "mapped", None))
+                        rows += 1
+                    if len(batch) >= 1000:
+                        connection.executemany("INSERT INTO news_sessions VALUES (?,?,?,?,?,?,?)", batch)
+                        batch.clear()
+                if batch:
+                    connection.executemany("INSERT INTO news_sessions VALUES (?,?,?,?,?,?,?)", batch)
+            check_unchanged(csv_path, csv_stamp)
+            check_cancelled(ctx)
+            connection.execute("COMMIT")
+        except BaseException:
+            connection.execute("ROLLBACK")
+            raise
+    return {"rows": rows, "without_company": sin_vinculo, "source": source_hash}
+
+
+def importar_precios(db_path: Path, csv_path: Path, ctx: ExecutionContext,
+                     price_revision: str = "manual") -> dict:
+    """Importación atómica: precios finitos y positivos, sin elegir duplicados."""
+    import duckdb
+    import math
+    db_path = _exigir_copia_trabajo(db_path)
+    csv_path = Path(csv_path).resolve(strict=True)
+    if not price_revision.strip():
+        raise ValueError("Revisión de precios vacía.")
+    stamp = fingerprint(csv_path)
+    source_sha = hash_file(csv_path, ctx)
+    rows = 0
+    with closing(duckdb.connect(str(db_path))) as connection:
+        check_cancelled(ctx)
+        connection.execute("BEGIN TRANSACTION")
+        try:
+            connection.execute("DELETE FROM prices WHERE price_revision=?", [price_revision])
+            with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
+                reader = csv.DictReader(stream, strict=True)
+                required = {"instrument_id", "session", "close"}
+                if not required.issubset(reader.fieldnames or ()) or len(set(reader.fieldnames)) != len(reader.fieldnames):
+                    raise ValueError("El CSV requiere cabeceras únicas instrument_id, session y close.")
+                batch = []
+                for row in reader:
+                    check_cancelled(ctx)
+                    instrument = (row.get("instrument_id") or "").strip()
+                    session = (row.get("session") or "").strip()
+                    if not instrument or not session or None in row:
+                        raise ValueError("Fila sin instrumento/sesión o con ancho inválido.")
+                    def number(key, current=row):
+                        value = (current.get(key) or "").strip()
+                        if not value:
+                            return None
+                        value = float(value)
+                        if not math.isfinite(value) or value <= 0:
+                            raise ValueError("Los precios deben ser positivos y finitos.")
+                        return value
+                    volume_raw = (row.get("volume") or "").strip()
+                    volume = float(volume_raw) if volume_raw else None
+                    if volume is not None and (not math.isfinite(volume) or volume < 0 or not volume.is_integer()):
+                        raise ValueError("Volumen inválido.")
+                    batch.append((price_revision, instrument, date.fromisoformat(session),
+                                  (row.get("instrument_kind") or "equity").strip(), number("open"), number("close"),
+                                  int(volume) if volume is not None else None,
+                                  (row.get("adjustment_policy") or "unadjusted").strip(),
+                                  (row.get("source_ref") or str(csv_path)).strip()))
+                    rows += 1
+                    if len(batch) >= 1000:
+                        connection.executemany("INSERT INTO prices VALUES (?,?,?,?,?,?,?,?,?)", batch)
+                        batch.clear()
+                if batch:
+                    connection.executemany("INSERT INTO prices VALUES (?,?,?,?,?,?,?,?,?)", batch)
+            check_unchanged(csv_path, stamp)
+            check_cancelled(ctx)
+            connection.execute("COMMIT")
+        except BaseException:
+            connection.execute("ROLLBACK")
+            raise
+    return {"rows": rows, "price_revision": price_revision, "source_sha256": source_sha}
+
+
+def _huella_tabla_cientifica(con, table):
+    """Contenido estable, incluida la estructura, sin cargar la tabla en memoria."""
+    quoted = '"' + table.replace('"', '""') + '"'
+    digest = hashlib.sha256()
+    digest.update(json_bytes(con.execute(f"DESCRIBE {quoted}").fetchall()))
+    cursor = con.execute(f"SELECT * FROM {quoted} ORDER BY ALL")
+    while rows := cursor.fetchmany(2000):
+        for row in rows:
+            digest.update(json_bytes([str(v) if v is not None else None for v in row]))
+            digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def publicar_revision_cientifica(db_path, parent_revision_id, stage, ctx, *, work_root=None):
+    """Publica una hija física; dataset_revision conserva la identidad de origen.
+
+    El commit SQLite es el punto de publicación. Un fallo de notificación posterior
+    no revierte una revisión confirmada; base_duckdb_activa reconstruye su estado.
+    """
+    import duckdb
+    import shutil
+    allowed = {
+        "calendar": {"sessions", "prices", "news_sessions"},
+        "measurement": {"measurements", "sentiment", "sentiment_titles", "annotations", "adjudications", "annotation_batch_items"},
+        "panel": {"sessions", "aggregates", "panel", "scientific_panels", "aggregate_membership", "coverage_evidence"},
+    }
+    if stage not in allowed or not isinstance(parent_revision_id, str) or not parent_revision_id:
+        raise ValueError("Etapa científica o padre inválidos.")
+    root = Path(work_root or DEFAULT_WORK_ROOT).resolve()
+    registry = root / "publicacion.sqlite"
+    if not registry.is_file():
+        raise StageError("E_REVISION_STALE", "No existe registro del padre.", Status.BLOCKED)
+    source = _exigir_copia_trabajo(Path(db_path))
+    registry_con = sqlite3.connect(registry, timeout=0, isolation_level=None)
+    try:
+        registry_con.execute("BEGIN IMMEDIATE")
+    except sqlite3.OperationalError as error:
+        registry_con.close()
+        if getattr(error, "sqlite_errorcode", None) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            raise StageError("E_DATABASE_LOCKED", "Otra publicación mantiene el escritor único.") from None
+        raise
+    target = root / "bases" / uuid4().hex
+    committed = moved = False
+    try:
+        pointer = registry_con.execute("SELECT revision_id FROM pointer WHERE singleton=1").fetchone()
+        if pointer != (parent_revision_id,):
+            raise StageError("E_REVISION_STALE", "El padre dejó de ser la revisión activa.", Status.BLOCKED)
+        parent = base_duckdb_activa(root, ctx=ctx)
+        # Comprueba también revisiones inactivas del registro explícito aislado.
+        if any((Path(row[0]) / "datos.duckdb").resolve() == source for row in registry_con.execute("SELECT path FROM revisions")):
+            raise ValueError("La fuente debe ser una copia de trabajo, no una revisión publicada.")
+        parent_manifest_path = parent.parent / "revision_manifest.json"
+        parent_manifest_sha = _hash_archivo(parent_manifest_path)
+        parent_manifest = json.loads(parent_manifest_path.read_bytes())
+        source_stamp = fingerprint(source)
+        check_cancelled(ctx)
+        with TemporaryDirectory(prefix="scientific-stage-", dir=root) as temporary:
+            staging = Path(temporary) / "revision"
+            staging.mkdir()
+            staged_db = staging / "datos.duckdb"
+            shutil.copyfile(source, staged_db)
+            check_unchanged(source, source_stamp)
+            check_cancelled(ctx)
+            with closing(duckdb.connect(str(parent), read_only=True)) as old, closing(duckdb.connect(str(staged_db), read_only=True)) as new:
+                population = _identidad_poblacion(old)
+                if population != _identidad_poblacion(new):
+                    raise StageError("E_REVISION_STALE", "La copia no preserva la población/identidad de origen del padre.", Status.BLOCKED)
+                parent_tables = {r[0] for r in old.execute("SHOW TABLES").fetchall()}
+                child_tables = {r[0] for r in new.execute("SHOW TABLES").fetchall()}
+                for table in sorted(parent_tables - allowed[stage]):
+                    check_cancelled(ctx)
+                    if table not in child_tables or _huella_tabla_cientifica(old, table) != _huella_tabla_cientifica(new, table):
+                        raise StageError("E_REVISION_STALE", "La copia cambió insumos fuera de su etapa: " + table, Status.BLOCKED)
+                if child_tables - parent_tables - allowed[stage]:
+                    raise StageError("E_INVARIANT", "La copia añade tablas fuera del alcance científico declarado.", Status.BLOCKED)
+                required = {"calendar": "sessions", "measurement": "measurements", "panel": "panel"}[stage]
+                if not new.execute(f"SELECT count(*) FROM {required}").fetchone()[0]:
+                    raise StageError("E_DATA_PENDING", "La etapa no contiene productos científicos.", Status.BLOCKED)
+                counts = {table: new.execute('SELECT count(*) FROM "' + table.replace('"', '""') + '"').fetchone()[0] for table in sorted(child_tables)}
+            source_sha = _hash_archivo(staged_db)
+            manifest = {"schema_version": BASE_SCHEMA_VERSION, "revision_id": target.name, "status": "complete",
+                "parent_revision_id": parent_revision_id, "stage": stage, "run_id": ctx.run_id,
+                "audit_id": parent_manifest["audit_id"], "source_sha256": parent_manifest["source_sha256"],
+                "plan_sha256": parent_manifest["plan_sha256"], "counts": counts,
+                "dataset_revision_policy": "preserved_origin_identity; physical_revision_in_manifest",
+                "inputs": {"working_copy_sha256": source_sha, "parent_manifest_sha256": parent_manifest_sha,
+                           "parent_database_sha256": _hash_archivo(parent), "population_sha256": population},
+                "outputs": [{"name": "datos.duckdb", "sha256": source_sha, "bytes": staged_db.stat().st_size}],
+                "created_at": datetime.now(timezone.utc).isoformat()}
+            digest = write_json(staging / "revision_manifest.json", manifest)
+            check_cancelled(ctx)
+            staging.rename(target)
+            moved = True
+        registry_con.execute("UPDATE revisions SET status='retained' WHERE revision_id=?", [parent_revision_id])
+        registry_con.execute("INSERT INTO revisions VALUES (?,'active',?,?,?,?,?,?)", [target.name, str(target), digest,
+            manifest["created_at"], manifest["audit_id"], manifest["source_sha256"], manifest["plan_sha256"]])
+        registry_con.execute("UPDATE pointer SET revision_id=? WHERE singleton=1", [target.name])
+        check_cancelled(ctx)
+        registry_con.execute("COMMIT")
+        committed = True
+    except BaseException:
+        if not committed:
+            try:
+                registry_con.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            if moved:
+                for name in ("datos.duckdb", "revision_manifest.json"):
+                    (target / name).unlink(missing_ok=True)
+                target.rmdir()
+        raise
+    finally:
+        registry_con.close()
+    # Otro escritor puede activar una descendiente tras liberar el registro.
+    # El resultado de esta operación conserva su propia revisión inmutable.
+    verified = target / "datos.duckdb"
+    if (_hash_archivo(target / "revision_manifest.json") != digest or
+            _hash_archivo(verified) != source_sha):
+        raise ValueError("La revisión científica publicada no coincide con sus huellas.")
+    ctx.emit(f"Revisión científica {target.name[:12]} activada.")
+    return {"status": "complete", "revision_id": target.name, "parent_revision_id": parent_revision_id, "stage": stage,
+        "database_path": str(verified), "manifest_path": str(target / "revision_manifest.json"), "manifest_sha256": digest,
+        "database_sha256": source_sha, "counts": counts}
+
+
+def _verificar_publicacion_cientifica():
+    import duckdb
+    import shutil
+    from unittest.mock import patch
+    with TemporaryDirectory(prefix="tfm-scientific-publication-") as temporary:
+        root = Path(temporary)
+        context = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
+        flow = _flujo_tratamientos_sintetico(root)
+        initial = cargar_datos_validados(flow["manifest"], flow["normalizacion"], context("initial"), work_root=root)
+        assert initial.status == Status.SUCCEEDED, initial.blockers
+        parent_db = base_duckdb_activa(root)
+        parent_id = parent_db.parent.name
+        source = root / "working.duckdb"
+        shutil.copyfile(parent_db, source)
+        with closing(duckdb.connect(str(source))) as con:
+            original_population = _identidad_poblacion(con)
+            con.execute("INSERT INTO sessions VALUES ('XNYS','2020-01-02','2020-01-02T14:30:00Z','2020-01-02T21:00:00Z','fixture')")
+        first = publicar_revision_cientifica(source, parent_id, "calendar", context("calendar"), work_root=root)
+        first_db = Path(first["database_path"])
+        assert first_db == base_duckdb_activa(root) and first_db != parent_db
+        with closing(duckdb.connect(str(first_db), read_only=True)) as con:
+            assert _identidad_poblacion(con) == original_population
+            assert con.execute("SELECT revision_id FROM dataset_revision").fetchone()[0] == parent_id
+        shutil.copyfile(first_db, source)
+        with closing(duckdb.connect(str(source))) as con:
+            con.execute("INSERT INTO measurements VALUES ('m','finbert','fixture','fixture','{}','fixture')")
+        second = publicar_revision_cientifica(source, first["revision_id"], "measurement", context("measurement"), work_root=root)
+        second_db = Path(second["database_path"])
+        assert base_duckdb_activa(root) == second_db
+        try:
+            publicar_revision_cientifica(source, first["revision_id"], "measurement", context("stale"), work_root=root)
+        except StageError as error:
+            assert error.code == "E_REVISION_STALE"
+        else:
+            raise AssertionError("Se publicó desde un padre obsoleto")
+        assert base_duckdb_activa(root) == second_db
+        for published in (parent_db, first_db, second_db):
+            try:
+                publicar_revision_cientifica(published, second["revision_id"], "measurement", context("published"), work_root=root)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Se aceptó una revisión publicada como copia")
+        shutil.copyfile(second_db, source)
+        with closing(duckdb.connect(str(source))) as con:
+            con.execute("UPDATE news SET title_original='Altered population'")
+        try:
+            publicar_revision_cientifica(source, second["revision_id"], "measurement", context("population"), work_root=root)
+        except StageError as error:
+            assert error.code == "E_REVISION_STALE"
+        else:
+            raise AssertionError("Se publicó una población ajena al padre")
+        assert base_duckdb_activa(root) == second_db
+        shutil.copyfile(second_db, source)
+        with closing(sqlite3.connect(root / "publicacion.sqlite", timeout=0, isolation_level=None)) as blocker:
+            blocker.execute("BEGIN IMMEDIATE")
+            try:
+                publicar_revision_cientifica(source, second["revision_id"], "measurement", context("locked"), work_root=root)
+            except StageError as error:
+                assert error.code == "E_DATABASE_LOCKED"
+            else:
+                raise AssertionError("Dos escritores publicaron simultáneamente")
+            blocker.execute("ROLLBACK")
+        before = sorted(p.name for p in (root / "bases").iterdir())
+        cancelled = context("cancel-before")
+        cancelled.cancel_event.set()
+        try:
+            publicar_revision_cientifica(source, second["revision_id"], "measurement", cancelled, work_root=root)
+        except StageError as error:
+            assert error.code == "E_CANCELLED"
+        else:
+            raise AssertionError("Se ignoró cancelación previa")
+        original_write = write_json
+        late = context("cancel-staging")
+        def cancel_manifest(path, value):
+            result = original_write(path, value)
+            if Path(path).name == "revision_manifest.json":
+                late.cancel_event.set()
+            return result
+        with patch(f"{__name__}.write_json", side_effect=cancel_manifest):
+            try:
+                publicar_revision_cientifica(source, second["revision_id"], "measurement", late, work_root=root)
+            except StageError as error:
+                assert error.code == "E_CANCELLED"
+            else:
+                raise AssertionError("Se ignoró cancelación tras staging")
+        assert sorted(p.name for p in (root / "bases").iterdir()) == before
+        assert base_duckdb_activa(root) == second_db
+        # La carpeta ya movida tampoco sobrevive a un rollback precommit.
+        moved_cancel = context("cancel-moved")
+        original_rename = Path.rename
+        def cancel_after_move(path, destination):
+            result = original_rename(path, destination)
+            if Path(destination).parent == root / "bases":
+                moved_cancel.cancel_event.set()
+            return result
+        with patch.object(Path, "rename", cancel_after_move):
+            try:
+                publicar_revision_cientifica(source, second["revision_id"], "measurement", moved_cancel, work_root=root)
+            except StageError as error:
+                assert error.code == "E_CANCELLED"
+            else:
+                raise AssertionError("Se ignoró cancelación entre move y commit")
+        assert sorted(p.name for p in (root / "bases").iterdir()) == before
+        assert base_duckdb_activa(root) == second_db
+        def fail_manifest(path, value):
+            if Path(path).name == "revision_manifest.json":
+                raise OSError("Fallo de manifiesto simulado")
+            return original_write(path, value)
+        with patch(f"{__name__}.write_json", side_effect=fail_manifest):
+            try:
+                publicar_revision_cientifica(source, second["revision_id"], "measurement", context("disk"), work_root=root)
+            except OSError:
+                pass
+            else:
+                raise AssertionError("Se ignoró fallo de escritura")
+        assert base_duckdb_activa(root) == second_db
+        # Tras commit la notificación puede fallar: el registro es la autoridad.
+        postcommit = context("postcommit")
+        def fail_notice(message):
+            if message.startswith("Revisión científica"):
+                raise OSError("Notificación interrumpida tras commit")
+        postcommit = ExecutionContext("postcommit", root / "postcommit", Event(), fail_notice)
+        try:
+            publicar_revision_cientifica(source, second["revision_id"], "measurement", postcommit, work_root=root)
+        except OSError:
+            pass
+        else:
+            raise AssertionError("No se inyectó interrupción postcommit")
+        recovered = base_duckdb_activa(root)
+        assert recovered != second_db and recovered.is_file()
+        with closing(sqlite3.connect(root / "publicacion.sqlite")) as registry:
+            assert registry.execute("SELECT count(*) FROM revisions WHERE status='active'").fetchone()[0] == 1
+            assert registry.execute("SELECT count(*) FROM revisions").fetchone()[0] == 4
+        # La segunda publicación se intercala justo después de liberar el
+        # escritor de la primera, antes de que esta construya su respuesta.
+        shutil.copyfile(recovered, source)
+        original_connect = sqlite3.connect
+        interleaved = []
+        class InterleavedConnection:
+            def __init__(self, connection):
+                self.connection = connection
+
+            def __getattr__(self, name):
+                return getattr(self.connection, name)
+
+            def close(self):
+                self.connection.close()
+                if not interleaved:
+                    interleaved.append(None)
+                    active = base_duckdb_activa(root)
+                    competing_source = root / "competing.duckdb"
+                    shutil.copyfile(active, competing_source)
+                    interleaved[0] = publicar_revision_cientifica(
+                        competing_source, active.parent.name, "measurement",
+                        context("interleaved-second"), work_root=root)
+
+        def connect_interleaved(*args, **kwargs):
+            connection = original_connect(*args, **kwargs)
+            if kwargs.get("isolation_level", "") is None:
+                return InterleavedConnection(connection)
+            return connection
+
+        with patch.object(sqlite3, "connect", side_effect=connect_interleaved):
+            first_result = publicar_revision_cientifica(
+                source, recovered.parent.name, "measurement",
+                context("interleaved-first"), work_root=root)
+        second_result = interleaved[0]
+        assert second_result["parent_revision_id"] == first_result["revision_id"]
+        assert base_duckdb_activa(root) == Path(second_result["database_path"])
+        assert Path(first_result["database_path"]).parent.name == first_result["revision_id"]
+        assert _hash_archivo(Path(first_result["database_path"])) == first_result["database_sha256"]
+    return 0
+
+
+def _config_cientifica(config, decision, required):
+    if (not isinstance(config, dict) or config.get("confirmed") is not True or
+            not isinstance(config.get("decision_revision"), str) or not config["decision_revision"].strip() or
+            config.get("purpose") not in ("synthetic", "study") or any(k not in config for k in required)):
+        raise StageError("E_CONFIG_PENDING", f"{decision}: falta configuración confirmada y versionada.", Status.BLOCKED)
+    return config
+
+
+def leer_config_cientifica(path: Path) -> dict:
+    value = json.loads(Path(path).read_bytes())
+    if not isinstance(value, dict):
+        raise ValueError("La configuración científica debe ser un objeto JSON.")
+    return value
+
+
+def guardar_plantillas_cientificas(output_dir: Path) -> dict:
+    output_dir = Path(output_dir)
+    drafts = {
+        "p09_config.json": {"confirmed": False, "decision_revision": "PROPUESTA-T144-D04-D06-D08", "purpose": "study",
+            "aggregation": "title_mean", "mapping_revision": "mapping_v1", "price_revision": "pendiente_adquisicion",
+            "coverage_revision": None, "coverage_policy": "observed_news_only", "company_ids": [],
+            "start": "2010-01-01", "end": "2019-12-31", "calendar_id": "XNYS",
+            "adjustment_policy": "total_return_adjusted_same_factor_ohlc", "return_kind": "simple"},
+        "p10_config.json": {"confirmed": False, "decision_revision": "PROPUESTA-T144-D10", "purpose": "study",
+            "estimator": "ols", "covariance": "cluster_two_way", "fixed_effects": "company", "controls": ["news_count"],
+            "benchmark": "none", "targets": ["r_1", "r_20", "r_1_20"], "delta_positive": .01, "delta_negative": .01,
+            "alternative": "two_sided", "alpha": .05, "multiplicity": "bonferroni", "reference_distribution": "normal",
+            "panel_decision_revision": "PROPUESTA-T144-D04-D06-D08", "min_clusters": 30, "sample_policy": "common",
+            "increment_policy": "report_extrapolation", "coverage_policy": "observed_news_only", "require_reference": False,
+            "reference_evaluation_ref": None},
+        "p11_config.json": {"confirmed": False, "decision_revision": "PROPUESTA-T144-D11", "purpose": "study",
+            "dictionary_measurement_id": None, "finbert_measurement_id": None, "baseline_features": ["news_count"],
+            "target": "r_1", "lambda_grid": [.01, .1, 1., 10., 100.], "train_end": "2015-12-31",
+            "validation_end": "2017-12-31", "fit_intercept": True, "scale": True, "refit": True, "boundary_policy": "purge_equal"}}
+    if any((output_dir / name).exists() for name in drafts):
+        raise FileExistsError("Ya hay plantillas en el destino; no se sobrescriben decisiones.")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for name, draft in drafts.items():
+        path = output_dir / name
+        write_json(path, draft)
+        paths.append(str(path))
+    return {"status": "draft_unapproved", "paths": paths,
+            "pending": "Aprobación, población histórica, precios auditados e identificadores de medición reales."}
+
+
+def _calendario_xnys(start, end):
+    import exchange_calendars as calendars
+    import pandas as pd
+    calendar = calendars.get_calendar("XNYS", start=start, end=end)
+    rows = []
+    for session, row in calendar.schedule.iterrows():
+        def instant(value):
+            stamp = pd.Timestamp(value)
+            return (stamp.tz_localize("UTC") if stamp.tzinfo is None else stamp.tz_convert("UTC")).to_pydatetime()
+        rows.append((session.date(), instant(row["open"]), instant(row["close"])))
+    return rows, calendars.__version__
+
+
+def importar_cobertura(db_path: Path, csv_path: Path, coverage_revision: str, ctx: ExecutionContext) -> dict:
+    import duckdb
+    if not coverage_revision.strip():
+        raise ValueError("Revisión de cobertura vacía.")
+    db_path = _exigir_copia_trabajo(db_path)
+    csv_path = Path(csv_path).resolve(strict=True)
+    source_stamp = fingerprint(csv_path)
+    source_sha = hash_file(csv_path, ctx)
+    check_unchanged(csv_path, source_stamp)
+    rows = []
+    with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, strict=True)
+        if not {"company_id", "session", "status", "source_ref"}.issubset(reader.fieldnames or ()):
+            raise ValueError("Cobertura requiere company_id, session, status y source_ref.")
+        for row in reader:
+            check_cancelled(ctx)
+            if row["status"] not in ("complete", "gap", "unknown") or not row["source_ref"].strip() or not row["company_id"].strip():
+                raise ValueError("Estado o evidencia de cobertura inválidos.")
+            rows.append((coverage_revision, row["company_id"], date.fromisoformat(row["session"]), row["status"], row["source_ref"]))
+    with closing(duckdb.connect(str(db_path))) as con:
+        con.execute("CREATE TABLE IF NOT EXISTS coverage_evidence (coverage_revision VARCHAR,company_id VARCHAR,session DATE,status VARCHAR,source_ref VARCHAR,PRIMARY KEY(coverage_revision,company_id,session))")
+        con.execute("BEGIN TRANSACTION")
+        try:
+            for row in rows:
+                if not con.execute("SELECT 1 FROM companies WHERE company_id=?", [row[1]]).fetchone():
+                    raise ValueError("Empresa de cobertura ajena a la base.")
+            con.execute("DELETE FROM coverage_evidence WHERE coverage_revision=?", [coverage_revision])
+            if rows:
+                con.executemany("INSERT INTO coverage_evidence VALUES (?,?,?,?,?)", rows)
+            check_cancelled(ctx)
+            check_unchanged(csv_path, source_stamp)
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+    return _guardar_evaluacion(db_path, "cobertura_importada.json", {"status": "complete", "coverage_revision": coverage_revision,
+                               "rows": len(rows), "evidence_csv_sha256": source_sha}, ctx)
+
+
+def _huella_panel(con, mid):
+    digest = hashlib.sha256()
+    for table, ordering in (("aggregates", "company_id,entry_session,aggregate_revision"), ("panel", "company_id,entry_session,panel_revision")):
+        cursor = con.execute(f"SELECT * FROM {table} WHERE measurement_id=? ORDER BY {ordering}", [mid])
+        while rows := cursor.fetchmany(2000):
+            for row in rows:
+                digest.update(json_bytes([str(v) if v is not None else None for v in row]))
+                digest.update(b"\n")
+    exists = con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name='aggregate_membership'").fetchone()[0]
+    digest.update(b"membership_present" if exists else b"membership_absent")
+    if exists:
+        cursor = con.execute("SELECT * FROM aggregate_membership WHERE measurement_id=? ORDER BY company_id,entry_session,news_id,aggregate_revision", [mid])
+        while rows := cursor.fetchmany(2000):
+            for row in rows:
+                digest.update(json_bytes([str(v) if v is not None else None for v in row]))
+                digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def _huella_insumos_panel(con, mid, cfg):
+    digest = hashlib.sha256()
+    digest.update(_identidad_poblacion(con).encode())
+    queries = [("SELECT * FROM measurements WHERE measurement_id=?", [mid]),
+               ("SELECT * FROM sentiment WHERE measurement_id=? ORDER BY news_id,company_id", [mid])]
+    if "start" in cfg and "end" in cfg:
+        queries.append(("SELECT * FROM sessions WHERE calendar_id=? AND session BETWEEN ? AND ? ORDER BY session",
+                        [cfg.get("calendar_id", "XNYS"), date.fromisoformat(cfg["start"]), date.fromisoformat(cfg["end"]) + timedelta(days=90)]))
+    else:
+        queries.append(("SELECT * FROM sessions ORDER BY calendar_id,session", []))
+    if "mapping_revision" in cfg:
+        queries.append(("SELECT * FROM news_sessions WHERE mapping_revision=? ORDER BY company_id,news_id", [cfg["mapping_revision"]]))
+    if "price_revision" in cfg:
+        queries.append(("SELECT * FROM prices WHERE price_revision=? ORDER BY instrument_id,session", [cfg["price_revision"]]))
+    if cfg.get("coverage_revision") is not None:
+        queries.append(("SELECT * FROM coverage_evidence WHERE coverage_revision=? ORDER BY company_id,session", [cfg["coverage_revision"]]))
+    for query, params in queries:
+        cursor = con.execute(query, params)
+        while rows := cursor.fetchmany(2000):
+            for row in rows:
+                digest.update(json_bytes([str(v) if v is not None else None for v in row]))
+                digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def _estado_panel(con, mid):
+    try:
+        row = con.execute("SELECT config_json,data_sha256 FROM scientific_panels WHERE measurement_id=?", [mid]).fetchone()
+    except Exception as error:
+        raise StageError("E_CONFIG_PENDING", "El panel no tiene configuración científica trazable.", Status.BLOCKED) from error
+    if not row or _huella_panel(con, mid) != row[1]:
+        raise StageError("E_INVARIANT", "Panel ausente, duplicado o modificado desde su construcción.", Status.BLOCKED)
+    cfg = json.loads(row[0])
+    if cfg.get("input_sha256") != _huella_insumos_panel(con, mid, cfg):
+        raise StageError("E_REVISION_STALE", "Los insumos del panel cambiaron; hay que reconstruirlo.", Status.BLOCKED)
+    return cfg
+
+
+def construir_panel(db_path: Path, measurement_id: str, ctx: ExecutionContext, *, config: dict | None = None) -> dict:
+    import duckdb
+    import math
+    cfg = _config_cientifica(config, "D04/D06/D08", ("aggregation", "mapping_revision", "price_revision", "coverage_revision",
+        "company_ids", "start", "end", "calendar_id", "adjustment_policy", "return_kind", "coverage_policy"))
+    if (ctx.output_dir / "panel_manifest.json").exists():
+        raise FileExistsError(ctx.output_dir / "panel_manifest.json")
+    if cfg["aggregation"] not in ("title_mean", "pooled_tokens") or cfg["calendar_id"] != "XNYS" or cfg["return_kind"] != "simple":
+        raise ValueError("Agregación/calendario/retorno no soportado explícitamente.")
+    if cfg["coverage_policy"] not in ("require_complete", "observed_news_only"):
+        raise ValueError("Política de cobertura no soportada.")
+    companies = cfg["company_ids"]
+    if not isinstance(companies, list) or not companies or len(set(companies)) != len(companies):
+        raise ValueError("La población debe declarar empresas únicas.")
+    start, end = date.fromisoformat(cfg["start"]), date.fromisoformat(cfg["end"])
+    if start > end:
+        raise ValueError("Periodo de panel invertido.")
+    calendar, calendar_version = _calendario_xnys(start - timedelta(days=31), end + timedelta(days=90))
+    calendar_index = {day: i for i, (day, _, _) in enumerate(calendar)}
+    grid = [day for day, _, _ in calendar if start <= day <= end]
+    if not grid:
+        raise ValueError("La población no contiene sesiones.")
+    previous_open = calendar[calendar_index[grid[0]] - 1][1]
+    final_open = calendar[calendar_index[grid[-1]]][1]
+    db_path = _exigir_copia_trabajo(db_path)
+    cfg = {**cfg, "measurement_id": measurement_id, "calendar_version": calendar_version}
+    coverage_counts, without_price, inserted = {}, 0, 0
+    with closing(duckdb.connect(str(db_path))) as con:
+        meta = con.execute("SELECT system FROM measurements WHERE measurement_id=?", [measurement_id]).fetchone()
+        if not meta:
+            raise ValueError("Medición inexistente.")
+        if cfg["aggregation"] == "pooled_tokens" and meta[0] != "loughran_mcdonald":
+            raise ValueError("La razón agrupada de tokens solo se aplica al diccionario.")
+        for company in companies:
+            if not con.execute("SELECT 1 FROM companies WHERE company_id=?", [company]).fetchone():
+                raise ValueError("Empresa ajena a la base.")
+        mapped = con.execute("""SELECT ns.company_id,ns.entry_session,ns.news_id,s.status,s.p_positive,s.p_negative,
+            s.p_neutral,s.positive_count,s.negative_count,s.token_count,ns.status,n.published_at,n.published_date FROM news_sessions ns
+            JOIN news n ON n.news_id=ns.news_id
+            JOIN assignments a ON ns.news_id=a.news_id AND ns.company_id=a.company_id AND a.validity_status='accepted'
+            LEFT JOIN sentiment s ON s.news_id=ns.news_id AND s.company_id=ns.company_id AND s.measurement_id=?
+            WHERE ns.mapping_revision=? AND (ns.entry_session BETWEEN ? AND ? OR ns.entry_session IS NULL OR ns.status<>'mapped') ORDER BY 1,2,3""",
+            [measurement_id, cfg["mapping_revision"], start, end]).fetchall()
+        groups, seen, unresolved = {}, set(), set()
+        for (company,) in con.execute("""SELECT DISTINCT a.company_id FROM assignments a JOIN news n USING(news_id)
+                WHERE a.validity_status='accepted' AND NOT EXISTS (SELECT 1 FROM news_sessions ns
+                WHERE ns.news_id=a.news_id AND ns.company_id=a.company_id AND ns.mapping_revision=?)
+                AND ((n.published_at>=? AND n.published_at<?) OR (n.published_at IS NULL AND
+                (n.published_date IS NULL OR n.published_date BETWEEN ? AND ?)))""",
+                [cfg["mapping_revision"], previous_open, final_open, previous_open.date(), end]).fetchall():
+            if company in companies:
+                unresolved.add(company)
+        for row in mapped:
+            if row[0] not in companies:
+                continue
+            if row[10] != "mapped" or row[1] is None:
+                if ((row[11] is not None and previous_open <= row[11] < final_open) or
+                        (row[11] is None and (row[12] is None or previous_open.date() <= row[12] <= end))):
+                    unresolved.add(row[0])
+                continue
+            key = row[:3]
+            if key in seen or row[1] not in calendar_index:
+                raise StageError("E_INVARIANT", "Asignación duplicada o sesión ajena al calendario.", Status.BLOCKED)
+            seen.add(key)
+            groups.setdefault(row[:2], []).append(row)
+        evidence = {}
+        if cfg["coverage_revision"] is not None:
+            try:
+                evidence = {(c, day): (status, ref) for c, day, status, ref in con.execute(
+                    "SELECT company_id,session,status,source_ref FROM coverage_evidence WHERE coverage_revision=?", [cfg["coverage_revision"]]).fetchall()}
+            except duckdb.CatalogException as error:
+                raise ValueError("No existe la evidencia de cobertura indicada.") from error
+            if not evidence:
+                raise ValueError("Revisión de cobertura vacía o inexistente.")
+        prices = {}
+        for c, day, op, close, policy in con.execute("SELECT instrument_id,session,open,close,adjustment_policy FROM prices WHERE price_revision=?", [cfg["price_revision"]]).fetchall():
+            if (c, day) in prices:
+                raise StageError("E_INVARIANT", "Precios duplicados.", Status.BLOCKED)
+            prices[(c, day)] = (op, close, policy)
+        con.execute("BEGIN TRANSACTION")
+        try:
+            con.execute("CREATE TABLE IF NOT EXISTS scientific_panels (measurement_id VARCHAR PRIMARY KEY,config_json JSON NOT NULL,data_sha256 VARCHAR NOT NULL)")
+            con.execute("CREATE TABLE IF NOT EXISTS aggregate_membership (aggregate_revision VARCHAR,measurement_id VARCHAR,company_id VARCHAR,entry_session DATE,news_id VARCHAR,PRIMARY KEY(aggregate_revision,measurement_id,company_id,entry_session,news_id))")
+            con.execute("DELETE FROM aggregate_membership WHERE measurement_id=?", [measurement_id])
+            con.execute("DELETE FROM aggregates WHERE measurement_id=?", [measurement_id])
+            con.execute("DELETE FROM panel WHERE measurement_id=?", [measurement_id])
+            for day, op, close in calendar:
+                con.execute("INSERT OR REPLACE INTO sessions VALUES ('XNYS',?,?,?,?)", [day, op, close, calendar_version])
+            cfg["input_sha256"] = _huella_insumos_panel(con, measurement_id, cfg)
+            revision = sha256(json_bytes(cfg))
+            for company in companies:
+                for day in grid:
+                    check_cancelled(ctx)
+                    rows = groups.get((company, day), [])
+                    source_status, ref = evidence.get((company, day), ("unknown", None))
+                    if source_status not in ("complete", "gap", "unknown") or (source_status != "unknown" and not ref):
+                        raise ValueError("Evidencia de cobertura inválida.")
+                    scored = []
+                    for row in rows:
+                        if row[3] in ("ok", "scored"):
+                            if any(v is None or not math.isfinite(v) or not 0 <= v <= 1 for v in row[4:7]) or abs(sum(row[4:7]) - 1) > .00001:
+                                raise StageError("E_INVARIANT", "Puntuación no válida en el agregado.", Status.BLOCKED)
+                            scored.append(row)
+                    status = ("temporal_gap" if company in unresolved else "score_gap" if len(scored) != len(rows)
+                              else "no_news" if not rows and source_status == "complete" else source_status)
+                    eligible = "eligible" if status in ("complete", "no_news") else "incomplete"
+                    if cfg["coverage_policy"] == "observed_news_only" and status == "unknown" and rows and len(scored) == len(rows):
+                        eligible = "eligible_observed"
+                    pos = neg = neu = None
+                    if rows and len(scored) == len(rows) and status != "temporal_gap":
+                        if cfg["aggregation"] == "title_mean":
+                            pos, neg, neu = (sum(r[k] for r in scored) / len(scored) for k in (4, 5, 6))
+                        else:
+                            if any(r[9] is None or r[9] <= 0 or r[7] is None or r[8] is None or r[7] < 0 or r[8] < 0 or r[7] + r[8] > r[9] for r in scored):
+                                raise StageError("E_INVARIANT", "Recuentos léxicos inválidos.", Status.BLOCKED)
+                            denom = sum(r[9] for r in scored)
+                            pos, neg = sum(r[7] for r in scored) / denom, sum(r[8] for r in scored) / denom
+                            neu = 1 - pos - neg
+                    elif status == "no_news":
+                        pos = neg = 0.0
+                    con.execute("INSERT INTO aggregates VALUES (?,?,?,?,?,?,?,?,?,?)", [revision, company, day, measurement_id, pos, neg, neu, len(rows), status, eligible])
+                    for row in rows:
+                        con.execute("INSERT INTO aggregate_membership VALUES (?,?,?,?,?)", [revision, measurement_id, company, day, row[2]])
+                    i = calendar_index[day]
+                    end20 = calendar[i + 19][0]
+                    p0, p20 = prices.get((company, day)), prices.get((company, end20))
+                    def valid(price):
+                        return price and price[2] == cfg["adjustment_policy"] and all(v is not None and math.isfinite(v) and v > 0 for v in price[:2])
+                    r1 = r20 = segment = None
+                    if valid(p0):
+                        r1 = p0[1] / p0[0] - 1
+                        if valid(p20):
+                            r20, segment = p20[1] / p0[0] - 1, p20[1] / p0[1] - 1
+                    else:
+                        without_price += 1
+                    con.execute("INSERT INTO panel VALUES (?,?,?,?,?,?,?,?,?)", [revision, company, day, measurement_id, day, end20, r1, r20, segment])
+                    coverage_counts[status] = coverage_counts.get(status, 0) + 1
+                    inserted += 1
+            con.execute("INSERT OR REPLACE INTO scientific_panels VALUES (?,?,?)", [measurement_id, json.dumps(cfg), _huella_panel(con, measurement_id)])
+            check_cancelled(ctx)
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+    return _guardar_evaluacion(db_path, "panel_manifest.json", {"status": "complete", "rows": inserted,
+        "measurement_id": measurement_id, "aggregate_revision": revision, "config": cfg,
+        "coverage_counts": coverage_counts, "without_entry_price": without_price}, ctx)
+
+
+def contraste_lineal(beta, covariance, weights, *, alternative="two_sided") -> dict:
+    import numpy as np
+    import math
+    b, v, c = np.asarray(beta, dtype=float), np.asarray(covariance, dtype=float), np.asarray(weights, dtype=float)
+    if b.ndim != 1 or c.shape != b.shape or v.shape != (len(b), len(b)) or not all(np.isfinite(x).all() for x in (b, v, c)):
+        raise ValueError("Dimensiones o valores del contraste inválidos.")
+    if not np.allclose(v, v.T) or np.linalg.eigvalsh(v).min() < -1e-10:
+        raise ValueError("La covarianza no es simétrica semidefinida positiva.")
+    estimate, variance = float(c @ b), float(c @ v @ c)
+    if alternative not in ("two_sided", "less", "greater"):
+        raise ValueError("Alternativa de contraste desconocida.")
+    if variance <= 0:
+        return {"status": "blocked", "estimate": estimate, "variance": variance, "se": None, "statistic": None, "p": None}
+    se = math.sqrt(variance)
+    z = estimate / se
+    p = (math.erfc(abs(z) / math.sqrt(2)) if alternative == "two_sided" else
+         .5 * math.erfc((-z if alternative == "less" else z) / math.sqrt(2)))
+    # P(Z<=z) para less y P(Z>=z) para greater; referencia asintótica explícita.
+    return {"status": "complete", "estimate": estimate, "variance": variance, "se": se,
+            "statistic": z, "p": p, "alternative": alternative, "reference_distribution": "normal"}
+
+
+def _estimar_ols(X, y, covariance, groups):
+    import numpy as np
+    X, y = np.asarray(X, dtype=float), np.asarray(y, dtype=float)
+    if X.ndim != 2 or y.shape != (len(X),) or not np.isfinite(X).all() or not np.isfinite(y).all():
+        raise ValueError("Matriz de análisis inválida.")
+    n, k = X.shape
+    beta, _, rank, singular = np.linalg.lstsq(X, y, rcond=None)
+    if rank < k or n <= k:
+        raise StageError("E_MATRIX_SINGULAR", "Matriz sin rango o grados de libertad suficientes.", Status.BLOCKED)
+    inverse_design = np.linalg.pinv(X)
+    inv = inverse_design @ inverse_design.T
+    residuals = y - X @ beta
+    if covariance == "classic":
+        v = inv * float(residuals @ residuals) / (n - k)
+    elif covariance == "hc1":
+        scores = inverse_design * residuals[None, :]
+        v = scores @ scores.T * n / (n - k)
+    elif covariance in ("cluster_company", "cluster_two_way"):
+        if groups is None or len(groups) != n or len(set(groups)) < 2:
+            raise StageError("E_CONFIG_PENDING", "La covarianza agrupada requiere al menos dos empresas.", Status.BLOCKED)
+        def clustered(keys):
+            labels = sorted(set(keys))
+            if len(labels) < 2:
+                raise StageError("E_CONFIG_PENDING", "La covarianza requiere dos grupos por dimensión.", Status.BLOCKED)
+            sums = []
+            for label in labels:
+                mask = np.array([key == label for key in keys])
+                sums.append(inverse_design[:, mask] @ residuals[mask])
+            sums = np.asarray(sums)
+            count = len(sums)
+            return (sums.T @ sums) * count / (count - 1) * (n - 1) / (n - k)
+        if covariance == "cluster_two_way":
+            if any(not isinstance(key, tuple) or len(key) != 2 for key in groups):
+                raise ValueError("La agrupación bidimensional necesita claves empresa/fecha.")
+            v = clustered([g[0] for g in groups]) + clustered([g[1] for g in groups]) - clustered(groups)
+        else:
+            v = clustered(groups)
+    else:
+        raise ValueError("Covarianza no soportada.")
+    return {"beta": beta.tolist(), "covariance": ((v + v.T) / 2).tolist(), "n": n,
+            "rank": int(rank), "dof": n - k, "rss": float(residuals @ residuals),
+            "singular_values": singular.tolist(), "covariance_type": covariance}
+
+
+def _validar_referencia_analisis(con, reference, mid, protocol_revision):
+    if not isinstance(reference, dict) or reference.get("status") != "complete" or reference.get("schema_version") != 1:
+        raise StageError("E_CONFIG_PENDING", "Referencia final incompleta.", Status.BLOCKED)
+    path = Path(reference["path"])
+    if _hash_archivo(path) != reference["sha256"]:
+        raise StageError("E_INVARIANT", "La evaluación de referencia fue alterada.", Status.BLOCKED)
+    report = json.loads(path.read_bytes())
+    if (report.get("run_id") != reference.get("producer_run_id") or report.get("status") != "complete" or
+            report.get("phase") != "evaluation" or report.get("protocol_revision") != protocol_revision or
+            report.get("population_sha256") != _identidad_poblacion(con) or mid not in (report.get("metrics") or {})):
+        raise StageError("E_CONFIG_PENDING", "Evaluación piloto, incompleta o incompatible con la población/medición.", Status.BLOCKED)
+    metadata = con.execute("SELECT * FROM measurements WHERE measurement_id=?", [mid]).fetchone()
+    evaluated = report.get("measurements", {}).get(mid, {})
+    if list(metadata or []) != evaluated.get("metadata"):
+        raise StageError("E_REVISION_STALE", "La medición cambió después de evaluarse.", Status.BLOCKED)
+    predictions = {}
+    for item in report["items"]:
+        key = (item["news_id"], item["company_id"])
+        row = con.execute("SELECT label,status FROM sentiment WHERE measurement_id=? AND news_id=? AND company_id=?", [mid, *key]).fetchone()
+        if not row or row[1] not in ("ok", "scored"):
+            raise StageError("E_REVISION_STALE", "La evaluación ya no tiene las mismas predicciones.", Status.BLOCKED)
+        predictions[key] = row[0]
+    if sha256(json_bytes(sorted(predictions.items()))) != evaluated.get("prediction_sha256"):
+        raise StageError("E_REVISION_STALE", "Las predicciones cambiaron después de evaluarse.", Status.BLOCKED)
+    return reference
+
+
+def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionContext, *, config: dict | None = None) -> dict:
+    import duckdb
+    import math
+    cfg = _config_cientifica(config, "D10", ("estimator", "covariance", "fixed_effects", "controls", "benchmark", "targets",
+        "delta_positive", "delta_negative", "alternative", "alpha", "multiplicity", "reference_distribution", "panel_decision_revision", "min_clusters",
+        "sample_policy", "increment_policy", "coverage_policy"))
+    if cfg["estimator"] != "ols" or cfg["fixed_effects"] not in ("none", "company") or cfg["benchmark"] != "none" or cfg["reference_distribution"] != "normal":
+        raise ValueError("Estimador/efectos/benchmark/distribución no implementados; no se sustituyen silenciosamente.")
+    if cfg["covariance"] not in ("classic", "hc1", "cluster_company", "cluster_two_way") or cfg["multiplicity"] not in ("none", "bonferroni"):
+        raise ValueError("Covarianza o multiplicidad no implementada.")
+    if cfg["sample_policy"] != "common" or cfg["increment_policy"] not in ("report_extrapolation", "require_feasible"):
+        raise ValueError("Se requieren claves comunes y una política explícita para incrementos fuera de soporte.")
+    targets = cfg["targets"]
+    if not isinstance(targets, list) or not targets or len(set(targets)) != len(targets) or not set(targets) <= {"r_1", "r_20", "r_1_20"}:
+        raise ValueError("Horizontes inválidos.")
+    if cfg["controls"] not in ([], ["news_count"]):
+        raise ValueError("Solo se soporta el control explícito news_count; los demás requieren ampliar el contrato.")
+    for key in ("delta_positive", "delta_negative", "alpha"):
+        if not isinstance(cfg[key], (int, float)) or not math.isfinite(cfg[key]) or cfg[key] <= 0:
+            raise ValueError("Incrementos/alpha deben ser positivos y finitos.")
+    if cfg["alpha"] >= 1 or not isinstance(cfg["min_clusters"], int) or cfg["min_clusters"] < 2:
+        raise ValueError("Alpha o mínimo de grupos inválidos.")
+    db_path = Path(db_path).resolve(strict=True)
+    stamp = fingerprint(db_path)
+    result, matrices = {}, {}
+    with closing(duckdb.connect(str(db_path), read_only=True)) as con:
+        panel_cfg = _estado_panel(con, measurement_id)
+        reference = cfg.get("reference_evaluation_ref")
+        if reference is not None:
+            reference = _validar_referencia_analisis(con, reference, measurement_id, cfg.get("reference_protocol_revision"))
+        elif cfg.get("require_reference"):
+            raise StageError("E_CONFIG_PENDING", "Se declaró referencia obligatoria y no se aportó evaluación final.", Status.BLOCKED)
+        if panel_cfg["decision_revision"] != cfg["panel_decision_revision"] or panel_cfg["purpose"] != cfg["purpose"]:
+            raise StageError("E_CONFIG_PENDING", "D10 no corresponde a la configuración/población del panel.", Status.BLOCKED)
+        if panel_cfg.get("coverage_policy") != cfg["coverage_policy"]:
+            raise StageError("E_CONFIG_PENDING", "La política de cobertura no coincide con el panel.", Status.BLOCKED)
+        for target in targets:
+            common_filter = " AND ".join("p." + t + " IS NOT NULL" for t in targets)
+            rows = con.execute(f"""SELECT p.company_id,p.entry_session,a.positive_indicator,a.negative_indicator,a.news_count,p.{target}
+                FROM panel p JOIN aggregates a ON p.company_id=a.company_id AND p.entry_session=a.entry_session
+                AND p.measurement_id=a.measurement_id AND p.panel_revision=a.aggregate_revision
+                WHERE p.measurement_id=? AND a.eligibility_status IN ('eligible','eligible_observed') AND p.{target} IS NOT NULL
+                AND a.positive_indicator IS NOT NULL AND a.negative_indicator IS NOT NULL AND {common_filter} ORDER BY 1,2""", [measurement_id]).fetchall()
+            keys = [(r[0], str(r[1])) for r in rows]
+            if len(set(keys)) != len(keys):
+                raise StageError("E_INVARIANT", "El JOIN duplica claves del panel.", Status.BLOCKED)
+            if not rows:
+                raise StageError("E_DATA_PENDING", "No hay filas elegibles con cobertura y objetivo para " + target, Status.BLOCKED)
+            companies = sorted({r[0] for r in rows})
+            if cfg["covariance"] in ("cluster_company", "cluster_two_way") and len(companies) < cfg["min_clusters"]:
+                raise StageError("E_CONFIG_PENDING", "No hay suficientes grupos según D10.", Status.BLOCKED)
+            if cfg["covariance"] == "cluster_two_way" and len({r[1] for r in rows}) < cfg["min_clusters"]:
+                raise StageError("E_CONFIG_PENDING", "No hay suficientes fechas para agrupación bidimensional.", Status.BLOCKED)
+            names = ["intercept", "positive", "negative"] + cfg["controls"]
+            if cfg["fixed_effects"] == "company":
+                names += ["company:" + c for c in companies[1:]]
+            X, y = [], []
+            for row in rows:
+                values = [1., row[2], row[3]] + ([row[4]] if cfg["controls"] else [])
+                if cfg["fixed_effects"] == "company":
+                    values += [float(row[0] == c) for c in companies[1:]]
+                X.append(values)
+                y.append(row[5])
+            cluster_keys = [(r[0], str(r[1])) for r in rows] if cfg["covariance"] == "cluster_two_way" else [r[0] for r in rows]
+            fit = _estimar_ols(X, y, cfg["covariance"], cluster_keys)
+            weights = [0.] * len(names)
+            weights[names.index("positive")] = cfg["delta_positive"]
+            weights[names.index("negative")] = cfg["delta_negative"]
+            contrast = contraste_lineal(fit["beta"], fit["covariance"], weights, alternative=cfg["alternative"])
+            if contrast["status"] != "complete":
+                raise StageError("E_MATRIX_SINGULAR", "Contraste sin varianza positiva.", Status.BLOCKED)
+            contrast["p_adjusted"] = min(1., contrast["p"] * (len(targets) if cfg["multiplicity"] == "bonferroni" else 1))
+            contrast["reject"] = contrast["p_adjusted"] < cfg["alpha"]
+            support = {"positive_min": min(r[2] for r in rows), "positive_max": max(r[2] for r in rows),
+                       "negative_min": min(r[3] for r in rows), "negative_max": max(r[3] for r in rows)}
+            support["extrapolation"] = (cfg["delta_positive"] > support["positive_max"] - support["positive_min"] or
+                                        cfg["delta_negative"] > support["negative_max"] - support["negative_min"])
+            support["joint_increment_exceeds_simplex_rows"] = sum(r[2] + r[3] + cfg["delta_positive"] + cfg["delta_negative"] > 1 for r in rows)
+            if cfg["increment_policy"] == "require_feasible" and (support["extrapolation"] or support["joint_increment_exceeds_simplex_rows"]):
+                raise StageError("E_CONFIG_PENDING", "Incrementos fuera del soporte factible observado.", Status.BLOCKED)
+            result[target] = {**fit, "coefficient_names": names, "contrast": contrast,
+                              "support_diagnostics": support,
+                              "expected_signs": fit["beta"][1] > 0 and fit["beta"][2] < 0}
+            matrices[target] = {"keys": keys, "coefficient_names": names, "X": X, "y": y}
+    check_unchanged(db_path, stamp)
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    matrix_path = ctx.output_dir / "matriz_analisis.json"
+    if matrix_path.exists():
+        raise FileExistsError(matrix_path)
+    matrix_hash = write_json(matrix_path, matrices)
+    return _guardar_evaluacion(db_path, "analisis_asociaciones.json", {"status": "complete", "measurement_id": measurement_id,
+        "n": {target: data["n"] for target, data in result.items()}, "config": cfg, "results": result,
+        "reference_evaluation_ref": reference,
+        "matrix_ref": {"path": str(matrix_path), "sha256": matrix_hash},
+        "limitations": ["Referencia normal asintótica elegida explícitamente; no garantiza validez con pocos grupos.",
+                        "Asociación observacional; no acredita causalidad."]}, ctx, expected_stamp=stamp)
+
+
+def aplicar_sentimiento_diccionario(db_path: Path, dict_path: Path,
+                                    ctx: ExecutionContext | None = None) -> dict:
+    """Puntua titulares con el diccionario Loughran-McDonald.
+
+    Escala nativa: recuentos de palabras positivas y negativas divididos por
+    el número de palabras del titular; no es una probabilidad de FinBERT ni
+    debe combinarse con ella. La regla de negación queda pendiente de decisión
+    metodológica y no se aplica aquí."""
+    import duckdb
+    db_path = Path(db_path).resolve(strict=True)
+    dict_path = Path(dict_path).resolve(strict=True)
+    dictionary_stamp = fingerprint(dict_path)
+    dictionary_sha = _hash_archivo(dict_path)
+    # Cargar diccionario
+    words_pos = set()
+    words_neg = set()
+    with dict_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, strict=True)
+        fields = [(f or "").strip().lower() for f in reader.fieldnames or []]
+        if (len(set(fields)) != len(fields) or not ({"word", "term"} & set(fields)) or
+                not ("sentiment" in fields or ({"positive", "pos"} & set(fields) and {"negative", "neg"} & set(fields)))):
+            raise ValueError("El diccionario requiere word/term y sentiment o columnas positive/negative.")
+        for raw in reader:
+            if None in raw or any(value is None for value in raw.values()):
+                raise ValueError("Fila de diccionario con ancho inválido.")
+            row = {key.strip().lower(): value for key, value in raw.items()}
+            word = (row.get("word") or row.get("term") or "").strip().lower()
+            if not word:
+                raise ValueError("Palabra vacía en el diccionario.")
+            pos_flag = False
+            neg_flag = False
+            if "sentiment" in fields:
+                val = row["sentiment"].strip().lower()
+                if val not in {"positive", "pos", "1", "negative", "neg", "-1", "neutral", "0"}:
+                    raise ValueError("Polaridad desconocida en el diccionario.")
+                pos_flag = val in {"positive", "pos", "1"}
+                neg_flag = val in {"negative", "neg", "-1"}
+            else:
+                import math
+                def flag(key, alternative, current=row):
+                    value = float((current.get(key, current.get(alternative)) or "0").strip() or "0")
+                    if not math.isfinite(value) or not value.is_integer():
+                        raise ValueError("Indicador léxico no finito o no entero.")
+                    return value > 0
+                pos_flag = flag("positive", "pos")
+                neg_flag = flag("negative", "neg")
+            if pos_flag:
+                words_pos.add(word)
+            if neg_flag:
+                words_neg.add(word)
+    check_unchanged(dict_path, dictionary_stamp)
+    if not words_pos and not words_neg:
+        raise ValueError("El diccionario no contiene palabras de polaridad utilizables.")
+    if words_pos & words_neg:
+        raise ValueError("El diccionario contiene palabras en ambas polaridades.")
+    if ctx is None:
+        ctx = ExecutionContext("dict", Path(gettempdir()) / "tfm_dict", Event(), lambda _: None)
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    output = ctx.output_dir / "diccionario.duckdb"
+    if output.exists():
+        raise FileExistsError(output)
+    stamp = fingerprint(db_path)
+    import hashlib as _h
+    code_sha = _h.sha256(Path(__file__).read_bytes()).hexdigest()
+    measurement_id = sha256(json_bytes(["loughran_mcdonald", code_sha, dictionary_sha, "dict_v2"]))
+    source_hash = hash_file(db_path, ctx)
+    with TemporaryDirectory(dir=ctx.output_dir) as temporary:
+        staged = Path(temporary) / "diccionario.duckdb"
+        shutil.copyfile(db_path, staged)
+        with closing(duckdb.connect(str(staged))) as connection:
+            connection.execute("""CREATE TABLE IF NOT EXISTS sentiment_titles (
+                news_id VARCHAR NOT NULL, measurement_id VARCHAR NOT NULL,
+                label VARCHAR NOT NULL, p_positive DOUBLE NOT NULL, p_negative DOUBLE NOT NULL,
+                p_neutral DOUBLE NOT NULL, token_count BIGINT NOT NULL, truncated BOOLEAN NOT NULL,
+                language_signal VARCHAR NOT NULL, PRIMARY KEY (news_id, measurement_id))""")
+            connection.execute("DELETE FROM sentiment_titles WHERE measurement_id=?", [measurement_id])
+            connection.execute("DELETE FROM sentiment WHERE measurement_id=?", [measurement_id])
+            connection.execute("DELETE FROM measurements WHERE measurement_id=?", [measurement_id])
+            rows = connection.execute(
+                "SELECT news_id, COALESCE(title_clean, title_original) FROM news "
+                "WHERE trim(coalesce(title_clean, title_original, '')) <> ''").fetchall()
+            por_noticia = {}
+            for news_id, title in rows:
+                check_cancelled(ctx)
+                tokens = re.findall(r"[a-z]+(?:'[a-z]+)?", title.lower())
+                n = len(tokens)
+                if not n:
+                    continue
+                pos = sum(1 for t in tokens if t in words_pos)
+                neg = sum(1 for t in tokens if t in words_neg)
+                por_noticia[news_id] = (pos, neg, n, indicio_idioma_titular(title))
+            connection.execute(
+                "INSERT INTO measurements VALUES (?,?,?,?,?,?)",
+                [measurement_id, "loughran_mcdonald", dictionary_sha, "lexical_regex_v1",
+                 json.dumps({"scope": "title", "by_title": True,
+                             "positive_words": len(words_pos), "negative_words": len(words_neg),
+                             "dictionary_sha256": dictionary_sha, "scale": "lexical_frequency",
+                             "label_rule": "positive_if_pos_gt_neg_negative_if_neg_gt_pos_else_neutral",
+                             "negation": "not_applied", "negation_status": "exploratory_pending_D07"}),
+                 code_sha])
+            # Puntuación por titular: ambos sistemas procesan la misma muestra.
+            for news_id, (pos, neg, n, señal) in por_noticia.items():
+                label = "positive" if pos > neg else ("negative" if neg > pos else "neutral")
+                connection.execute("INSERT INTO sentiment_titles VALUES (?,?,?,?,?,?,?,?,?)",
+                                   [news_id, measurement_id, label, pos / n, neg / n,
+                                    (n - pos - neg) / n, n, False, señal])
+            # Insertar por asignacion aceptada + por titular sin vinculo (counts 0)
+            assignments = connection.execute(
+                "SELECT DISTINCT news_id, company_id FROM assignments WHERE validity_status='accepted'").fetchall()
+            inserted = 0
+            unscored = 0
+            for news_id, company_id in assignments:
+                check_cancelled(ctx)
+                if news_id not in por_noticia:
+                    connection.execute("INSERT INTO sentiment VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                                       [news_id, company_id, measurement_id, None, None, None, None,
+                                        None, None, None, "not_scored", False, "title_missing_or_zero_lexical_tokens"])
+                    unscored += 1
+                    continue
+                pos, neg, n, _ = por_noticia[news_id]
+                label = "positive" if pos > neg else ("negative" if neg > pos else "neutral")
+                connection.execute(
+                    "INSERT INTO sentiment VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    [news_id, company_id, measurement_id, label, pos / n, neg / n, (n - pos - neg) / n,
+                     pos, neg, n, "scored", False, None])
+                inserted += 1
+            connection.execute("CHECKPOINT")
+        check_cancelled(ctx)
+        check_unchanged(db_path, stamp)
+        check_unchanged(dict_path, dictionary_stamp)
+        staged.rename(output)
+    check_unchanged(db_path, stamp)
+    result = {"measurement_id": measurement_id, "assignments": inserted, "unscored_assignments": unscored,
+              "scored_titles": len(por_noticia), "positive_words": len(words_pos), "negative_words": len(words_neg),
+              "database_path": str(output)}
+    write_json(ctx.output_dir / "diccionario_manifest.json", {
+        "status": "complete", "run_id": ctx.run_id, "result": result,
+        "source": {"path": str(db_path), "sha256": source_hash},
+        "dictionary": {"path": str(dict_path), "sha256": dictionary_sha},
+        "output": {"path": str(output), "sha256": hash_file(output, ctx)}, "code_sha256": code_sha})
+    return result
+
+
+def _ridge_improvement(reference, text):
+    return {"absolute": reference - text, "relative": (reference - text) / reference if reference else None}
+
+
+def _ridge_fit(x, y, lam, intercept, scale):
+    import numpy as np
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    if x.ndim != 2 or len(y) < 2 or not np.isfinite(x).all() or not np.isfinite(y).all():
+        raise ValueError("Muestra o matriz Ridge inválida/insuficiente.")
+    mean = x.mean(axis=0) if scale else np.zeros(x.shape[1])
+    std = x.std(axis=0) if scale else np.ones(x.shape[1])
+    std[std == 0] = 1
+    z = (x - mean) / std
+    if intercept:
+        z = np.column_stack((np.ones(len(z)), z))
+    if z.shape[1] == 0:
+        raise ValueError("Referencia sin predictores requiere intercepto.")
+    penalty = np.eye(z.shape[1]) * lam
+    if intercept:
+        penalty[0, 0] = 0
+    try:
+        beta = np.linalg.solve(z.T @ z + penalty, z.T @ y)
+    except np.linalg.LinAlgError as error:
+        raise ValueError("Matriz Ridge no resoluble.") from error
+    return {"beta": beta.tolist(), "mean": mean.tolist(), "std": std.tolist(), "fit_intercept": intercept}
+
+
+def _ridge_predict(model, x):
+    import numpy as np
+    z = (np.asarray(x, dtype=float) - np.asarray(model["mean"])) / np.asarray(model["std"])
+    if model["fit_intercept"]:
+        z = np.column_stack((np.ones(len(z)), z))
+    return z @ np.asarray(model["beta"])
+
+
+def _ridge_partition(rows, train_end, validation_end):
+    """La fecha entera se purga si alguna etiqueta alcanza el siguiente conjunto."""
+    groups = [[r for r in rows if r[1] <= train_end],
+              [r for r in rows if train_end < r[1] <= validation_end],
+              [r for r in rows if r[1] > validation_end]]
+    if any(not g for g in groups):
+        raise ValueError("Se requieren tres conjuntos temporales no vacíos.")
+    purged = []
+    for i in (0, 1):
+        boundary = min(r[2] for r in groups[i + 1])
+        bad = {r[1] for r in groups[i] if r[3] >= boundary}
+        purged.append(sorted(str(d) for d in bad))
+        groups[i] = [r for r in groups[i] if r[1] not in bad]
+    if any(not g for g in groups) or len(groups[0]) < 2:
+        raise ValueError("Purga temporal deja muestras insuficientes.")
+    return groups, purged
+
+
+def entrenar_ridge(db_path: Path, measurement_id: str, ctx: ExecutionContext, *, config=None) -> dict:
+    import duckdb
+    import math
+    import numpy as np
+    cfg = _config_cientifica(config, "D11", ("dictionary_measurement_id", "finbert_measurement_id",
+        "baseline_features", "target", "lambda_grid", "train_end", "validation_end", "fit_intercept", "scale", "refit", "boundary_policy"))
+    if cfg["target"] not in ("r_1", "r_20", "r_1_20") or cfg["boundary_policy"] != "purge_equal":
+        raise ValueError("Objetivo o política temporal Ridge no soportado.")
+    if cfg["baseline_features"] not in ([], ["news_count"]) or any(type(cfg[k]) is not bool for k in ("fit_intercept", "scale", "refit")):
+        raise ValueError("Predictores o banderas Ridge inválidos.")
+    grid = cfg["lambda_grid"]
+    if not isinstance(grid, list) or not grid or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 for v in grid):
+        raise ValueError("lambda_grid requiere números positivos finitos.")
+    grid = sorted(set(grid))
+    train_end, val_end = date.fromisoformat(cfg["train_end"]), date.fromisoformat(cfg["validation_end"])
+    if train_end >= val_end:
+        raise ValueError("Cortes Ridge invertidos.")
+    mids = [cfg["dictionary_measurement_id"], cfg["finbert_measurement_id"]]
+    if mids[0] == mids[1] or measurement_id not in mids:
+        raise ValueError("Ridge requiere dos mediciones diferentes y una medición seleccionada compatible.")
+    db_path = Path(db_path).resolve(strict=True)
+    stamp = fingerprint(db_path)
+    with closing(duckdb.connect(str(db_path), read_only=True)) as con:
+        states = [_estado_panel(con, mid) for mid in mids]
+        if any(s["purpose"] != cfg["purpose"] for s in states):
+            raise ValueError("Propósitos de panel y Ridge incompatibles.")
+        comparable = ("mapping_revision", "price_revision", "coverage_revision", "coverage_policy", "calendar_id", "adjustment_policy", "return_kind", "company_ids", "start", "end")
+        if any(states[0].get(k) != states[1].get(k) for k in comparable):
+            raise ValueError("Paneles Ridge proceden de insumos o poblaciones incompatibles.")
+        systems = [con.execute("SELECT system FROM measurements WHERE measurement_id=?", [mid]).fetchone() for mid in mids]
+        if systems != [("loughran_mcdonald",), ("finbert",)]:
+            raise ValueError("Las variantes requieren LM y FinBERT identificados.")
+        data = []
+        end = "end_1" if cfg["target"] == "r_1" else "end_20"
+        for mid in mids:
+            query = f"SELECT p.company_id,p.entry_session,s.open_at,e.close_at,p.{cfg['target']},a.news_count,a.positive_indicator,a.negative_indicator FROM panel p JOIN aggregates a USING(company_id,entry_session,measurement_id) JOIN sessions s ON s.calendar_id='XNYS' AND s.session=p.entry_session JOIN sessions e ON e.calendar_id='XNYS' AND e.session=p.{end} WHERE p.measurement_id=? AND a.eligibility_status IN ('eligible','eligible_observed') ORDER BY p.entry_session,p.company_id"
+            found = con.execute(query, [mid]).fetchall()
+            mapping = {}
+            for row in found:
+                key = (row[0], row[1])
+                if key in mapping:
+                    raise StageError("E_INVARIANT", "Claves Ridge duplicadas.", Status.BLOCKED)
+                if any(v is None for v in row[2:]) or any(not math.isfinite(float(v)) for v in row[4:]):
+                    continue
+                if row[3] < row[2]:
+                    raise ValueError("Etiqueta disponible antes de apertura.")
+                mapping[key] = row
+            data.append(mapping)
+    common = sorted(data[0].keys() & data[1].keys(), key=lambda k: (k[1], k[0]))
+    rows = []
+    for key in common:
+        a, b = data[0][key], data[1][key]
+        if a[2:6] != b[2:6]:
+            raise ValueError("Objetivos, tiempos o referencia distintos entre variantes.")
+        rows.append((*a[:5], a[5], a[6], a[7], b[6], b[7]))
+    groups, purged = _ridge_partition(rows, train_end, val_end)
+    variants = {}
+    for name, indices in (("reference", []), ("reference_lm", [6, 7]), ("reference_finbert", [8, 9])):
+        indices = ([5] if cfg["baseline_features"] else []) + indices
+        def xy(group, feature_indices=tuple(indices)):
+            return np.asarray([[r[i] for i in feature_indices] for r in group], dtype=float).reshape(len(group), len(feature_indices)), np.asarray([r[4] for r in group])
+        xt, yt = xy(groups[0])
+        xv, yv = xy(groups[1])
+        losses = []
+        for lam in grid:
+            check_cancelled(ctx)
+            model = _ridge_fit(xt, yt, lam, cfg["fit_intercept"], cfg["scale"])
+            losses.append({"lambda": lam, "mae": float(np.mean(np.abs(_ridge_predict(model, xv) - yv)))})
+        chosen = min(losses, key=lambda v: (v["mae"], v["lambda"]))["lambda"]
+        selection_model = _ridge_fit(xt, yt, chosen, cfg["fit_intercept"], cfg["scale"])
+        final_x, final_y = xy(groups[0] + groups[1] if cfg["refit"] else groups[0])
+        model = _ridge_fit(final_x, final_y, chosen, cfg["fit_intercept"], cfg["scale"])
+        xx, yy = xy(groups[2])
+        predictions = _ridge_predict(model, xx)
+        variants[name] = {"lambda": chosen, "validation_losses": losses, "selection_model": selection_model,
+            "model": model, "feature_indices": indices, "mae_test": float(np.mean(np.abs(predictions - yy))),
+            "predictions": [{"company_id": r[0], "session": str(r[1]), "actual": float(y), "prediction": float(p)} for r, y, p in zip(groups[2], yy, predictions)]}
+    for name in ("reference_lm", "reference_finbert"):
+        variants[name]["improvement"] = _ridge_improvement(variants["reference"]["mae_test"], variants[name]["mae_test"])
+    result = {"status": "complete", "config": cfg, "panel_configs": states, "numpy_version": np.__version__,
+        "target": cfg["target"], "lambda_tie_break": "smallest", "purged_dates": purged,
+        "feature_available_at": "entry_open", "label_available_at": "target_end_close", "variants": variants,
+        "keys": {name: [{"company_id": r[0], "session": str(r[1]), "feature_available_at": r[2].isoformat(), "label_available_at": r[3].isoformat()} for r in group] for name, group in zip(("train", "validation", "test"), groups)}}
+    return _guardar_evaluacion(db_path, "ridge.json", result, ctx, expected_stamp=stamp)
+
+
+def _verificar_ridge():
+    import numpy as np
+    from datetime import datetime, timezone
+    stamp = lambda day, hour: datetime(2020, 1, day, hour, tzinfo=timezone.utc)
+    rows = [("a", date(2020, 1, d), stamp(d, 14), stamp(d, 21), .01) for d in range(1, 10)]
+    # V21/V31: una empresa cruza la frontera; se purga su fecha completa.
+    rows.append(("b", date(2020, 1, 3), stamp(3, 14), stamp(4, 14), .02))
+    groups, purged = _ridge_partition(rows, date(2020, 1, 3), date(2020, 1, 6))
+    assert purged[0] == ["2020-01-03"] and all(r[1].day != 3 for r in groups[0])
+    # V22: perturbación de test no entra en selección ni escalado.
+    x, y = [[0.], [1.], [2.]], [0., 1., 2.]
+    models = [_ridge_fit(x, y, lam, True, True) for lam in (.1, 1.)]
+    before = [dict(m) for m in models]
+    for model in models:
+        _ridge_predict(model, [[1000000.]])
+    assert models == before and models[0]["mean"] == [1.]
+    assert np.isfinite(_ridge_predict(_ridge_fit([[], []], [1., 3.], 1., True, True), [[]])).all()
+    # V35: mejora absoluta/relativa y denominador cero explícito.
+    assert _ridge_improvement(2., 1.5) == {"absolute": .5, "relative": .25}
+    assert _ridge_improvement(0., 1.)["relative"] is None
+    import duckdb
+    with TemporaryDirectory(prefix="tfm-ridge-") as temporary:
+        root = Path(temporary)
+        db = root / "ridge.duckdb"
+        with closing(duckdb.connect(str(db))) as con:
+            con.execute(BASE_DDL)
+            con.execute("CREATE TABLE scientific_panels (measurement_id VARCHAR,config_json JSON,data_sha256 VARCHAR)")
+            for d in range(1, 10):
+                con.execute("INSERT INTO sessions VALUES ('XNYS',?,?,?,'synthetic')", [date(2020, 1, d), stamp(d, 14), stamp(d, 21)])
+            for mid, system in (("lm", "loughran_mcdonald"), ("fb", "finbert")):
+                con.execute("INSERT INTO measurements VALUES (?,?,'fixture','fixture','{}','fixture')", [mid, system])
+                for d in range(1, 10):
+                    day = date(2020, 1, d)
+                    con.execute("INSERT INTO panel VALUES ('p','a',?,?,?,NULL,?,NULL,NULL)", [day, mid, day, d / 100])
+                    con.execute("INSERT INTO aggregates VALUES ('a','a',?,?,?,?,?,1,'complete','eligible')", [day, mid, d / 10, (10 - d) / 10, 0.])
+                state = {"purpose": "synthetic"}
+                state["input_sha256"] = _huella_insumos_panel(con, mid, state)
+                con.execute("INSERT INTO scientific_panels VALUES (?,?,?)", [mid, json.dumps(state), _huella_panel(con, mid)])
+        cfg = {"confirmed": True, "decision_revision": "fixture-v1", "purpose": "synthetic",
+            "dictionary_measurement_id": "lm", "finbert_measurement_id": "fb", "baseline_features": [],
+            "target": "r_1", "lambda_grid": [.1, 1.], "train_end": "2020-01-03", "validation_end": "2020-01-06",
+            "fit_intercept": True, "scale": True, "refit": True, "boundary_policy": "purge_equal"}
+        context = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
+        first = entrenar_ridge(db, "lm", context("first"), config=cfg)
+        assert set(first["variants"]) == {"reference", "reference_lm", "reference_finbert"}
+        assert len(first["keys"]["test"]) == 3
+        assert first["variants"]["reference"]["lambda"] == .1
+        with closing(duckdb.connect(str(db))) as con:
+            # V22: solo cambia test, tanto objetivos como texto; se actualiza el snapshot.
+            con.execute("UPDATE panel SET r_1=1000 WHERE entry_session>'2020-01-06'")
+            con.execute("UPDATE aggregates SET positive_indicator=1000 WHERE entry_session>'2020-01-06'")
+            for mid in ("lm", "fb"):
+                con.execute("UPDATE scientific_panels SET data_sha256=? WHERE measurement_id=?", [_huella_panel(con, mid), mid])
+        second = entrenar_ridge(db, "lm", context("second"), config=cfg)
+        for name in first["variants"]:
+            for field in ("lambda", "selection_model", "model", "validation_losses"):
+                assert first["variants"][name][field] == second["variants"][name][field]
+        with closing(duckdb.connect(str(db))) as con:
+            con.execute("UPDATE sessions SET close_at=open_at")
+            try:
+                _estado_panel(con, "lm")
+            except StageError as error:
+                assert error.code == "E_REVISION_STALE"
+            else:
+                raise AssertionError("Modificar el calendario no invalidó el panel")
+    return 0
+
+
+
+
+SENTIMENT_LABELS = ("positive", "negative", "neutral")
+
+
+def metricas_sentimiento(reference, predicted) -> dict:
+    """Tres clases fijas; sin observaciones no hay estimación de desempeño."""
+    reference, predicted = list(reference), list(predicted)
+    if len(reference) != len(predicted):
+        raise ValueError("Referencia y predicción deben tener la misma longitud.")
+    matrix = [[0] * 3 for _ in SENTIMENT_LABELS]
+    for actual, prediction in zip(reference, predicted):
+        if actual not in SENTIMENT_LABELS or prediction not in SENTIMENT_LABELS:
+            raise ValueError("Etiqueta de sentimiento inválida.")
+        matrix[SENTIMENT_LABELS.index(actual)][SENTIMENT_LABELS.index(prediction)] += 1
+    support = [sum(row) for row in matrix]
+    f1 = []
+    for i in range(3):
+        denominator = support[i] + sum(row[i] for row in matrix)
+        f1.append(2 * matrix[i][i] / denominator if denominator else 0.0)
+    n = len(reference)
+    return {"labels": list(SENTIMENT_LABELS), "confusion_matrix": matrix,
+            "matrix_axes": "rows_reference_columns_prediction", "n": n,
+            "support": dict(zip(SENTIMENT_LABELS, support)),
+            "f1_by_class": dict(zip(SENTIMENT_LABELS, f1)) if n else None,
+            "macro_f1": sum(f1) / 3 if n else None,
+            "accuracy": sum(matrix[i][i] for i in range(3)) / n if n else None,
+            "zero_division": 0,
+            "absent_reference_classes": [label for label, count in zip(SENTIMENT_LABELS, support) if not count]}
+
+
+def _probabilidades_finbert(values, id2label) -> dict:
+    import math
+    labels = {int(k): str(v).lower() for k, v in id2label.items()}
+    if set(labels) != set(range(3)) or set(labels.values()) != set(SENTIMENT_LABELS) or len(values) != 3:
+        raise ValueError("FinBERT requiere exactamente positive, negative y neutral en id2label.")
+    scores = {labels[i]: float(value) for i, value in enumerate(values)}
+    if any(not math.isfinite(value) or not 0 <= value <= 1 for value in scores.values()) or abs(sum(scores.values()) - 1) > .00001:
+        raise ValueError("Probabilidades FinBERT inválidas.")
+    return scores
+
+
+def _identidad_poblacion(connection) -> str:
+    """Huella de datos/identidad, estable al añadir mediciones o anotaciones."""
+    digest = hashlib.sha256()
+    for query in ("SELECT * FROM dataset_revision ORDER BY revision_id",
+                  "SELECT * FROM news ORDER BY news_id",
+                  "SELECT * FROM assignments ORDER BY news_id, company_id",
+                  "SELECT * FROM companies ORDER BY company_id"):
+        cursor = connection.execute(query)
+        while rows := cursor.fetchmany(2000):
+            for row in rows:
+                digest.update(json_bytes([str(value) if value is not None else None for value in row]))
+                digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def _guardar_evaluacion(db_path: Path, name: str, result: dict, ctx: ExecutionContext, *, expected_stamp=None) -> dict:
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    output = ctx.output_dir / name
+    if output.exists():
+        raise FileExistsError(output)
+    check_cancelled(ctx)
+    stamp = expected_stamp or fingerprint(db_path)
+    check_unchanged(db_path, stamp)
+    result = {**result, "run_id": ctx.run_id, "source": {"path": str(db_path), "sha256": hash_file(db_path, ctx)},
+              "code_sha256": _hash_archivo(Path(__file__))}
+    check_unchanged(db_path, stamp)
+    digest = write_json(output, result)
+    return {**result, "report_path": str(output), "report_sha256": digest}
+
+
+def evaluar_mediciones(db_path: Path, measurement_ids, ctx: ExecutionContext) -> dict:
+    """Diagnóstico sin etiquetas de verdad; el desacuerdo no mide precisión."""
+    import duckdb
+    db_path = Path(db_path).resolve(strict=True)
+    stamp = fingerprint(db_path)
+    results, comparisons = [], []
+    with closing(duckdb.connect(str(db_path), read_only=True)) as con:
+        ids = list(measurement_ids) if measurement_ids is not None else [r[0] for r in con.execute("SELECT measurement_id FROM measurements ORDER BY measurement_id").fetchall()]
+        if not ids or len(set(ids)) != len(ids):
+            raise ValueError("Indica mediciones distintas y existentes.")
+        population = _identidad_poblacion(con)
+        coverage = cobertura_finbert(con)
+        for mid in ids:
+            check_cancelled(ctx)
+            measurement = con.execute("SELECT system,model_revision,tokenizer_revision,rules_json,code_sha256 FROM measurements WHERE measurement_id=?", [mid]).fetchone()
+            if not measurement:
+                raise ValueError("Medición inexistente: " + mid)
+            rules = json.loads(measurement[3] or "{}")
+            total, invalid, orphan, truncated = con.execute("""
+                SELECT count(*), count(*) FILTER (WHERE label NOT IN ('positive','negative','neutral') OR
+                    p_positive IS NULL OR p_negative IS NULL OR p_neutral IS NULL OR
+                    NOT isfinite(p_positive) OR NOT isfinite(p_negative) OR NOT isfinite(p_neutral) OR
+                    p_positive NOT BETWEEN 0 AND 1 OR p_negative NOT BETWEEN 0 AND 1 OR
+                    p_neutral NOT BETWEEN 0 AND 1 OR abs(p_positive+p_negative+p_neutral-1)>.00001 OR token_count<=0),
+                    count(*) FILTER (WHERE news_id NOT IN (SELECT news_id FROM news)),
+                    count(*) FILTER (WHERE truncated)
+                FROM sentiment_titles WHERE measurement_id=?""", [mid]).fetchone()
+            eligible_scored = con.execute("""SELECT count(*) FROM sentiment_titles t JOIN news n USING(news_id)
+                WHERE t.measurement_id=? AND trim(coalesce(n.title_clean,n.title_original,''))<>''""", [mid]).fetchone()[0]
+            labels = dict(con.execute("SELECT label,count(*) FROM sentiment_titles WHERE measurement_id=? GROUP BY label", [mid]).fetchall())
+            language = dict(con.execute("SELECT language_signal,count(*) FROM sentiment_titles WHERE measurement_id=? GROUP BY 1", [mid]).fetchall())
+            projection_errors = con.execute("""SELECT count(*) FROM sentiment s
+                LEFT JOIN sentiment_titles t ON s.news_id=t.news_id AND s.measurement_id=t.measurement_id
+                WHERE s.measurement_id=? AND s.status IN ('ok','scored') AND
+                (t.news_id IS NULL OR s.label IS DISTINCT FROM t.label OR
+                 s.p_positive IS DISTINCT FROM t.p_positive OR s.p_negative IS DISTINCT FROM t.p_negative OR
+                 s.p_neutral IS DISTINCT FROM t.p_neutral OR NOT EXISTS
+                 (SELECT 1 FROM assignments a WHERE a.news_id=s.news_id AND a.company_id=s.company_id AND a.validity_status='accepted'))""", [mid]).fetchone()[0]
+            missing_projection = con.execute("""SELECT count(*) FROM sentiment_titles t JOIN assignments a USING(news_id)
+                WHERE t.measurement_id=? AND a.validity_status='accepted' AND NOT EXISTS
+                (SELECT 1 FROM sentiment s WHERE s.news_id=a.news_id AND s.company_id=a.company_id AND s.measurement_id=t.measurement_id AND s.status IN ('ok','scored'))""", [mid]).fetchone()[0]
+            results.append({"measurement_id": mid, "system": measurement[0], "model_revision": measurement[1],
+                            "tokenizer_revision": measurement[2], "rules": rules, "code_sha256": measurement[4],
+                            "scale": "lexical_frequency" if measurement[0] == "loughran_mcdonald" else "class_probability",
+                            "scored_titles": total, "unscored_eligible_titles": coverage["news_eligible"] - eligible_scored,
+                            "invalid_rows": invalid + orphan, "projection_errors": projection_errors + missing_projection,
+                            "labels": labels, "language_signals": language, "truncated_titles": truncated})
+        for i, left in enumerate(ids):
+            for right in ids[i + 1:]:
+                cells = con.execute("""SELECT l.label,r.label,count(*) FROM sentiment_titles l
+                    JOIN sentiment_titles r ON l.news_id=r.news_id WHERE l.measurement_id=? AND r.measurement_id=?
+                    GROUP BY 1,2 ORDER BY 1,2""", [left, right]).fetchall()
+                common = sum(count for _, _, count in cells)
+                disagreements = sum(count for a, b, count in cells if a != b)
+                comparisons.append({"left": left, "right": right, "common_titles": common,
+                                    "disagreements": disagreements, "disagreement_rate": disagreements / common if common else None,
+                                    "label_cross_counts": [{"left": a, "right": b, "n": n} for a, b, n in cells],
+                                    "interpretation": "agreement_not_accuracy"})
+    check_unchanged(db_path, stamp)
+    return _guardar_evaluacion(db_path, "evaluacion_mediciones.json", {
+        "status": "blocked" if any(r["invalid_rows"] or r["projection_errors"] for r in results) else "complete",
+        "population_sha256": population, "coverage": coverage, "measurements": results, "comparisons": comparisons,
+        "reference_evaluation": "not_measured", "predictive_performance": None,
+        "limitations": ["Sin referencias no se estima macro F1 ni precisión.",
+                        "Los indicios de idioma no son un detector validado.",
+                        "El sentimiento del titular se proyecta a empresas; no es específico de cada empresa."]}, ctx, expected_stamp=stamp)
+
+
+def preparar_anotacion(db_path: Path, protocol_revision: str, phase: str, limit: int,
+                      seed: int, ctx: ExecutionContext) -> ArtifactRef:
+    """Tanda opcional ciega con muestreo hash, sin precios ni predicciones."""
+    import duckdb
+    if not protocol_revision.strip() or phase not in ("pilot", "evaluation") or limit < 1:
+        raise ValueError("Protocolo, fase y tamaño de tanda inválidos.")
+    db_path = _exigir_copia_trabajo(db_path)
+    source_hash = hash_file(db_path, ctx)
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    target = ctx.output_dir / "tanda_anotacion"
+    if target.exists():
+        raise FileExistsError(target)
+    with closing(duckdb.connect(str(db_path))) as con:
+        population = _identidad_poblacion(con)
+        con.execute("""CREATE TABLE IF NOT EXISTS annotation_batch_items (
+            batch_id VARCHAR NOT NULL, item_id VARCHAR NOT NULL, news_id VARCHAR NOT NULL,
+            company_id VARCHAR NOT NULL, phase VARCHAR NOT NULL, protocol_revision VARCHAR NOT NULL,
+            PRIMARY KEY(batch_id,item_id))""")
+        # Orden reproducible en disco; no descargar todos los titulares a RAM.
+        rows = con.execute("""SELECT n.news_id,a.company_id,c.name,coalesce(n.title_clean,n.title_original)
+            FROM news n JOIN assignments a USING(news_id) JOIN companies c USING(company_id)
+            WHERE a.validity_status='accepted' AND trim(coalesce(n.title_clean,n.title_original,''))<>''
+            AND regexp_matches(coalesce(n.title_clean,n.title_original), '[A-Za-z]')
+            AND NOT EXISTS (SELECT 1 FROM annotation_batch_items bi WHERE bi.news_id=n.news_id AND bi.phase<>?)
+            AND NOT EXISTS (SELECT 1 FROM annotations an WHERE an.news_id=n.news_id AND an.is_pilot IS DISTINCT FROM ?)
+            ORDER BY sha256(? || n.news_id || ':' || a.company_id),n.news_id,a.company_id LIMIT ?""", [phase, phase == "pilot", str(seed), limit]).fetchall()
+    if not rows:
+        raise ValueError("No hay ítems elegibles para la tanda.")
+    batch_id = uuid4().hex
+    fields = ["batch_id", "item_id", "news_id", "company_id", "company", "title", "protocol_revision", "label", "comment"]
+    items = [{"item_id": sha256(json_bytes([batch_id, nid, cid])), "news_id": nid, "company_id": cid}
+             for nid, cid, _, _ in rows]
+    with TemporaryDirectory(dir=ctx.output_dir) as temporary:
+        stage = Path(temporary) / "batch"
+        stage.mkdir()
+        template = stage / "plantilla.csv"
+        with template.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields)
+            writer.writeheader()
+            for item, (_, _, company, title) in zip(items, rows):
+                writer.writerow({**item, "batch_id": batch_id, "company": company, "title": title,
+                                 "protocol_revision": protocol_revision, "label": "", "comment": ""})
+        report = {"schema_version": 1, "batch_id": batch_id, "protocol_revision": protocol_revision,
+                  "phase": phase, "population_sha256": population, "items": items,
+                  "sampling": {"method": "hash_bottom_k_assignment_v1", "seed": seed, "requested": limit, "n": len(items)},
+                  "source": {"path": str(db_path), "sha256": source_hash},
+                  "template": {"path": str((target / template.name).resolve()), "sha256": _hash_archivo(template)},
+                  "labels": list(SENTIMENT_LABELS), "producer_run_id": ctx.run_id}
+        digest = write_json(stage / "manifest.json", report)
+        check_cancelled(ctx)
+        # Reserva persistente incluso sin importar etiquetas: un piloto visto
+        # nunca vuelve a la evaluación de esta copia de trabajo.
+        with closing(duckdb.connect(str(db_path))) as con:
+            con.execute("BEGIN TRANSACTION")
+            try:
+                if _identidad_poblacion(con) != population:
+                    raise ValueError("La población cambió al preparar la tanda.")
+                for item in items:
+                    if con.execute("SELECT 1 FROM annotation_batch_items WHERE news_id=? AND phase<>?", [item["news_id"], phase]).fetchone():
+                        raise ValueError("Otro proceso reservó el ítem para una fase distinta.")
+                con.executemany("INSERT INTO annotation_batch_items VALUES (?,?,?,?,?,?)",
+                                [[batch_id, item["item_id"], item["news_id"], item["company_id"], phase, protocol_revision] for item in items])
+                check_cancelled(ctx)
+                stage.rename(target)
+                con.execute("COMMIT")
+            except BaseException:
+                con.execute("ROLLBACK")
+                # Si se interrumpe entre publicación y commit, la tanda no es
+                # importable: _verificar_tanda exige la reserva confirmada.
+                raise
+    return ArtifactRef(target / "manifest.json", digest, 1, ctx.run_id, "complete")
+
+
+def _verificar_tanda(connection, batch_ref: ArtifactRef) -> dict:
+    if batch_ref.status != "complete" or batch_ref.schema_version != 1 or _hash_archivo(batch_ref.path) != batch_ref.sha256:
+        raise ValueError("Tanda incompleta o huella alterada.")
+    batch = json.loads(batch_ref.path.read_bytes())
+    if batch.get("schema_version") != 1 or batch.get("producer_run_id") != batch_ref.producer_run_id:
+        raise ValueError("Procedencia de tanda incompatible.")
+    if batch.get("phase") not in ("pilot", "evaluation") or batch.get("labels") != list(SENTIMENT_LABELS):
+        raise ValueError("Fase o clases de tanda inválidas.")
+    if _identidad_poblacion(connection) != batch["population_sha256"]:
+        raise ValueError("La tanda pertenece a otra revisión o población.")
+    reserved = connection.execute("SELECT item_id,news_id,company_id,phase,protocol_revision FROM annotation_batch_items WHERE batch_id=? ORDER BY item_id", [batch["batch_id"]]).fetchall()
+    expected = sorted((i["item_id"], i["news_id"], i["company_id"], batch["phase"], batch["protocol_revision"]) for i in batch["items"])
+    if reserved != expected or not expected:
+        raise ValueError("La reserva de la tanda es inexistente o incompatible.")
+    template = batch["template"]
+    if _hash_archivo(Path(template["path"])) != template["sha256"]:
+        raise ValueError("La plantilla de la tanda fue alterada.")
+    return batch
+
+
+def abrir_tanda(path: Path) -> ArtifactRef:
+    """Referencia al manifiesto seleccionado; la importación verifica su contenido."""
+    path = Path(path).resolve(strict=True)
+    batch = json.loads(path.read_bytes())
+    return ArtifactRef(path, _hash_archivo(path), batch["schema_version"], batch["producer_run_id"], "complete")
+
+
+def importar_anotaciones(db_path: Path, batch_ref: ArtifactRef, csv_path: Path,
+                        evaluator_id: str, ctx: ExecutionContext) -> dict:
+    """Valida toda la tanda antes de insertar; nunca sobrescribe etiquetas."""
+    import duckdb
+    if not evaluator_id.strip():
+        raise ValueError("Identificador de evaluador vacío.")
+    db_path = _exigir_copia_trabajo(db_path)
+    csv_path = Path(csv_path).resolve(strict=True)
+    stamp = fingerprint(csv_path)
+    digest = hash_file(csv_path, ctx)
+    if (ctx.output_dir / "importacion_referencias.json").exists():
+        raise FileExistsError(ctx.output_dir / "importacion_referencias.json")
+    with closing(duckdb.connect(str(db_path))) as con:
+        batch = _verificar_tanda(con, batch_ref)
+        index = {item["item_id"]: item for item in batch["items"]}
+        seen, values = set(), []
+        with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+            reader = csv.DictReader(stream, strict=True)
+            required = {"batch_id", "item_id", "news_id", "company_id", "protocol_revision", "label"}
+            if not required.issubset(reader.fieldnames or ()) or len(set(reader.fieldnames)) != len(reader.fieldnames):
+                raise ValueError("Cabeceras de anotación inválidas.")
+            for row in reader:
+                check_cancelled(ctx)
+                item = index.get(row["item_id"])
+                if (not item or row["item_id"] in seen or row["batch_id"] != batch["batch_id"] or
+                        row["protocol_revision"] != batch["protocol_revision"] or
+                        any(row[k] != item[k] for k in ("news_id", "company_id")) or None in row):
+                    raise ValueError("Ítem ajeno, repetido o incompatible con la tanda.")
+                seen.add(row["item_id"])
+                label = row["label"].strip()
+                if not label:
+                    continue
+                if label not in SENTIMENT_LABELS:
+                    raise ValueError("Etiqueta de referencia inválida.")
+                values.append([batch["protocol_revision"], batch["batch_id"], item["news_id"], item["company_id"],
+                               evaluator_id, label, batch["phase"] == "pilot", row.get("comment", "")])
+        check_unchanged(csv_path, stamp)
+        con.execute("BEGIN TRANSACTION")
+        try:
+            for value in values:
+                existing = con.execute("SELECT 1 FROM annotations WHERE protocol_revision=? AND round_id=? AND news_id=? AND company_id=? AND evaluator_id=?", value[:5]).fetchone()
+                if existing:
+                    raise ValueError("Ya existe una anotación de ese evaluador para el ítem.")
+            check_cancelled(ctx)
+            if values:
+                con.executemany("INSERT INTO annotations VALUES (?,?,?,?,?,?,?,?)", values)
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+    return _guardar_evaluacion(db_path, "importacion_referencias.json", {
+        "status": "complete", "batch_id": batch["batch_id"], "imported": len(values),
+        "omitted": len(index) - len(values), "evaluator_id": evaluator_id, "input_sha256": digest,
+        "input_path": str(csv_path), "batch_ref": {**asdict(batch_ref), "path": str(batch_ref.path)},
+        "population_sha256": batch["population_sha256"], "phase": batch["phase"]}, ctx)
+
+
+def evaluar_anotaciones(db_path: Path, batch_ref: ArtifactRef, evaluators,
+                       measurement_ids, ctx: ExecutionContext) -> dict:
+    """Evaluación opcional contra referencias; nunca sustituye por predicciones."""
+    import duckdb
+    if len(evaluators) != 2 or len(set(evaluators)) != 2 or any(not e.strip() for e in evaluators):
+        raise ValueError("Se requieren dos evaluadores distintos explícitos.")
+    ids = list(measurement_ids)
+    if not ids or len(set(ids)) != len(ids):
+        raise ValueError("Indica mediciones distintas.")
+    db_path = Path(db_path).resolve(strict=True)
+    stamp = fingerprint(db_path)
+    blockers, original_a, original_b, truth = [], [], [], {}
+    integrity = evaluar_mediciones(db_path, ids, replace(ctx, output_dir=ctx.output_dir / "integridad"))
+    if integrity["status"] != "complete":
+        blockers.append("La integridad de las mediciones o sus proyecciones es inválida.")
+    measurements, annotation_rows, adjudication_rows = {}, [], []
+    with closing(duckdb.connect(str(db_path), read_only=True)) as con:
+        batch = _verificar_tanda(con, batch_ref)
+        if batch["phase"] != "evaluation":
+            blockers.append("La tanda es piloto.")
+        for item in batch["items"]:
+            check_cancelled(ctx)
+            key = (item["news_id"], item["company_id"])
+            rows = con.execute("SELECT evaluator_id,label,is_pilot,comment FROM annotations WHERE protocol_revision=? AND round_id=? AND news_id=? AND company_id=? ORDER BY evaluator_id",
+                               [batch["protocol_revision"], batch["batch_id"], *key]).fetchall()
+            annotations = {r[0]: r[1] for r in rows if r[0] in evaluators and not r[2] and r[1] in SENTIMENT_LABELS}
+            annotation_rows.append([*key, rows])
+            if any(e not in annotations for e in evaluators):
+                blockers.append("Faltan dos etiquetas válidas en " + item["item_id"])
+                continue
+            a, b = (annotations[e] for e in evaluators)
+            original_a.append(a)
+            original_b.append(b)
+            adjudication = con.execute("SELECT final_label,reason FROM adjudications WHERE protocol_revision=? AND round_id=? AND news_id=? AND company_id=?",
+                                       [batch["protocol_revision"], batch["batch_id"], *key]).fetchone()
+            adjudication_rows.append([*key, adjudication])
+            if adjudication:
+                if adjudication[0] not in SENTIMENT_LABELS or not (adjudication[1] or "").strip():
+                    blockers.append("Adjudicación inválida en " + item["item_id"])
+                    continue
+                truth[key] = adjudication[0]
+            elif a == b:
+                truth[key] = a
+            else:
+                blockers.append("Desacuerdo sin adjudicar en " + item["item_id"])
+        for mid in ids:
+            meta = con.execute("SELECT * FROM measurements WHERE measurement_id=?", [mid]).fetchone()
+            if meta is None:
+                raise ValueError("Medición inexistente: " + mid)
+            predictions = {}
+            for item in batch["items"]:
+                key = (item["news_id"], item["company_id"])
+                row = con.execute("SELECT label,status FROM sentiment WHERE measurement_id=? AND news_id=? AND company_id=?", [mid, *key]).fetchone()
+                if not row or row[0] not in SENTIMENT_LABELS or row[1] not in ("ok", "scored"):
+                    blockers.append("Predicción ausente o inválida para " + mid + ":" + item["item_id"])
+                else:
+                    predictions[key] = row[0]
+            measurements[mid] = {"metadata": meta, "predictions": predictions}
+    metrics = None
+    if not blockers:
+        keys = [(item["news_id"], item["company_id"]) for item in batch["items"]]
+        metrics = {mid: metricas_sentimiento([truth[k] for k in keys], [data["predictions"][k] for k in keys])
+                   for mid, data in measurements.items()}
+    agreement = metricas_sentimiento(original_a, original_b)
+    check_unchanged(db_path, stamp)
+    return _guardar_evaluacion(db_path, "evaluacion_referencia.json", {
+        "status": "blocked" if blockers else "complete", "blockers": blockers, "metrics": metrics,
+        "integrity_report": {"path": integrity["report_path"], "sha256": integrity["report_sha256"]},
+        "batch_ref": {**asdict(batch_ref), "path": str(batch_ref.path)}, "phase": batch["phase"],
+        "population_sha256": batch["population_sha256"], "protocol_revision": batch["protocol_revision"],
+        "evaluators": list(evaluators), "items": batch["items"],
+        "agreement": {"measure": "observed_agreement", "observed": agreement["accuracy"],
+                      "n": len(original_a), "matrix": agreement["confusion_matrix"]},
+        "annotation_sha256": sha256(json_bytes(annotation_rows)), "adjudication_sha256": sha256(json_bytes(adjudication_rows)),
+        "measurements": {mid: {"metadata": data["metadata"], "prediction_sha256": sha256(json_bytes(sorted(data["predictions"].items())))}
+                         for mid, data in measurements.items()},
+        "missing_policy": "block_all_final_metrics", "unit": "news_company_assignment",
+        "limitations": ["Muestreo por asignación: no acredita representatividad por clase/fuente/periodo.",
+                        "Pocos ítems o clases sin soporte limitan precisión."]}, ctx)
+
+
+def registrar_anotacion(db_path: Path, protocol_revision: str, round_id: str,
+                        news_id: str, company_id: str, evaluator_id: str,
+                        label: str, ctx: ExecutionContext) -> dict:
+    import duckdb
+    db_path = _exigir_copia_trabajo(db_path)
+    with closing(duckdb.connect(str(db_path))) as connection:
+        _validar_referencia_manual(connection, protocol_revision, round_id, news_id, company_id, label)
+        if not evaluator_id.strip():
+            raise ValueError("Evaluador vacío.")
+        check_cancelled(ctx)
+        connection.execute(
+            "INSERT INTO annotations VALUES (?,?,?,?,?,?,?,?)",
+            [protocol_revision, round_id, news_id, company_id, evaluator_id, label,
+             False, None])
+        connection.execute("CHECKPOINT")
+    return {"status": "registered"}
+
+
+def _validar_referencia_manual(connection, protocol_revision, round_id, news_id, company_id, label):
+    if not protocol_revision.strip() or not round_id.strip() or label not in SENTIMENT_LABELS:
+        raise ValueError("Protocolo, ronda o etiqueta de referencia inválidos.")
+    if not connection.execute("SELECT 1 FROM assignments a JOIN news n USING(news_id) WHERE a.news_id=? AND a.company_id=? AND a.validity_status='accepted' AND trim(coalesce(n.title_clean,n.title_original,''))<>''", [news_id, company_id]).fetchone():
+        raise ValueError("La referencia no corresponde a una asignación aceptada con titular.")
+
+
+def _exigir_copia_trabajo(db_path: Path) -> Path:
+    """Rechaza escribir directamente sobre la revisión DuckDB publicada.
+
+    Las etapas científicas trabajan siempre sobre una copia (T122). El registro
+    SQLite se consulta sin verificar la huella para que una base ya corrupta no
+    pueda eludir la protección.
+    """
+    db_path = Path(db_path).resolve(strict=True)
+    registries = {DEFAULT_WORK_ROOT.resolve() / "publicacion.sqlite",
+                  db_path.parent.parent.parent / "publicacion.sqlite"}
+    for registry in registries:
+        if not registry.is_file():
+            continue
+        try:
+            with closing(sqlite3.connect(registry.as_uri() + "?mode=ro", uri=True)) as connection:
+                paths = connection.execute("SELECT path FROM revisions").fetchall()
+        except sqlite3.Error as error:
+            raise ValueError("No se pudo comprobar la inmutabilidad de la base publicada.") from error
+        if any((Path(row[0]) / "datos.duckdb").resolve() == db_path for row in paths):
+            raise ValueError("La revisión publicada es inmutable: ejecuta la etapa sobre una copia de trabajo.")
+    return db_path
+
+
+def adjudicar(db_path: Path, protocol_revision: str, round_id: str,
+              news_id: str, company_id: str, final_label: str, reason: str,
+              ctx: ExecutionContext) -> dict:
+    import duckdb
+    db_path = _exigir_copia_trabajo(db_path)
+    with closing(duckdb.connect(str(db_path))) as connection:
+        _validar_referencia_manual(connection, protocol_revision, round_id, news_id, company_id, final_label)
+        if not reason.strip():
+            raise ValueError("La adjudicación requiere un motivo.")
+        check_cancelled(ctx)
+        connection.execute(
+            "INSERT INTO adjudications VALUES (?,?,?,?,?,?)",
+            [protocol_revision, round_id, news_id, company_id, final_label, reason])
+        connection.execute("CHECKPOINT")
+    return {"status": "adjudicated"}
+
+
+def _verificar_aceptacion_datos() -> dict:
+    """Evidencia P12 con CSV sintéticos; las coberturas incompletas son explícitas."""
+    from dataclasses import replace
+    from unittest.mock import patch
+
+    evidence = {}
+    def record(case, detail, complete=True):
+        evidence[case] = {"status": "passed" if complete else "partial", "detail": detail}
+
+    with TemporaryDirectory(prefix="tfm-p12-datos-") as temporary:
+        root = Path(temporary)
+        spec = CsvSpec("utf-8-sig", ";", '"', None, True, True, {})
+        config = AuditConfig(spec, csv_confirmed=True, date_formats=("%Y-%m-%d %H:%M:%S",))
+        def audit(name, payload, settings=config):
+            source = root / (name + ".csv")
+            source.write_bytes(payload)
+            ctx = ExecutionContext(name, root / name, Event(), lambda _: None)
+            result = auditar_noticias(source, ctx.output_dir, 42, config=settings, ctx=ctx)
+            files = {ref.path.name: ref for ref in result.artifacts}
+            report = json.loads(files["informe_auditoria.json"].path.read_bytes()) if files else None
+            return result, report, files
+
+        payload = (b"title;ticker;date\n;NA;not-a-date\n ;0007;2020-01-02 12:00:00\n"
+                   b"third;A;2020-01-02 12:00:00\nfourth;A;2020-01-03 12:00:00\nfifth;A;2020-01-04 12:00:00\n"
+                   b"sixth;A;2020-01-05 12:00:00\nseventh;A;2020-01-06 12:00:00")
+        result, report, files = audit("seven", payload)
+        assert result.status == Status.SUCCEEDED
+        assert report["counts"]["records_parsed"] == 7
+        assert report["issues"]["TITLE_MISSING"]["numerator"] == 2
+        assert report["issues"]["DATE_INVALID"]["numerator"] == 1
+        assert report["counts"]["records_rejected"] == 0
+        with closing(sqlite3.connect(files["audit.sqlite"].path)) as db:
+            assert db.execute("SELECT count(DISTINCT source_row_id),count(*) FROM issues WHERE code IN ('TITLE_MISSING','DATE_INVALID')").fetchone() == (2, 3)
+        record("V01", "Siete parsed/cero rechazadas; dos TITLE_MISSING y una DATE_INVALID en dos filas: tres incidencias de esos códigos.")
+
+        duplicate = ("title;ticker;source\n" + "".join(f"headline{i};A;wire\n" for i in range(1, 7))
+                     + "headline1;A;wire").encode()
+        snapshots = []
+        for size in (2, 3, 10):
+            result, report, products = audit(f"duplicate-{size}", duplicate, replace(config, batch_size=size))
+            assert result.status == Status.SUCCEEDED and report["counts"]["records_parsed"] == 7
+            assert report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"] == 1
+            with closing(sqlite3.connect(products["audit.sqlite"].path)) as db:
+                rows = db.execute("SELECT ordinal,representative,fields FROM audit_rows ORDER BY ordinal").fetchall()
+            assert rows[-1][1] == 1 and all(row[1] is None for row in rows[:-1])
+            snapshots.append((rows, report["breakdowns"], products["muestra_aleatoria.csv"].path.read_bytes(),
+                              products["muestra_incidencias.csv"].path.read_bytes()))
+        assert snapshots[0] == snapshots[1] == snapshots[2]
+        record("V02", "Siete filas/una duplicada; representante 1, grupos y ambas muestras idénticos con lotes 2,3,10.")
+
+        source = root / "quoted.csv"
+        source.write_bytes(b'title;ticker\n"Comma, and ""quote""\nsecond line";0007\nlast;NA')
+        ctx = ExecutionContext("reader", root / "reader", Event(), lambda _: None)
+        rows = list(iter_csv_records(source, spec, ctx))
+        assert rows == [CsvRecord(1, 2, 3, ('Comma, and "quote"\nsecond line', "0007"), 2),
+                        CsvRecord(2, 4, 4, ("last", "NA"), 2)]
+        record("V03", "Coma, comillas escapadas y salto incrustado conservados en un registro; líneas físicas exactas.")
+        _, report, _ = audit("extra", b"title;ticker\na;A\nb;B;extra\nc;C")
+        assert {key: report["counts"][key] for key in ("records_delimited", "records_parsed", "records_rejected")} == {
+            "records_delimited": 3, "records_parsed": 2, "records_rejected": 1}
+        assert report["issues"]["COLUMN_COUNT_INVALID"]["numerator"] == 1
+        record("V04", "Campo extra: tres delimitadas, dos interpretadas, un rechazo COLUMN_COUNT_INVALID.")
+        result, report, _ = audit("unclosed", b'title;ticker\na;A\n"open;B')
+        assert result.status == Status.FAILED and not report["audit_complete"] and report["input_state"] == "incomplete"
+        assert report["counts"]["records_parsed"] == 1
+        blocked = cargar_datos_validados(root / "unclosed" / "manifest.json", root / "no-normalization",
+                                        ExecutionContext("unclosed-load", root / "unclosed-load", Event(), lambda _: None), work_root=root / "publication")
+        assert blocked.status == Status.FAILED and "auditoría completa" in blocked.blockers[0]
+        assert not (root / "publication" / "publicacion.sqlite").exists()
+        record("V05", "Comillas abiertas: informe incomplete, tramo desconocido y carga rechazada por auditoría no completa, sin publicación.")
+
+        _, report, _ = audit("missing", b"title;ticker;date\n;NA;2020-01-01 00:00:00\nvalid;0007;2020-01-02 12:00:00")
+        assert report["missingness"]["ticker"]["numerator"] == 0
+        assert report["issues"]["TITLE_MISSING"]["numerator"] == 1
+        assert report["issues"]["TIME_MIDNIGHT_ZONE_UNKNOWN"]["numerator"] == 1
+        record("V06", "NA literal no ausente; titular vacío y medianoche sin zona producen incidencias separadas.")
+
+        original_sha = sha256
+        def collide(data):
+            return "c" * 64 if data.startswith(b"[") else original_sha(data)
+        with patch(f"{__name__}.sha256", side_effect=collide):
+            _, report, products = audit("collision", b"title;ticker\nfirst;A\nsecond;B\nfirst;A")
+        with closing(sqlite3.connect(products["audit.sqlite"].path)) as db:
+            rows = db.execute("SELECT content_hash,representative FROM audit_rows ORDER BY ordinal").fetchall()
+        assert len({row[0] for row in rows}) == 1 and [row[1] for row in rows] == [None, None, 1]
+        assert report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"] == 1
+        record("V26", "Colisión de hash forzada: campos distintos no se consolidan; repetición exacta apunta a ordinal 1.")
+
+        _, report, products = audit("plan", b"title;ticker\nfirst;A")
+        reference = products["informe_auditoria.json"]
+        borrador_auditoria(reference, report, {})
+        plan_path = reference.path.parent.parent / "borrador_tratamientos.json"
+        plan = json.loads(plan_path.read_bytes())
+        assert plan["plan_sha256"] == sha256(json_bytes({k: v for k, v in plan.items() if k != "plan_sha256"}))
+        assert sha256(plan_path.read_bytes()) != plan["plan_sha256"]
+        assert borrador_auditoria(reference, report) == {}
+        plan["plan_id"] = "tampered"
+        write_json(plan_path, plan)
+        try:
+            borrador_auditoria(reference, report)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Un plan manipulado conservó validez")
+        record("V32", "Huella del payload sin plan_sha256 verificada; distinta de huella del fichero; manipulación rechazada.")
+
+        for name, data, state in (("empty", b"", "empty_file"), ("header", b"title;ticker\n", "header_only"),
+                                  ("rejected", b"title;ticker\nshort", "no_parsed_rows")):
+            _, report, _ = audit(name, data)
+            assert report["input_state"] == state and report["counts"]["records_parsed"] == 0
+            assert all(item["ratio"] is None for item in report["missingness"].values())
+            assert all(item["ratio"] is None for item in report["issues"].values() if item["denominator"] == 0)
+        record("V45", "Vacío/cabecera/ninguna interpretada: denominadores cero dan null; no se ejercita exclusión analítica total.", False)
+
+        source.write_bytes(b'\xef\xbb\xbftitle;ticker\nnews;NA')
+        assert list(iter_csv_records(source, spec, ctx))[0].fields == ("news", "NA")
+        for data, mapping in ((b"title;title\na;b", {}), (b"title;\na;b", {}),
+                              (b"a;b\nx;y", {"a": "title", "b": "title"})):
+            source.write_bytes(data)
+            try:
+                list(iter_csv_records(source, replace(spec, column_map=mapping), ctx))
+            except (StageError, ValueError):
+                pass
+            else:
+                raise AssertionError("Se aceptó cabecera vacía/duplicada o colisión de mapeo")
+        record("V46", "BOM UTF-8 aceptado; cabeceras duplicadas/vacías y colisión canónica de mapeo rechazadas.")
+        _, report, products = audit("widths", b'title;ticker\n"first\nline";A\nshort\nlong;B;extra\nlast;C')
+        assert report["counts"]["records_delimited"] == 4 and report["counts"]["records_parsed"] == 2
+        assert report["counts"]["records_rejected"] == 2
+        with closing(sqlite3.connect(products["audit.sqlite"].path)) as db:
+            assert db.execute("SELECT ordinal,line_start,line_end,parsed FROM audit_rows ORDER BY ordinal").fetchall() == [
+                (1, 2, 3, 1), (2, 4, 4, 0), (3, 5, 5, 0), (4, 6, 6, 1)]
+        record("V47", "Multilínea, anchos corto/largo y último registro sin LF: 4=2+2 y rangos físicos verificados.")
+        for name, data, settings in (("illegal", b"title;ticker\n\xff;A", config),
+                                     ("oversized", b"title;ticker\n123456789;A", replace(config, csv=replace(spec, max_field_chars=8)))):
+            result, report, _ = audit(name, data, settings)
+            assert result.status == Status.FAILED and not report["audit_complete"] and report["parser_error"]
+            blocked = cargar_datos_validados(root / name / "manifest.json", root / "no-normalization",
+                                            ExecutionContext(name + "-load", root / (name + "-load"), Event(), lambda _: None), work_root=root / "publication")
+            assert blocked.status == Status.FAILED and "auditoría completa" in blocked.blockers[0]
+            assert not (root / "publication" / "publicacion.sqlite").exists()
+        record("V48", "Bytes ilegales y campo excesivo: tramo desconocido, auditoría incompleta y carga bloqueada antes de publicación.")
+        data = b"title;ticker;body\none;NA;NA\ntwo;0007;ok\nthree;;ok\nfour;   ;ok"
+        _, report, products = audit("literal", data)
+        assert report["missingness"]["ticker"]["numerator"] == 2 and report["missingness"]["body"]["numerator"] == 0
+        with closing(sqlite3.connect(products["audit.sqlite"].path)) as db:
+            assert db.execute("SELECT ticker FROM audit_rows ORDER BY ordinal").fetchall() == [("NA",), ("0007",), (None,), (None,)]
+            originals = [json.loads(row[0])[1] for row in db.execute("SELECT fields FROM audit_rows ORDER BY ordinal")]
+            assert originals == ["NA", "0007", "", "   "]
+        _, report, _ = audit("column-policy", data, replace(config, missing_markers={"body": ("NA",)}))
+        assert report["missingness"]["body"]["numerator"] == 1 and report["missingness"]["ticker"]["numerator"] == 2
+        record("V49", "NA/0007 literales y vacío/espacios clasificados por columna; originales íntegros; NA ausente solo en body con política explícita.")
+        assert parse_audit_date("2020-02-30", ("%Y-%m-%d",)) is None
+        assert parse_audit_date("03/04/2020", ("%d/%m/%Y", "%m/%d/%Y")) is None
+        assert parse_audit_date("2020-02-29", ("%Y-%m-%d",)) == (2020, "TIME_CLOCK_MISSING")
+        record("V50", "Fecha imposible y día/mes ambiguo rechazados; bisiesto aceptado; no se ejercita resolución DST.", False)
+    return evidence
+
+
+def _verificar_aceptacion_tratamientos() -> dict:
+    """Pruebas P12 de tratamientos y publicación inicial, siempre en raíz aislada."""
+    import duckdb
+    from unittest.mock import patch
+
+    evidence = {}
+    def record(case, detail, complete=True):
+        evidence[case] = {"status": "passed" if complete else "partial", "detail": detail}
+
+    with TemporaryDirectory(prefix="tfm-p12-tratamientos-") as temporary:
+        root = Path(temporary)
+        context = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
+        flow = _flujo_tratamientos_sintetico(root)
+        first = cargar_datos_validados(flow["manifest"], flow["normalizacion"], context("first"), work_root=root)
+        assert first.status == Status.SUCCEEDED, first.blockers
+        active = first.artifacts[0].path
+        digest = _hash_archivo(active)
+        def state():
+            with closing(sqlite3.connect(root / "publicacion.sqlite")) as registry:
+                return (registry.execute("SELECT * FROM pointer").fetchall(),
+                        registry.execute("SELECT * FROM revisions ORDER BY revision_id").fetchall(),
+                        sorted(p.name for p in (root / "bases").iterdir()))
+        initial = state()
+        def intact(expected=initial):
+            assert state() == expected and base_duckdb_activa(root) == active and _hash_archivo(active) == digest
+
+        with closing(duckdb.connect(str(active), read_only=True)) as db:
+            counts = db.execute("SELECT (SELECT count(*) FROM source_rows),(SELECT count(*) FROM news),"
+                                "(SELECT count(*) FROM news_provenance),(SELECT count(*) FROM assignments)").fetchone()
+            assert counts[1] == 20 and counts[3] == 18
+            assert db.execute("SELECT count(*) FROM news_provenance p LEFT JOIN news n USING(news_id) WHERE n.news_id IS NULL").fetchone()[0] == 0
+        exclusions = [json.loads(line) for line in (flow["normalizacion"] / "exclusiones_analiticas.jsonl").read_bytes().splitlines()]
+        assert len(exclusions) == 1 and exclusions[0]["disposition"] == "duplicate" and exclusions[0]["representative"] == 1
+        record("V33", f"21 filas auditadas/20 noticias canónicas; source_rows={counts[0]}, procedencias SQL={counts[2]}; copia exacta trazada externamente con representante1, no ambas procedencias SQL.", False)
+        record("V10", "Copia exacta trazada externamente y vínculos aceptados sin huérfanos; no se ejercita noticia con dos empresas.", False)
+
+        original_flush = _vaciar
+        observed = []
+        def fail_flush(con, sql, buffer, ctx):
+            original_flush(con, sql, buffer, ctx)
+            observed.append("disk")
+            raise OSError("Fallo de disco sintético después de escribir un lote en staging")
+        with patch(f"{__name__}._vaciar", side_effect=fail_flush):
+            failed = cargar_datos_validados(flow["manifest"], flow["normalizacion"], context("disk-failure"), work_root=root)
+        assert observed and failed.status == Status.FAILED and not failed.artifacts
+        intact()
+        def cancel_flush(con, sql, buffer, ctx):
+            original_flush(con, sql, buffer, ctx)
+            observed.append("cancel")
+            ctx.cancel_event.set()
+            check_cancelled(ctx)
+        with patch(f"{__name__}._vaciar", side_effect=cancel_flush):
+            cancelled = cargar_datos_validados(flow["manifest"], flow["normalizacion"], context("cancel-writing"), work_root=root)
+        assert observed[-1] == "cancel" and cancelled.status == Status.CANCELLED and not cancelled.artifacts
+        intact()
+        record("V11", "Fallo de disco y cancelación después de escribir lote real en staging: sin artefactos/éxito, puntero/registro/directorios/huella de base previa intactos.")
+
+        tampered = root / "tampered-normalization"
+        shutil.copytree(flow["normalizacion"], tampered)
+        data = tampered / "datos_normalizados.jsonl"
+        data.write_bytes(data.read_bytes() + b"\n")
+        rejected = cargar_datos_validados(flow["manifest"], tampered, context("tampered-load"), work_root=root)
+        assert rejected.status == Status.FAILED and not rejected.artifacts
+        intact()
+        record("V43", "Datos normalizados alterados tras confirmación: carga rechazada sin cambiar revisión, registro ni huella previos.")
+
+        with closing(sqlite3.connect(root / "publicacion.sqlite", timeout=0, isolation_level=None)) as blocker:
+            blocker.execute("BEGIN IMMEDIATE")
+            locked = cargar_datos_validados(flow["manifest"], flow["normalizacion"], context("competing-writer"), work_root=root)
+            assert locked.status == Status.FAILED and locked.blockers[0].startswith("E_DATABASE_LOCKED")
+            blocker.execute("ROLLBACK")
+        intact()
+        record("V54", "Escritor competidor bajo BEGIN IMMEDIATE rechazado; fallo/cancelación precommit preservan revisión; no se simulan dos procesos ni recuperación tras commit.", False)
+
+        # Reintento de la misma ejecución: no crea una segunda publicación.
+        repeated = cargar_datos_validados(flow["manifest"], flow["normalizacion"], context("first"), work_root=root)
+        assert repeated.status != Status.SUCCEEDED and not repeated.artifacts
+        intact()
+        record("V52", "Misma ejecución repetida rechazada sin duplicar registro; cancelación durante escritura conserva revisión; no se garantiza idempotencia entre identificadores de ejecución distintos.", False)
+
+        report_ref = flow["files"]["informe_auditoria.json"]
+        previous = borrador_auditoria(report_ref, flow["report"])
+        revised = {code: {"action": rule["action"], "reason": rule["reason"]} for code, rule in previous.items()}
+        revised["ROW_EXACT_DUPLICATE"]["reason"] += "; selección editada"
+        borrador_auditoria(report_ref, flow["report"], revised, expected_rules=previous)
+        error_code = None
+        try:
+            confirmar_plan(flow["manifest"], flow["impact"], context("stale-confirm"))
+        except (ValueError, StageError) as error:
+            error_code = getattr(error, "code", type(error).__name__)
+        else:
+            raise AssertionError("Una regla editada permitió confirmar impacto antiguo")
+        stale = cargar_datos_validados(flow["manifest"], flow["normalizacion"], context("stale-load"), work_root=root)
+        assert stale.status == Status.FAILED and not stale.artifacts
+        intact()
+        exact_code = error_code == "E_PLAN_STALE" and any(x.startswith("E_PLAN_STALE") for x in stale.blockers)
+        record("V09", f"Regla editada invalida confirmación/carga; código observado confirmación={error_code}, carga={stale.blockers[0].split(':')[0]}; revisión previa intacta.", exact_code)
+        record("V38", "Regla modificada tras simular/confirmar: nueva confirmación y carga antiguas rechazadas, huella activa intacta; " + f"confirmación={error_code}.", exact_code)
+        record("V23", "Misma ejecución no republica; regla editada invalida descendiente; no se acredita reuso íntegro automático de todos los artefactos.", False)
+        original_path = Path(json.loads(flow["manifest"].read_bytes())["effective_config"]["source_path"])
+        original_bytes = original_path.read_bytes()
+        try:
+            original_path.write_bytes(original_bytes + b"changed")
+            changed_source = cargar_datos_validados(flow["manifest"], flow["normalizacion"], context("changed-source"), work_root=root)
+            assert changed_source.status == Status.FAILED and changed_source.blockers[0].startswith("E_SOURCE_CHANGED")
+            intact()
+        finally:
+            original_path.write_bytes(original_bytes)
+        record("V07", "Original cambiado detectado por SHA256 y sin publicación; helper de datos verifica decode inválido y carga bloqueada.")
+
+        # Un segundo fixture aporta huecos, extremos y exclusiones superpuestas.
+        quality = root / "quality"
+        quality.mkdir()
+        source = quality / "news.csv"
+        source.write_bytes(b"title;ticker;date;source\n;NA;invalid;lost\nplausibly very long headline;NA;2020-01-01T12:00:00+0000;wire\n"
+                           b"last;NA;2020-01-04T12:00:00+0000;wire\nlast;NA;2020-01-04T12:00:00+0000;wire")
+        spec = CsvSpec("utf-8", ";", '"', None, True, True, {})
+        audit_ctx = ExecutionContext("quality-audit", quality / "audit", Event(), lambda _: None)
+        result = auditar_noticias(source, audit_ctx.output_dir, 42, config=AuditConfig(
+            spec, csv_confirmed=True, title_max_chars=8, date_formats=("%Y-%m-%dT%H:%M:%S%z",),
+            coverage_windows=(CoverageWindow("NA", "wire", "2020-01-01", "2020-01-05"),)), ctx=audit_ctx)
+        assert result.status == Status.SUCCEEDED, result.blockers
+        products = {ref.path.name: ref for ref in result.artifacts}
+        report = json.loads(products["informe_auditoria.json"].path.read_bytes())
+        assert report["issues"]["TITLE_MISSING"]["numerator"] == 1 and report["issues"]["ROW_EXACT_DUPLICATE"]["numerator"] == 1
+        assert report["issues"]["TEXT_LENGTH_EXTREME"]["numerator"] == 1
+        assert borrador_auditoria(products["informe_auditoria.json"], report) == {}
+        for code in ("TITLE_MISSING", "ROW_EXACT_DUPLICATE", "TEXT_LENGTH_EXTREME", "COVERAGE_UNKNOWN"):
+            recommendation, choices = estrategias_incidencia(code)
+            assert recommendation in choices and all(scope and description for scope, description in choices.values())
+        gaps = consultar_incidencias(products["audit.sqlite"], Filters(granularity="coverage", ticker="NA"), 0, 30)
+        assert any(row["status"] == "unknown" and row["observed_records"] == 0 and row["interval_start"] == "2020-01-02" for row in gaps.items)
+        record("V41", "Duplicado/título vacío/extremo/huecos con estrategias y alcance; borrador vacío antes de decisión; priorización visual no ejercitada.", False)
+        rules = {"TITLE_MISSING": {"action": "exclude_scope", "reason": "Sin titular"},
+                 "DATE_INVALID": {"action": "exclude_scope", "reason": "Fecha imposible"},
+                 "ROW_EXACT_DUPLICATE": {"action": "deduplicate_exact", "reason": "Copia"},
+                 "TEXT_LENGTH_EXTREME": {"action": "keep_and_flag", "reason": "Extremo plausible"},
+                 "COVERAGE_UNKNOWN": {"action": "keep_and_flag", "reason": "No imputar ausencia"}}
+        validated = borrador_auditoria(products["informe_auditoria.json"], report, rules)
+        simulation = simular_impacto(products["audit.sqlite"], products["informe_auditoria.json"], report,
+                                    context("quality-sim"), expected_rules=validated)
+        assert simulation["baseline_count"] == 4 and simulation["excluded_unique_count"] == 1
+        assert simulation["kept_count"] == 2 and simulation["consolidated_count"] == 1
+        evaluation = [json.loads(line) for line in Path(simulation["evaluation_ref"]["path"]).read_bytes().splitlines()]
+        rejected_rows = [row for row in evaluation if row["disposition"] == "excluded"]
+        assert len(rejected_rows) == 1 and "decision:TITLE_MISSING" in rejected_rows[0]["exclusion_reasons"]
+        assert "decision:DATE_INVALID" in rejected_rows[0]["exclusion_reasons"]
+        record("V08", "Dos reglas TITLE_MISSING/DATE_INVALID excluyen la misma fila: una excluida única, dos razones conservadas.")
+        lost = [group for group in simulation["by_company_source_period"] if group["source"] == "lost"]
+        assert len(lost) == 1 and lost[0]["unique_count"] == lost[0]["excluded_count"] == 1 and lost[0]["exclusion_rate"] == 1
+        record("V51", "Antes de confirmar: estrato fuente lost visible con denominador1, exclusión1/tasa1; periodo desconocido explícito, no pérdida en intervalo conocido.", False)
+        assert any(row["disposition"] == "accepted" and "TEXT_LENGTH_EXTREME" in row["flags"] for row in evaluation)
+        assert len(evaluation) == 4
+        record("V44", "Hueco unknown sin filas visible; extremo plausible marcado y aceptado; cuatro filas auditadas/evaluadas, sin imputar ni eliminar automáticamente.")
+        effects = simulation.get("coverage_effects_ref")
+        if effects:
+            with Path(effects["path"]).open(encoding="utf-8", newline="") as stream:
+                interval_effects = list(csv.DictReader(stream))
+            assert interval_effects and all(row["status_before"] == row["status_after"] == "unknown" for row in interval_effects)
+            assert any(row["observed_before"] == "0" and row["accepted_after"] == "0" for row in interval_effects)
+        record("V56", "Intervalo vacío unknown y efecto por intervalo con denominadores/cero filas; cuatro evaluadas sin imputación.", bool(effects))
+        normalized = normalizar_auditoria(audit_ctx.output_dir / "manifest.json", root / "quality-sim" / "impacto_tratamientos.json", context("quality-norm"))
+        rejected = cargar_datos_validados(audit_ctx.output_dir / "manifest.json", normalized.parent, context("quality-load"), work_root=root)
+        assert rejected.status == Status.BLOCKED and rejected.blockers[0].startswith("E_QUALITY_LOSS")
+        intact()
+        record("V42", "Duplicado y titular vacío reconciliados: 4=2 aceptadas+1 copia+1 excluida; política limpia convierte exclusión en fila analítica, no elegibilidad diferenciada SQL; gate rechaza carga.", False)
+        gate = clean_quality_gate(0, 0)
+        assert gate["blocked"]
+        # Población conocida totalmente excluida; no basta probar solo la fórmula del gate.
+        source.write_bytes(b"title;ticker;date;source\n;NA;2020-01-02T12:00:00+0000;lost")
+        excluded_ctx = context("all-excluded-audit")
+        all_result = auditar_noticias(source, excluded_ctx.output_dir, 42, config=AuditConfig(
+            spec, csv_confirmed=True, date_formats=("%Y-%m-%dT%H:%M:%S%z",)), ctx=excluded_ctx)
+        assert all_result.status == Status.SUCCEEDED
+        all_files = {ref.path.name: ref for ref in all_result.artifacts}
+        all_report = json.loads(all_files["informe_auditoria.json"].path.read_bytes())
+        all_rules = borrador_auditoria(all_files["informe_auditoria.json"], all_report, {
+            "TITLE_MISSING": {"action": "exclude_scope", "reason": "Titular ausente"}})
+        all_sim = simular_impacto(all_files["audit.sqlite"], all_files["informe_auditoria.json"], all_report,
+                                  context("all-excluded-sim"), expected_rules=all_rules)
+        assert all_sim["baseline_count"] == all_sim["excluded_unique_count"] == 1 and all_sim["kept_count"] == 0
+        assert all_sim["by_company_source_period"] == [{"ticker": "NA", "source": "lost", "year": 2020,
+            "unique_count": 1, "excluded_count": 1, "basis": "observed_ticker_unverified", "exclusion_rate": 1.0}]
+        record("V51", "Estrato lost/2020 visible antes de confirmar: denominador1/exclusión1/tasa1, sin filas supervivientes.")
+        all_norm = normalizar_auditoria(excluded_ctx.output_dir / "manifest.json",
+            root / "all-excluded-sim" / "impacto_tratamientos.json", context("all-excluded-norm"))
+        summary = json.loads(all_norm.read_bytes())
+        assert summary["counts"]["written"] == 0 and summary["counts"]["excluded"] == 1
+        all_load = cargar_datos_validados(excluded_ctx.output_dir / "manifest.json", all_norm.parent,
+            context("all-excluded-load"), work_root=root)
+        assert all_load.status == Status.BLOCKED and all_load.blockers[0].startswith("E_QUALITY_LOSS")
+        intact()
+        for name, payload, expected_state in (("zero", b"", "empty_file"),
+                                               ("only-header", b"title;ticker\n", "header_only")):
+            source.write_bytes(payload)
+            empty_ctx = context("publication-" + name)
+            empty_result = auditar_noticias(source, empty_ctx.output_dir, 42,
+                config=AuditConfig(spec, csv_confirmed=True), ctx=empty_ctx)
+            empty_report = json.loads(next(ref.path for ref in empty_result.artifacts
+                if ref.path.name == "informe_auditoria.json").read_bytes())
+            assert empty_report["input_state"] == expected_state
+            assert empty_report["counts"]["records_parsed"] == 0
+            assert all(item["ratio"] is None for item in empty_report["missingness"].values())
+            assert all(item["ratio"] is None for item in empty_report["issues"].values())
+            intact()
+        record("V45", "Cero bytes/cabecera sola/todas excluidas diferenciados; ratios con denominador0=null; población excluida materializada y carga bloqueada; revisión activa/huella/registro preservados.")
+    return evidence
+
+
+def _verificar_calendario_aceptacion():
+    import duckdb
+    import sys
+    evidence = {}
+    with TemporaryDirectory(prefix="tfm-calendar-acceptance-") as temporary:
+        root = Path(temporary)
+        db = root / "work.duckdb"
+        with closing(duckdb.connect(str(db))) as con:
+            con.execute(BASE_DDL)
+            con.execute("INSERT INTO companies VALUES ('c','Fixture','fixture','fixture')")
+            for nid, instant in (("before", "2020-07-02T13:29:00+00:00"), ("cut", "2020-07-02T13:30:00+00:00"),
+                                 ("late", "2020-07-02T17:01:00+00:00"), ("holiday", "2020-07-04T03:59:59+00:00")):
+                con.execute("INSERT INTO news VALUES (?,'Fixture',NULL,'fixture',NULL,NULL,?,'fixture',1)", [nid, instant])
+                con.execute("INSERT INTO assignments VALUES (?,'c',NULL,NULL,'fixture','accepted')", [nid])
+        context = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
+        mapped = asignar_sesiones(db, context("mapped"))
+        with Path(mapped["output"]["path"]).open(encoding="utf-8", newline="") as stream:
+            values = {r["news_id"]: r["entry_session"] for r in csv.DictReader(stream)}
+        assert values == {"before": "2020-07-02", "cut": "2020-07-06", "late": "2020-07-06", "holiday": "2020-07-06"}
+        poblar_news_sessions(db, Path(mapped["output"]["path"]), context("persist"))
+        with closing(duckdb.connect(str(db))) as con:
+            counts = con.execute("SELECT entry_session,count(*) FROM news_sessions GROUP BY 1 ORDER BY 1").fetchall()
+            assert counts == [(date(2020, 7, 2), 1), (date(2020, 7, 6), 3)]
+            con.execute("UPDATE news SET published_at=NULL WHERE news_id='holiday'")
+        try:
+            asignar_sesiones(db, context("unknown-availability"))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Se inventó disponibilidad de una noticia sin hora resuelta")
+        assert not (root / "unknown-availability" / "sesiones_noticias.csv").exists()
+        evidence["V36"] = {"status": "passed", "detail": "Tras cierre temprano se aplaza; disponibilidad ausente bloquea sin inventar hora."}
+        evidence["V39"] = {"status": "passed", "detail": "D05 vigente permite calendario sin precios ni D04/D06; suite ciencia bloquea panel sin configuración."}
+        evidence["V57"] = {"status": "passed", "detail": "XNYS real: antes de apertura, igualdad y tras cierre temprano; igualdad aplaza a primera apertura tras festivo."}
+        evidence["V58"] = {"status": "partial", "detail": "Disponibilidad sintética explícita al fin del festivo y tres noticias misma apertura verificadas; falta validar la normalización de fecha sin hora desde origen."}
+        other_cwd = subprocess.run([sys.executable, str(Path(__file__).resolve()), "verificar", "--suite", "contratos"],
+                                   cwd=root, capture_output=True, text=True, timeout=30)
+        assert other_cwd.returncode == 0, other_cwd.stderr
+        lock_root = root / "lock"
+        lock_root.mkdir()
+        code = """import sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+import backend as b
+ctx=b.ExecutionContext('other',Path(sys.argv[4]),b.Event(),lambda _:None)
+try:
+ b.publicar_revision_cientifica(Path(sys.argv[2]),'parent','calendar',ctx,work_root=Path(sys.argv[3]))
+except b.StageError as e:
+ print(e.code)
+ sys.exit(0 if e.code=='E_DATABASE_LOCKED' else 1)
+sys.exit(1)
+"""
+        with closing(sqlite3.connect(lock_root / "publicacion.sqlite", timeout=0, isolation_level=None)) as con:
+            con.execute("CREATE TABLE revisions(path TEXT)")
+            con.execute("BEGIN IMMEDIATE")
+            second = subprocess.run([sys.executable, "-c", code, str(PROJECT_ROOT / "software"), str(db), str(lock_root), str(root / "other")],
+                                    cwd=root, capture_output=True, text=True, timeout=30)
+            assert second.returncode == 0 and "E_DATABASE_LOCKED" in second.stdout, second.stderr
+            con.execute("ROLLBACK")
+        evidence["V25"] = {"status": "passed", "detail": "Subproceso desde otro cwd y segundo proceso real rechazado por escritor SQLite."}
+    return evidence
+
+
+def ejecutar_aceptacion(ctx: ExecutionContext) -> dict:
+    """Matriz de aceptación con evidencia fresca; nunca cuenta parciales como aprobados."""
+    cases = {f"V{i:02}": {"status": "not_verified", "detail": "No hay prueba completa acreditada en esta ejecución."} for i in range(1, 59)}
+    suites = {}
+    for number, suite in enumerate(("contratos", "fuente", "auditoria", "tratamientos", "duckdb", "limpieza", "medicion", "ciencia", "ridge", "publicacion", "e2e", "integracion"), 1):
+        check_cancelled(ctx)
+        try:
+            suites[suite] = {"status": "passed" if verificar_sistema(suite) == 0 else "failed"}
+        except Exception as error:
+            suites[suite] = {"status": "failed", "error": f"{type(error).__name__}: {error}"}
+        _informar(ctx, number, 15, "Aceptación · " + suite)
+    for number, verifier in enumerate((_verificar_aceptacion_datos, _verificar_aceptacion_tratamientos, _verificar_calendario_aceptacion), 1):
+        try:
+            cases.update(verifier())
+            suites[verifier.__name__] = {"status": "passed"}
+        except Exception as error:
+            suites[verifier.__name__] = {"status": "failed", "error": f"{type(error).__name__}: {error}"}
+        _informar(ctx, 12 + number, 15, "Aceptación · " + verifier.__name__)
+    verified = {"ciencia": ["V12", "V14", "V18", "V19", "V20", "V27", "V28", "V29", "V30"],
+                "ridge": ["V21", "V22", "V31", "V35"], "integracion": ["V13"],
+                "medicion": ["V15", "V16", "V17", "V34", "V40", "V55"], "publicacion": ["V53"]}
+    for suite, ids in verified.items():
+        if suites[suite]["status"] == "passed":
+            for case in ids:
+                cases[case] = {"status": "passed", "detail": "Aserciones específicas superadas en suite " + suite + "; fixtures sintéticos, sin acreditación empírica."}
+    if suites["publicacion"]["status"] == "passed" and cases["V25"]["status"] == "passed":
+        cases["V54"] = {"status": "passed", "detail": "Publicación: fallo/cancel antes y después del movimiento, recuperación tras commit y segundo proceso real bloqueado."}
+    for case, detail in {"V24": "Callbacks, paginación y cancelación interna probados; falta revisión visual/manual actual.",
+                         "V37": "D02 pendiente bloqueado e inspección probada; falta recorrido de propuestas visibles completo."}.items():
+        cases[case] = {"status": "partial", "detail": detail}
+    counts = {state: sum(r["status"] == state for r in cases.values()) for state in ("passed", "partial", "not_verified")}
+    status = "complete" if counts["passed"] == 58 and all(s["status"] == "passed" for s in suites.values()) else "incomplete"
+    result = {"status": status, "run_id": ctx.run_id, "counts": counts, "cases": cases, "suites": suites,
+              "code_sha256": _hash_archivo(Path(__file__)), "real_end_to_end": {"status": "blocked",
+              "reasons": ["Metodología oficial pendiente de aprobación del usuario.", "Faltan LM real adquirido y precios OHLC/benchmark auditables."]}}
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    path = ctx.output_dir / "aceptacion_V01_V58.json"
+    if path.exists():
+        raise FileExistsError(path)
+    write_json(path, result)
+    text = "# Aceptación V01–V58 · " + ctx.run_id + "\n\n"
+    text += f"Estado: **{status}**. Aprobados {counts['passed']}/58; parciales {counts['partial']}; no acreditados {counts['not_verified']}.\n\n"
+    text += "Las pruebas sintéticas no acreditan el recorrido real ni resultados científicos.\n\n| Caso | Estado | Evidencia o pendiente |\n|---|---|---|\n"
+    text += "\n".join(f"| {case} | {row['status']} | {row['detail']} |" for case, row in sorted(cases.items())) + "\n"
+    (ctx.output_dir / "aceptacion_V01_V58.md").write_text(text, encoding="utf-8")
+    return {**result, "report_path": str(path)}
+
+
+def _verificar_respaldo_y_cancelacion_qwen():
+    """La abstención conserva el ticker fuente y la cola respeta cancelación."""
+    from unittest.mock import patch
+
+    with TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        source = root / "noticias.csv"
+        source.write_text("title,ticker,date\n" + "".join(
+            f"Acme Incorporated beats Beta Corporation {i},ACME,2020-05-01T14:00:00+0000\n"
+            for i in range(24)), encoding="utf-8")
+        write_json(root / "catalogo_empresas.json", {"version": "fixture", "entries": [
+            {"company_id": company, "aliases": [alias], "ticker": symbol,
+             "valid_from": "2020-01-01", "valid_to": "2020-12-31"}
+            for company, alias, symbol in (("c1", "Acme Incorporated", "ACME"),
+                                           ("c2", "Beta Corporation", "BETA"))]})
+        context = ExecutionContext("audit-qwen", root / "audit", Event(), lambda _: None)
+        spec = CsvSpec("utf-8", ",", '"', None, True, True, {})
+        audited = auditar_noticias(source, context.output_dir, 42, ctx=context,
+            config=AuditConfig(spec, csv_confirmed=True, date_formats=("%Y-%m-%dT%H:%M:%S%z",)))
+        assert audited.status == Status.SUCCEEDED
+        index, reference, report = abrir_auditoria(context.output_dir / "manifest.json")
+        borrador_auditoria(reference, report, {"COMPANY_ROLE_UNVERIFIED": {
+            "action": "disambiguate_company_llama", "reason": "Fixture de anotación original"}})
+        class Runtime:
+            def start(self, ctx):
+                pass
+            def close(self):
+                pass
+        with patch(f"{__name__}.DATA_DIR", root):
+            for name, failure in (("abstention", None), ("transport", ValueError("Fixture de transporte"))):
+                context = ExecutionContext(name, root / name, Event(), lambda _: None)
+                with patch(f"{__name__}.infer_company_llama", return_value=(None, None), side_effect=failure):
+                    preview = simular_impacto(index, reference, report, context, company_runtime=Runtime())
+                assert preview["company_assigned_count"] == 24, "La abstención/error anuló el ticker de origen"
+                assert preview["company_disambiguation"]["proposed_by_model"] == 0
+                for line in (context.output_dir / "evaluacion_filas.jsonl").read_text(encoding="utf-8").splitlines():
+                    item = json.loads(line)
+                    assert item["company_id"] == "c1" and item["ticker_inferred"] == "ACME"
+                    assert item["company_proposal"]["method"] == "source_ticker"
+            context = ExecutionContext("cancel-qwen", root / "cancel", Event(), lambda _: None)
+            calls = 0
+            def cancel_on_first(*args):
+                nonlocal calls
+                calls += 1
+                context.cancel_event.set()
+                return None, None
+            with patch(f"{__name__}.infer_company_llama", side_effect=cancel_on_first), \
+                    patch(f"{__name__}.QWEN_PARALLEL", 1):
+                try:
+                    simular_impacto(index, reference, report, context, company_runtime=Runtime())
+                except StageError as error:
+                    assert error.code == "E_CANCELLED"
+                else:
+                    raise AssertionError("Qwen ignoró la cancelación")
+            assert calls == 1, "Qwen siguió ejecutando la cola cancelada"
+    return {"status": "passed", "cases": ["source_after_abstention", "source_after_transport_error", "cancel_pending_queue"]}
+
+
+def _verificar_importacion_sesiones():
+    """La importación conserva el mapa anterior si falla y valida sus claves."""
+    import duckdb
+    from unittest.mock import patch
+
+    with TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        database, source = root / "trabajo.duckdb", root / "sesiones.csv"
+        ctx = ExecutionContext("sessions-fixture", root, Event(), lambda _: None)
+        with closing(duckdb.connect(str(database))) as con:
+            for statement in BASE_DDL.split(";"):
+                if statement.strip():
+                    con.execute(statement)
+            con.executemany("INSERT INTO news(news_id,title_original,text_revision) VALUES (?, 'Title', 0)",
+                            [(f"n{i}",) for i in range(1002)])
+            con.executemany("INSERT INTO assignments VALUES (?, 'c', 'ACME', 'ACME', 'catalog_rule', 'accepted')",
+                            [(f"n{i}",) for i in range(1001)])
+            con.execute("INSERT INTO news_sessions VALUES ('n0','c','mapping_v1','2020-05-04','previous','mapped',NULL)")
+            before = con.execute("SELECT * FROM news_sessions ORDER BY ALL").fetchall()
+
+        def unchanged():
+            with closing(duckdb.connect(str(database), read_only=True)) as con:
+                assert con.execute("SELECT * FROM news_sessions ORDER BY ALL").fetchall() == before, \
+                    "Una importación fallida alteró la asignación temporal anterior"
+
+        valid = "news_id,entry_session\n" + "".join(f"n{i},2020-05-05\n" for i in range(1001))
+        for invalid in (valid + "n1001,INVALID\n", "missing,2020-05-05\n",
+                        "news_id,entry_session,company_id\nn0,2020-05-05,wrong\n",
+                        "news_id,entry_session\nghost,2020-05-05\n"):
+            source.write_text(invalid, encoding="utf-8")
+            try:
+                poblar_news_sessions(database, source, ctx)
+            except (ValueError, StageError):
+                pass
+            else:
+                raise AssertionError("Se aceptó un CSV inválido o una clave temporal sin procedencia")
+            unchanged()
+
+        source.write_text(valid, encoding="utf-8")
+        calls, original_check = 0, check_cancelled
+        def cancel_during_import(current):
+            nonlocal calls
+            calls += 1
+            if calls == 1003:
+                current.cancel_event.set()
+            original_check(current)
+        with patch(f"{__name__}.check_cancelled", side_effect=cancel_during_import):
+            try:
+                poblar_news_sessions(database, source, ctx)
+            except StageError as error:
+                assert error.code == "E_CANCELLED"
+            else:
+                raise AssertionError("La importación ignoró la cancelación")
+        unchanged()
+        ctx.cancel_event.clear()
+        source.write_text("news_id,entry_session,company_id\nn0,2020-05-05,c\nn1001,2020-05-05,\n", encoding="utf-8")
+        result = poblar_news_sessions(database, source, ctx)
+        assert result["rows"] == 1 and result["without_company"] == 1
+    return {"status": "passed", "cases": ["rollback_invalid_csv", "rollback_cancelled", "validated_keys", "unlinked_news"]}
+
+
+def _verificar_importacion_cobertura():
+    import duckdb
+    from unittest.mock import patch
+    with TemporaryDirectory(prefix="tfm-coverage-import-") as temporary:
+        root = Path(temporary)
+        db = root / "work.duckdb"
+        source = root / "coverage.csv"
+        context = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
+        with closing(duckdb.connect(str(db))) as con:
+            con.execute(BASE_DDL)
+            con.execute("INSERT INTO companies VALUES ('c','Company','catalog','fixture')")
+        source.write_text("company_id,session,status,source_ref\nc,2020-01-02,complete,fixture-A\n", encoding="utf-8")
+        first = importar_cobertura(db, source, "fixture", context("first"))
+        assert first["evidence_csv_sha256"] == _hash_archivo(source)
+        with closing(duckdb.connect(str(db), read_only=True)) as con:
+            prior = con.execute("SELECT * FROM coverage_evidence ORDER BY ALL").fetchall()
+        source.write_text("company_id,session,status,source_ref\nc,2020-01-02,gap,replacement-fixture-B\n", encoding="utf-8")
+        checks = 0
+        original_check = check_cancelled
+        def change_before_commit(ctx):
+            nonlocal checks
+            original_check(ctx)
+            if ctx.run_id == "changed":
+                checks += 1
+                if checks == 3:
+                    source.write_text("company_id,session,status,source_ref\nc,2020-01-02,unknown,changed-fixture-C\n", encoding="utf-8")
+        with patch(f"{__name__}.check_cancelled", side_effect=change_before_commit):
+            try:
+                importar_cobertura(db, source, "fixture", context("changed"))
+            except StageError as error:
+                assert error.code == "E_SOURCE_CHANGED"
+            else:
+                raise AssertionError("La cobertura cambió antes de commit sin invalidar la importación")
+        assert not (root / "changed" / "cobertura_importada.json").exists()
+        with closing(duckdb.connect(str(db), read_only=True)) as con:
+            assert con.execute("SELECT * FROM coverage_evidence ORDER BY ALL").fetchall() == prior
+    return 0
+
+
+def _verificar_volumen_e2e():
+    with TemporaryDirectory(prefix="tfm-volume-e2e-") as temporary:
+        root = Path(temporary)
+        source = root / "source.csv"
+        source.write_text("title;ticker;date\nheadline one;NA;2020-01-02T12:00:00+0000\nheadline two;NA;2020-01-02T13:00:00+0000\n", encoding="utf-8")
+        ctx = ExecutionContext("audit", root / "audit", Event(), lambda _: None)
+        audit = auditar_noticias(source, ctx.output_dir, 42, config=AuditConfig(CsvSpec("utf-8", ";", '"', None, True, True, {}),
+            csv_confirmed=True, date_formats=("%Y-%m-%dT%H:%M:%S%z",), daily_volume_threshold=1), ctx=ctx)
+        assert audit.status == Status.SUCCEEDED
+        index, ref, report = abrir_auditoria(ctx.output_dir / "manifest.json")
+        rules = borrador_auditoria(ref, report, {"VOLUME_SPIKE": {"action": "keep_and_flag", "reason": "Extremo informativo"}})
+        simulated = simular_impacto(index, ref, report, ExecutionContext("sim", root / "sim", Event(), lambda _: None), expected_rules=rules)
+        assert simulated["kept_count"] == 2 and simulated["excluded_unique_count"] == 0
+    return 0
+
+
 def verificar_sistema(suite: str) -> int:
+    if suite == "e2e":
+        for verifier in (_verificar_volumen_e2e, _verificar_importacion_sesiones,
+                         _verificar_importacion_cobertura, _verificar_respaldo_y_cancelacion_qwen):
+            result = verifier()
+            assert result is None or result == 0 or (isinstance(result, dict) and result.get("status") == "passed")
+        return 0
+    if suite == "ridge":
+        return _verificar_ridge()
+    if suite == "publicacion":
+        return _verificar_publicacion_cientifica()
+    if suite == "aceptacion":
+        ctx = ExecutionContext(uuid4().hex, DEFAULT_WORK_ROOT / "runs" / uuid4().hex, Event(), print)
+        result = ejecutar_aceptacion(ctx)
+        print(result["report_path"])
+        return 0 if result["status"] == "complete" else 2
+    if suite == "ciencia":
+        import math
+        import numpy as np
+        a = contraste_lineal([.2, -.3], [[.04, 0], [0, .09]], [1, 1])
+        b = contraste_lineal([.2, -.3], [[.04, .03], [.03, .09]], [1, 1])
+        assert math.isclose(a["estimate"], -.1) and math.isclose(a["variance"], .13)
+        assert math.isclose(b["variance"], .19)
+        scaled = contraste_lineal([.4, -1.2], [[.16, .24], [.24, 1.44]], [.5, .25])
+        assert math.isclose(scaled["estimate"], b["estimate"]) and math.isclose(scaled["variance"], .19)
+        x = np.column_stack((np.ones(5), np.arange(-2., 3.)))
+        fit_known = _estimar_ols(x, np.array([-4., 0., 1., 4., 4.]), "classic", None)
+        assert np.allclose(fit_known["beta"], [1, 2])
+        assert np.allclose(fit_known["covariance"], [[4 / 15, 0], [0, 2 / 15]])
+        cross_x = np.array([[1., i / 10] for i in range(12)])
+        cross_y = np.array([.1 + .2 * i + (i % 3) * .03 for i in range(12)])
+        company_groups, date_groups = [i // 4 for i in range(12)], [i % 4 for i in range(12)]
+        vc = np.asarray(_estimar_ols(cross_x, cross_y, "cluster_company", company_groups)["covariance"])
+        vd = np.asarray(_estimar_ols(cross_x, cross_y, "cluster_company", date_groups)["covariance"])
+        vi = np.asarray(_estimar_ols(cross_x, cross_y, "hc1", None)["covariance"])
+        vtwo = _estimar_ols(cross_x, cross_y, "cluster_two_way", list(zip(company_groups, date_groups)))["covariance"]
+        assert np.allclose(vtwo, vc + vd - vi)
+        simplex = np.array([[1, i / 20, (i % 3) / 10, 1 - i / 20 - (i % 3) / 10] for i in range(8)])
+        try:
+            _estimar_ols(simplex, np.arange(8.), "hc1", None)
+        except StageError as error:
+            assert error.code == "E_MATRIX_SINGULAR"
+        else:
+            raise AssertionError("El simplex con intercepto no se declaró singular")
+        try:
+            _estimar_ols(np.ones((6, 2)), np.arange(6.), "hc1", None)
+        except StageError as error:
+            assert error.status == Status.BLOCKED
+        else:
+            raise AssertionError("Se aceptó una matriz singular")
+        for function in (construir_panel, analizar_asociaciones, entrenar_ridge):
+            try:
+                function(Path("no_existe.duckdb"), "m", ExecutionContext("test", Path(gettempdir()), Event(), lambda _: None))
+            except StageError as error:
+                assert error.code == "E_CONFIG_PENDING"
+            else:
+                raise AssertionError("La decisión científica ausente no bloquea")
+        with TemporaryDirectory(prefix="tfm-ciencia-v144-") as temporary:
+            import duckdb
+            root = Path(temporary)
+            db = root / "panel.duckdb"
+            ctx = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
+            with closing(duckdb.connect(str(db))) as con:
+                con.execute(BASE_DDL)
+                con.execute("INSERT INTO companies VALUES ('c','Acme','catalog','fixture')")
+                con.execute("INSERT INTO measurements VALUES ('lm','loughran_mcdonald','fixture','fixture','{}','fixture')")
+                for nid, tokens, pos in (("a", 2, 1), ("b", 100, 0)):
+                    con.execute("INSERT INTO news VALUES (?,? ,NULL,'source',NULL,NULL,NULL,'unknown',1)", [nid, nid])
+                    con.execute("INSERT INTO assignments VALUES (?,'c',NULL,NULL,'fixture','accepted')", [nid])
+                    con.execute("INSERT INTO news_sessions VALUES (?,'c','mapping_v1','2020-01-02','fixture','mapped',NULL)", [nid])
+                    con.execute("INSERT INTO sentiment VALUES (?,'c','lm','neutral',?,0,?,?,0,?,'scored',false,NULL)", [nid, pos / tokens, 1 - pos / tokens, pos, tokens])
+                con.execute("CREATE TABLE coverage_evidence (coverage_revision VARCHAR,company_id VARCHAR,session DATE,status VARCHAR,source_ref VARCHAR,PRIMARY KEY(coverage_revision,company_id,session))")
+                con.execute("INSERT INTO coverage_evidence VALUES ('cov','c','2020-01-02','complete','fixture-source'),('cov','c','2020-01-03','complete','fixture-source')")
+            config = {"confirmed": True, "decision_revision": "D08-fixture", "purpose": "synthetic", "aggregation": "title_mean",
+                      "mapping_revision": "mapping_v1", "price_revision": "fixture", "coverage_revision": "cov",
+                      "company_ids": ["c"], "start": "2020-01-02", "end": "2020-01-03", "calendar_id": "XNYS",
+                      "adjustment_policy": "unadjusted", "return_kind": "simple", "coverage_policy": "require_complete"}
+            mean = construir_panel(db, "lm", ctx("mean"), config=config)
+            with closing(duckdb.connect(str(db), read_only=True)) as con:
+                rows = con.execute("SELECT entry_session,positive_indicator,news_count,coverage_status FROM aggregates WHERE measurement_id='lm' ORDER BY entry_session").fetchall()
+                assert len(rows) == 2 and math.isclose(rows[0][1], .25) and rows[0][2] == 2
+                assert rows[1][1] == 0 and rows[1][2] == 0 and rows[1][3] == "no_news"
+            with closing(duckdb.connect(str(db))) as con:
+                con.execute("UPDATE news_sessions SET status='pending'")
+            pending_map = construir_panel(db, "lm", ctx("pending-mapping"), config=config)
+            assert pending_map["coverage_counts"] == {"temporal_gap": 2}
+            with closing(duckdb.connect(str(db))) as con:
+                assert con.execute("SELECT count(*) FROM aggregates WHERE positive_indicator IS NOT NULL").fetchone()[0] == 0
+                con.execute("UPDATE news_sessions SET status='mapped'")
+                con.execute("INSERT INTO news VALUES ('outside','Outside',NULL,'source',NULL,'2021-01-04',NULL,'day',1)")
+                con.execute("INSERT INTO assignments VALUES ('outside','c',NULL,NULL,'fixture','accepted')")
+            outside = construir_panel(db, "lm", ctx("outside-period"), config=config)
+            assert outside["coverage_counts"] == {"complete": 1, "no_news": 1}
+            pooled = construir_panel(db, "lm", ctx("pooled"), config={**config, "aggregation": "pooled_tokens"})
+            assert mean["aggregate_revision"] != pooled["aggregate_revision"]
+            with closing(duckdb.connect(str(db), read_only=True)) as con:
+                assert math.isclose(con.execute("SELECT positive_indicator FROM aggregates WHERE entry_session='2020-01-02'").fetchone()[0], 1 / 102)
+            construir_panel(db, "lm", ctx("unknown"), config={**config, "coverage_revision": None})
+            with closing(duckdb.connect(str(db), read_only=True)) as con:
+                assert con.execute("SELECT positive_indicator,coverage_status FROM aggregates WHERE entry_session='2020-01-03'").fetchone() == (None, "unknown")
+            construir_panel(db, "lm", ctx("observed-only"), config={**config, "coverage_revision": None, "coverage_policy": "observed_news_only"})
+            with closing(duckdb.connect(str(db), read_only=True)) as con:
+                observed = con.execute("SELECT entry_session,coverage_status,eligibility_status,positive_indicator FROM aggregates ORDER BY entry_session").fetchall()
+                assert observed[0][1:3] == ("unknown", "eligible_observed") and math.isclose(observed[0][3], .25)
+                assert observed[1][1:] == ("unknown", "incomplete", None)
+            # V14: extremos del calendario, no vigésima cotización disponible.
+            end20 = _calendario_xnys(date(2020, 1, 2), date(2020, 3, 2))[0][19][0]
+            with closing(duckdb.connect(str(db))) as con:
+                con.execute("INSERT INTO prices VALUES ('fixture','c','2020-01-02','equity',100,102,1000,'unadjusted','fixture')")
+            construir_panel(db, "lm", ctx("missing20"), config=config)
+            with closing(duckdb.connect(str(db))) as con:
+                r = con.execute("SELECT r_1,r_20,end_20 FROM panel WHERE entry_session='2020-01-02'").fetchone()
+                assert math.isclose(r[0], .02) and r[1] is None and r[2] == end20
+                con.execute("INSERT INTO prices VALUES ('fixture','c',?,'equity',100,110,1000,'incompatible','fixture')", [end20])
+            construir_panel(db, "lm", ctx("bad-adjustment"), config=config)
+            with closing(duckdb.connect(str(db))) as con:
+                assert con.execute("SELECT r_20 FROM panel WHERE entry_session='2020-01-02'").fetchone()[0] is None
+                prices_before = con.execute("SELECT * FROM prices WHERE price_revision='fixture' ORDER BY session").fetchall()
+            invalid_price = root / "invalid_price.csv"
+            invalid_price.write_text("instrument_id,session,open,close\nc,2020-01-02,100,nan\n", encoding="utf-8")
+            try:
+                importar_precios(db, invalid_price, ctx("invalid-price"), price_revision="fixture")
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Un precio no finito fue aceptado")
+            with closing(duckdb.connect(str(db))) as con:
+                assert con.execute("SELECT * FROM prices WHERE price_revision='fixture' ORDER BY session").fetchall() == prices_before
+                # Fixture de regresión con variación y errores no degenerados.
+                con.execute("DELETE FROM aggregates")
+                con.execute("DELETE FROM panel")
+                for i in range(40):
+                    day = date(2020, 1, 2) + timedelta(days=i)
+                    pos, neg = (i % 5) / 20, (i % 7) / 25
+                    y = .01 + .2 * pos - .3 * neg + .003 * ((i % 3) - 1)
+                    con.execute("INSERT INTO aggregates VALUES ('fit','c',?,'lm',?,?,0.5,1,'complete','eligible')", [day, pos, neg])
+                    con.execute("INSERT INTO panel VALUES ('fit','c',?,'lm',?,?,?,?,NULL)", [day, day, day, y, y * 1.2 if i < 39 else None])
+                fit_config = {**config, "input_sha256": _huella_insumos_panel(con, "lm", config)}
+                con.execute("INSERT OR REPLACE INTO scientific_panels VALUES ('lm',?,?)", [json.dumps(fit_config), _huella_panel(con, "lm")])
+            method = {"confirmed": True, "decision_revision": "D10-fixture", "purpose": "synthetic", "estimator": "ols",
+                      "covariance": "hc1", "fixed_effects": "none", "controls": [], "benchmark": "none", "targets": ["r_1"],
+                      "delta_positive": 1, "delta_negative": 1, "alternative": "two_sided", "alpha": .05,
+                      "multiplicity": "bonferroni", "reference_distribution": "normal", "panel_decision_revision": "D08-fixture", "min_clusters": 2,
+                      "sample_policy": "common", "increment_policy": "report_extrapolation", "coverage_policy": "require_complete"}
+            fitted = analizar_asociaciones(db, "lm", ctx("fit"), config=method)
+            assert fitted["results"]["r_1"]["n"] == 40
+            fit = fitted["results"]["r_1"]
+            with closing(duckdb.connect(str(db))) as con:
+                membership_rows = con.execute("SELECT * FROM aggregate_membership").fetchall()
+                con.execute("DELETE FROM aggregate_membership")
+                try:
+                    _estado_panel(con, "lm")
+                except StageError as error:
+                    assert error.code == "E_INVARIANT"
+                else:
+                    raise AssertionError("Se perdió la pertenencia de noticias sin invalidar el panel")
+                con.executemany("INSERT INTO aggregate_membership VALUES (?,?,?,?,?)", membership_rows)
+            assert len(fit["covariance"]) == 3 and fit["rank"] == 3
+            assert math.isclose(fit["contrast"]["variance"], fit["covariance"][1][1] + fit["covariance"][2][2] + 2 * fit["covariance"][1][2])
+            common = analizar_asociaciones(db, "lm", ctx("common-targets"), config={**method, "targets": ["r_1", "r_20"]})
+            assert common["n"] == {"r_1": 39, "r_20": 39}
+            assert common["results"]["r_1"]["support_diagnostics"]["extrapolation"] is True
+            with closing(duckdb.connect(str(db))) as con:
+                con.execute("INSERT INTO panel SELECT 'duplicate',company_id,entry_session,measurement_id,end_1,end_20,r_1,r_20,r_1_20 FROM panel LIMIT 1")
+            try:
+                analizar_asociaciones(db, "lm", ctx("duplicate-join"), config=method)
+            except StageError as error:
+                assert error.code == "E_INVARIANT"
+            else:
+                raise AssertionError("Claves duplicadas permitieron regresión")
+            with closing(duckdb.connect(str(db))) as con:
+                con.execute("DELETE FROM panel WHERE panel_revision='duplicate'")
+            with closing(duckdb.connect(str(db))) as con:
+                con.execute("UPDATE panel SET r_1=.99 WHERE entry_session='2020-01-02'")
+            try:
+                analizar_asociaciones(db, "lm", ctx("tampered-panel"), config=method)
+            except StageError as error:
+                assert error.code == "E_INVARIANT"
+            else:
+                raise AssertionError("Un panel manipulado permitió inferencia")
+        return 0
+    if suite == "medicion":
+        import duckdb
+        import math
+
+        # V34: matriz calculada a mano; clases fijas, incluso sin predicciones.
+        metric = metricas_sentimiento(["positive", "positive", "negative", "neutral"],
+                                     ["positive", "positive", "negative", "negative"])
+        assert metric["confusion_matrix"] == [[2, 0, 0], [0, 1, 0], [0, 1, 0]]
+        assert math.isclose(metric["macro_f1"], 5 / 9)
+        assert metric["f1_by_class"] == {"positive": 1.0, "negative": 2 / 3, "neutral": 0.0}
+        assert metricas_sentimiento([], [])["macro_f1"] is None
+        assert metricas_sentimiento(["positive"], ["positive"])["absent_reference_classes"] == ["negative", "neutral"]
+        assert _probabilidades_finbert([.2, .5, .3], {0: "neutral", 1: "negative", 2: "positive"}) == {
+            "neutral": .2, "negative": .5, "positive": .3}
+        for labels in ({0: "LABEL_0", 1: "LABEL_1", 2: "LABEL_2"},
+                       {0: "positive", 1: "positive", 2: "neutral"}):
+            try:
+                _probabilidades_finbert([.2, .5, .3], labels)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("FinBERT aceptó etiquetas desconocidas o repetidas")
+        with TemporaryDirectory(prefix="tfm-medicion-") as temporary:
+            root = Path(temporary)
+            db = root / "work.duckdb"
+            with closing(duckdb.connect(str(db))) as con:
+                con.execute(BASE_DDL)
+                con.execute("INSERT INTO companies VALUES ('c','Company','catalog','fixture')")
+                for i, title in enumerate(("Strong gains", "Profit growth", "Loss warning", "Update today", "!!!", "")):
+                    con.execute("INSERT INTO news VALUES (?,?,NULL,'source',NULL,NULL,NULL,'unknown',1)", [f"n{i}", title])
+                    con.execute("INSERT INTO assignments VALUES (?,'c',NULL,NULL,'catalog','accepted')", [f"n{i}"])
+            dictionary = root / "dictionary.csv"
+            dictionary.write_text("Word,Positive,Negative\ngains,2009,0\nprofit,2009,0\nloss,0,2009\n", encoding="utf-8")
+            context = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
+            result = aplicar_sentimiento_diccionario(db, dictionary, context("dict"))
+            scored = Path(result["database_path"])
+            with closing(duckdb.connect(str(scored), read_only=True)) as con:
+                assert con.execute("SELECT count(*) FROM sentiment_titles").fetchone()[0] == 4
+                assert con.execute("SELECT count(*) FROM sentiment WHERE status='not_scored'").fetchone()[0] == 2
+                assert con.execute("SELECT count(*) FROM sentiment WHERE status='not_scored' AND p_neutral IS NULL").fetchone()[0] == 2
+            other = root / "other.csv"
+            other.write_text("word,sentiment\ngains,negative\n", encoding="utf-8")
+            changed = aplicar_sentimiento_diccionario(db, other, context("dict2"))
+            assert changed["measurement_id"] != result["measurement_id"], "El recurso debe identificar la medición"
+            for name, payload in (("empty", "Word,Positive,Negative\n"),
+                                  ("nan", "Word,Positive,Negative\ngains,nan,0\n"),
+                                  ("wrong", "word,unknown\ngains,positive\n")):
+                bad_dict = root / (name + ".csv")
+                bad_dict.write_text(payload, encoding="utf-8")
+                try:
+                    aplicar_sentimiento_diccionario(db, bad_dict, context(name))
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("Se aceptó un diccionario vacío o inválido: " + name)
+            removed = root / "removed.csv"
+            removed.write_text("Word,Positive,Negative\ngains,2009,0\nloss,0,-2020\n", encoding="utf-8")
+            removal_result = aplicar_sentimiento_diccionario(db, removed, context("removed-words"))
+            assert removal_result["positive_words"] == 1 and removal_result["negative_words"] == 0
+            report = evaluar_mediciones(scored, [result["measurement_id"]], context("quality"))
+            assert report["reference_evaluation"] == "not_measured"
+            assert report["measurements"][0]["scored_titles"] == 4
+            assert report["measurements"][0]["unscored_eligible_titles"] == 1
+            assert report["measurements"][0]["scale"] == "lexical_frequency"
+            assert report["measurements"][0]["invalid_rows"] == 0
+            pilot_db = root / "pilot_work.duckdb"
+            shutil.copyfile(scored, pilot_db)
+            pilot = preparar_anotacion(pilot_db, "protocol-v1", "pilot", 2, 42, context("pilot"))
+            final_after_pilot = preparar_anotacion(pilot_db, "protocol-v1", "evaluation", 2, 42, context("after-pilot"))
+            pilot_keys = {i["news_id"] for i in json.loads(pilot.path.read_bytes())["items"]}
+            final_keys = {i["news_id"] for i in json.loads(final_after_pilot.path.read_bytes())["items"]}
+            assert not pilot_keys & final_keys, "Piloto y evaluación final deben ser disjuntos"
+            batch = preparar_anotacion(scored, "protocol-v1", "evaluation", 4, 42, context("batch"))
+            manifest = json.loads(batch.path.read_bytes())
+            template = Path(manifest["template"]["path"])
+            with template.open(encoding="utf-8", newline="") as stream:
+                items = list(csv.DictReader(stream))
+            assert len(items) == 4 and all(not r["label"] for r in items)
+            assert not {"prediction", "price", "sentiment"} & items[0].keys()
+            def filled(name, labels):
+                path = root / (name + ".csv")
+                with path.open("w", newline="", encoding="utf-8") as stream:
+                    writer = csv.DictWriter(stream, fieldnames=list(items[0]))
+                    writer.writeheader()
+                    for item, label in zip(items, labels):
+                        writer.writerow({**item, "label": label})
+                return path
+            labels = ["positive", "positive", "negative", "neutral"]
+            a = filled("a", labels)
+            imported = importar_anotaciones(scored, batch, a, "a", context("import-a"))
+            assert imported["imported"] == 4 and imported["omitted"] == 0
+            alien = root / "alien.csv"
+            alien.write_text(a.read_text(encoding="utf-8").replace(manifest["batch_id"], "foreign-batch", 1), encoding="utf-8")
+            try:
+                importar_anotaciones(scored, batch, alien, "alien-evaluator", context("alien-import"))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Se aceptaron IDs de ítem con un batch_id ajeno")
+            with closing(duckdb.connect(str(scored), read_only=True)) as con:
+                assert con.execute("SELECT count(*) FROM annotations").fetchone()[0] == 4
+            # V17: lote duplicado o ajeno se rechaza, sin inserciones parciales.
+            for bad, evaluator in ((a, "a"), (filled("invalid", labels[:3] + ["invented"]), "bad")):
+                try:
+                    importar_anotaciones(scored, batch, bad, evaluator, context("rejected"))
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("Se aceptó una importación inválida")
+            incomplete = evaluar_anotaciones(scored, batch, ("a", "b"), [result["measurement_id"]], context("incomplete"))
+            assert incomplete["status"] == "blocked" and incomplete["metrics"] is None
+            b = filled("b", labels[:3] + ["positive"])
+            importar_anotaciones(scored, batch, b, "b", context("import-b"))
+            pending = evaluar_anotaciones(scored, batch, ("a", "b"), [result["measurement_id"]], context("pending"))
+            assert pending["status"] == "blocked" and pending["agreement"]["observed"] == .75
+            item = items[-1]
+            adjudicar(scored, "protocol-v1", manifest["batch_id"], item["news_id"], item["company_id"],
+                      "neutral", "Reference adjudication", context("adjudicate"))
+            evaluated = evaluar_anotaciones(scored, batch, ("a", "b"), [result["measurement_id"]], context("evaluated"))
+            assert evaluated["status"] == "complete" and evaluated["metrics"][result["measurement_id"]]["n"] == 4
+            reference = {"path": evaluated["report_path"], "sha256": evaluated["report_sha256"], "schema_version": 1,
+                         "producer_run_id": "evaluated", "status": "complete"}
+            with closing(duckdb.connect(str(scored), read_only=True)) as con:
+                assert _validar_referencia_analisis(con, reference, result["measurement_id"], "protocol-v1") == reference
+                for name, changes, mid in (("pilot-reference", {"phase": "pilot"}, result["measurement_id"]),
+                                           ("incomplete-reference", {"status": "blocked"}, result["measurement_id"]),
+                                           ("different-measurement", {}, "other-measurement")):
+                    bad_path = root / (name + ".json")
+                    payload = {**json.loads(Path(evaluated["report_path"]).read_bytes()), **changes}
+                    bad_ref = {**reference, "path": str(bad_path), "sha256": write_json(bad_path, payload)}
+                    try:
+                        _validar_referencia_analisis(con, bad_ref, mid, "protocol-v1")
+                    except StageError as error:
+                        assert error.status == Status.BLOCKED
+                    else:
+                        raise AssertionError("Una referencia incompatible pasó el gate de análisis")
+            assert evaluar_anotaciones(pilot_db, pilot, ("a", "b"), [result["measurement_id"]], context("pilot-eval"))["status"] == "blocked"
+            corrupt_db = root / "corrupt.duckdb"
+            shutil.copyfile(scored, corrupt_db)
+            with closing(duckdb.connect(str(corrupt_db))) as con:
+                con.execute("UPDATE sentiment SET p_positive='NaN'::DOUBLE WHERE measurement_id=? AND news_id=?", [result["measurement_id"], items[0]["news_id"]])
+            corrupt = evaluar_anotaciones(corrupt_db, batch, ("a", "b"), [result["measurement_id"]], context("corrupt-evaluation"))
+            assert corrupt["status"] == "blocked" and corrupt["metrics"] is None, "La evaluación debe rechazar predicciones corruptas"
+            broken = ArtifactRef(batch.path, "0" * 64, batch.schema_version, batch.producer_run_id, batch.status)
+            try:
+                importar_anotaciones(scored, broken, a, "third", context("tampered"))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Se aceptó una tanda sin huella válida")
+            # Una referencia inválida no debe poder entrar por el formulario manual.
+            try:
+                registrar_anotacion(scored, "protocol-v1", "manual", "n0", "c", "a", "invented", context("bad-manual"))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Se aceptó una etiqueta manual inválida")
+            # V15/V16: modelo y tokenizador reales diminutos, pesos aleatorios
+            # con semilla 42, sin descarga ni pretensión de calidad predictiva.
+            import torch
+            from transformers import BertConfig, BertForSequenceClassification, BertTokenizerFast
+            from unittest.mock import patch
+            torch.manual_seed(42)
+            model_dir = root / "tiny_model"
+            model_dir.mkdir()
+            (model_dir / "vocab.txt").write_text(
+                "[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\nstrong\ngains\nprofit\ngrowth\nloss\nwarning\nupdate\ntoday\n!\n", encoding="utf-8")
+            tokenizer = BertTokenizerFast(vocab_file=str(model_dir / "vocab.txt"), do_lower_case=True)
+            tokenizer.save_pretrained(model_dir)
+            config = BertConfig(vocab_size=14, hidden_size=12, num_hidden_layers=1,
+                                num_attention_heads=2, intermediate_size=16, num_labels=3,
+                                id2label={0: "neutral", 1: "negative", 2: "positive"},
+                                hidden_dropout_prob=0, attention_probs_dropout_prob=0)
+            BertForSequenceClassification(config).save_pretrained(model_dir)
+            model_db = root / "model_source.duckdb"
+            shutil.copyfile(scored, model_db)
+            with closing(duckdb.connect(str(model_db))) as con:
+                for nid, text in (("duplicate", "Strong gains"), ("long", "gains " * 600)):
+                    con.execute("INSERT INTO news VALUES (?,?,NULL,'source',NULL,NULL,NULL,'unknown',1)", [nid, text])
+                    con.execute("INSERT INTO assignments VALUES (?,'c',NULL,NULL,'catalog','accepted')", [nid])
+            initial_hash = _hash_archivo(model_db)
+            from transformers import AutoModelForSequenceClassification
+            with patch.object(AutoModelForSequenceClassification, "from_pretrained", side_effect=OSError("fixture model unavailable")):
+                try:
+                    aplicar_sentimiento_finbert(model_db, model_name=str(model_dir), ctx=context("model-failure"))
+                except OSError:
+                    pass
+                else:
+                    raise AssertionError("Un fallo del modelo se convirtió en puntuación")
+            assert not (context("model-failure").output_dir / "sentimiento.duckdb").exists()
+            assert _hash_archivo(model_db) == initial_hash
+            with patch.object(torch.cuda, "is_available", return_value=False):
+                one = aplicar_sentimiento_finbert(model_db, model_name=str(model_dir), batch_size=1, ctx=context("one"))
+                many = aplicar_sentimiento_finbert(model_db, model_name=str(model_dir), batch_size=4, ctx=context("many"))
+            assert _hash_archivo(model_db) == initial_hash
+            assert one["news"] == 7 and one["unique_texts"] == 6 and one["device"] == "cpu"
+            assert one["measurement_id"] == many["measurement_id"]
+            with closing(duckdb.connect(one["database_path"], read_only=True)) as con:
+                scores_one = con.execute("SELECT news_id,label,p_positive,p_negative,p_neutral FROM sentiment_titles WHERE measurement_id=? ORDER BY news_id", [one["measurement_id"]]).fetchall()
+                assert con.execute("SELECT truncated FROM sentiment_titles WHERE measurement_id=? AND news_id='long'", [one["measurement_id"]]).fetchone()[0]
+            with closing(duckdb.connect(many["database_path"], read_only=True)) as con:
+                scores_many = con.execute("SELECT news_id,label,p_positive,p_negative,p_neutral FROM sentiment_titles WHERE measurement_id=? ORDER BY news_id", [many["measurement_id"]]).fetchall()
+            for arow, brow in zip(scores_one, scores_many):
+                assert arow[:2] == brow[:2]
+                assert all(math.isclose(a, b, abs_tol=1e-6) for a, b in zip(arow[2:], brow[2:]))
+            compare = evaluar_mediciones(Path(one["database_path"]), None, context("compare"))
+            assert compare["comparisons"][0]["common_titles"] == 4
+            assert compare["comparisons"][0]["interpretation"] == "agreement_not_accuracy"
+            assert compare["predictive_performance"] is None
+            # Regresión e2e: las bases reales de comparación tienen dos métodos.
+            exported = exportar_sentimiento(Path(one["database_path"]), root / "finbert.csv", measurement_id=one["measurement_id"])
+            assert exported["rows"] == one["export_rows"]
+            lexical_export = exportar_sentimiento(scored, root / "lexical.csv", measurement_id=result["measurement_id"])
+            assert lexical_export["rows"] == 6
+            with (root / "lexical.csv").open(encoding="utf-8-sig", newline="") as stream:
+                exported_rows = list(csv.DictReader(stream))
+            assert sum(r["status"] == "not_scored" and bool(r["reason"]) for r in exported_rows) == 2
+        return 0
     if suite == "integracion":
         # Integración de preprocesamiento y carga; P07-P12 científicos quedan fuera.
         for component in ("limpieza", "tratamientos", "duckdb"):
             verificar_sistema(component)
+        with TemporaryDirectory(prefix="tfm-ciencia-") as temporary:
+            root = Path(temporary)
+            flow = _flujo_tratamientos_sintetico(root)
+            load_ctx = ExecutionContext("load", root / "load", Event(), lambda _: None)
+            first = cargar_datos_validados(flow["manifest"], flow["normalizacion"], load_ctx, work_root=root)
+            assert first.status == Status.SUCCEEDED, first.blockers
+            base = _copiar_base_trabajo(first.artifacts[0].path,
+                                       ExecutionContext("science", root / "science", Event(), lambda _: None), "science")
+            import duckdb as _d
+            _con = _d.connect(str(first.artifacts[0].path), read_only=True)
+            _ids = [r[0] for r in _con.execute("SELECT news_id FROM news").fetchall()]
+            _con.close()
+            sesiones_csv = root / "sesiones.csv"
+            with sesiones_csv.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["news_id", "company_id", "entry_session", "rule"])
+                for nid in _ids:
+                    writer.writerow([nid, "", "2020-05-04", "first_open_strictly_after"])
+            poblar_news_sessions(base, sesiones_csv, ExecutionContext("s", root / "s", Event(), lambda _: None))
+            precios_csv = root / "precios.csv"
+            with precios_csv.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["instrument_id", "session", "open", "close", "volume"])
+                for i in range(22):
+                    day = (date(2020, 5, 4) + timedelta(days=i)).isoformat()
+                    writer.writerow(["sec:1", day, 100 + i, 101 + i, 1000])
+            importar_precios(base, precios_csv, ExecutionContext("p", root / "p", Event(), lambda _: None))
+            dict_csv = root / "dict.csv"
+            dict_csv.write_text("word,sentiment\nreports,positive\nquarter,negative\n", encoding="utf-8")
+            dres = aplicar_sentimiento_diccionario(base, dict_csv, ExecutionContext("d", root / "d", Event(), lambda _: None))
+            base = Path(dres["database_path"])
+            mid = dres["measurement_id"]
+            # Regresión: rules_json se lee de la columna correcta (no model_revision).
+            cons = consultar_sentimiento(base, mid)
+            assert cons["system"] == "loughran_mcdonald" and cons["model"] == _hash_archivo(dict_csv)
+            assert cons["by_title"] is True and cons["news"] >= 1
+            # Regresión: el CSV de asignar_sesiones no trae company_id; se deriva
+            # de las asignaciones aceptadas y nunca se inserta un vínculo nulo.
+            sin_empresa_csv = root / "sesiones_sin_empresa.csv"
+            with sin_empresa_csv.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["news_id", "availability_utc", "entry_session", "open_utc", "rule"])
+                for nid in _ids:
+                    writer.writerow([nid, "2020-05-03T22:00:00+00:00", "2020-05-04",
+                                     "2020-05-04T13:30:00+00:00", "first_open_strictly_after"])
+            sin_empresa_db = _copiar_base_trabajo(
+                base, ExecutionContext("s3", root / "s3", Event(), lambda _: None), "sin_empresa")
+            res_sin = poblar_news_sessions(
+                sin_empresa_db, sin_empresa_csv,
+                ExecutionContext("s4", root / "s4", Event(), lambda _: None))
+            assert res_sin["rows"] >= 1
+            with closing(_d.connect(str(sin_empresa_db), read_only=True)) as _sc:
+                assert _sc.execute(
+                    "SELECT count(*) FROM news_sessions WHERE company_id IS NULL").fetchone()[0] == 0
+            # poblar sesiones y precios en la copia de trabajo
+            poblar_news_sessions(base, sesiones_csv, ExecutionContext("s2", root / "s2", Event(), lambda _: None))
+            importar_precios(base, precios_csv, ExecutionContext("p2", root / "p2", Event(), lambda _: None))
+            panel_config = {"confirmed": True, "decision_revision": "D08-integration-fixture", "purpose": "synthetic",
+                            "aggregation": "title_mean", "mapping_revision": "mapping_v1", "price_revision": "manual",
+                            "coverage_revision": None, "company_ids": ["sec:1"], "start": "2020-05-04", "end": "2020-05-04",
+                            "calendar_id": "XNYS", "adjustment_policy": "unadjusted", "return_kind": "simple", "coverage_policy": "require_complete"}
+            pres = construir_panel(base, mid, ExecutionContext("panel", root / "panel", Event(), lambda _: None), config=panel_config)
+            assert pres["rows"] == 1 and pres["coverage_counts"] == {"unknown": 1}
+            # V13 (maestro 15.26.1): O_s=100, C_s=102, C_{s+19}=110 debe dar
+            # .02 / .10 / 110/102-1. La entrada cuenta como primera sesión.
+            v13_ctx = ExecutionContext("v13", root / "v13", Event(), lambda _: None)
+            v13_db = _copiar_base_trabajo(base, v13_ctx, "v13")
+            v13_csv = root / "precios_v13.csv"
+            with v13_csv.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["instrument_id", "session", "open", "close", "volume"])
+                for i, (day, _, _) in enumerate(_calendario_xnys(date(2020, 5, 4), date(2020, 6, 15))[0][:20]):
+                    writer.writerow(["sec:1", day, 100 if i == 0 else 110,
+                                     102 if i == 0 else 110, 1000])
+            importar_precios(v13_db, v13_csv,
+                             ExecutionContext("pv13", root / "pv13", Event(), lambda _: None))
+            construir_panel(v13_db, mid,
+                            ExecutionContext("panel_v13", root / "panel_v13", Event(), lambda _: None), config=panel_config)
+            with closing(_d.connect(str(v13_db), read_only=True)) as _vc:
+                v13 = _vc.execute(
+                    "SELECT end_1, end_20, r_1, r_20, r_1_20 FROM panel "
+                    "WHERE measurement_id=? AND r_1 IS NOT NULL LIMIT 1", [mid]).fetchone()
+            assert v13 is not None
+            assert str(v13[0]) == "2020-05-04" and str(v13[1]) == "2020-06-01"
+            assert abs(v13[2] - 0.02) < 1e-12
+            assert abs(v13[3] - 0.10) < 1e-12
+            assert abs(v13[4] - (110 / 102 - 1)) < 1e-12
+            assert abs((1 + v13[2]) * (1 + v13[4]) - (1 + v13[3])) < 1e-12
+            try:
+                analizar_asociaciones(base, mid, ExecutionContext("a", root / "a", Event(), lambda _: None))
+            except StageError as error:
+                assert error.code == "E_CONFIG_PENDING"
+            else:
+                raise AssertionError("D10 ausente permitió inferencia")
+            # Anotacion y adjudicacion en la copia de trabajo.
+            anot = registrar_anotacion(base, "proto1", "tanda1", _ids[0], "sec:1", "eval1",
+                                       "positive", ExecutionContext("an", root / "an", Event(), lambda _: None))
+            assert anot["status"] == "registered"
+            adj = adjudicar(base, "proto1", "tanda1", _ids[0], "sec:1", "negative", "acuerdo",
+                            ExecutionContext("ad", root / "ad", Event(), lambda _: None))
+            assert adj["status"] == "adjudicated"
+            import duckdb as _d2
+            with closing(_d2.connect(str(base), read_only=True)) as _con2:
+                assert _con2.execute("SELECT count(*) FROM annotations").fetchone()[0] == 1
+                assert _con2.execute("SELECT count(*) FROM adjudications").fetchone()[0] == 1
         return 0
     if suite == "limpieza":
         assert not clean_quality_gate(10, 1)["blocked"], "El 10 % exacto está permitido"
         assert clean_quality_gate(9, 1)["blocked"], "Más del 10 % debe bloquear"
         assert clean_quality_gate(0, 0)["blocked"], "No cargar población vacía"
         assert clean_title(" <b>Acme</b> &amp; earnings ") == "Acme & earnings"
+        assert midnight_previous_day("2020-01-01 00:00:00 UTC", ("%Y-%m-%d %H:%M:%S %Z",)) == "2019-12-31"
+        assert midnight_previous_day("2020-03-01T00:00:00+0200", ("%Y-%m-%dT%H:%M:%S%z",)) == "2020-02-29"
+        assert midnight_previous_day("2020-01-01", ("%Y-%m-%d",)) is None
         candidate = {"aliases": {("apple", "inc")}, "listings": {("AAPL", "XNAS")}}
         assert not direct_company_reference("Apple Inc $AAPL says Xiaomi will miss estimates", candidate)
         assert not direct_company_reference("Apple Inc $AAPL reports a deal with Xiaomi", candidate)
@@ -3794,6 +7122,32 @@ def verificar_sistema(suite: str) -> int:
                 else:
                     raise AssertionError("Un error de transporte debe abortar sin reiniciar")
             assert atascado.starts == 2 and atascado.closes == 2
+        # Sin candidatas ambiguas no se abre ni se consulta Qwen: la fusión de
+        # propuestas debe funcionar sin las variables de la fase de consultas.
+        with TemporaryDirectory(prefix="tfm-no-qwen-") as temporary:
+            root = Path(temporary)
+            flow = _flujo_tratamientos_sintetico(root)
+            catalog = root / "catalogo_empresas.json"
+            payload = json.loads(catalog.read_bytes().decode("utf-8"))
+            payload["entries"] = [e for e in payload["entries"] if e["company_id"] == "sec:1"]
+            catalog.write_text(json.dumps(payload), encoding="utf-8")
+            index = flow["files"]["audit.sqlite"]
+            ref = flow["files"]["informe_auditoria.json"]
+            rules = borrador_auditoria(ref, flow["report"])
+
+            class FakeRuntime:
+                def start(self, ctx):
+                    pass
+
+                def close(self):
+                    pass
+
+            with patch(f"{__name__}.DATA_DIR", root), \
+                 patch(f"{__name__}.infer_company_llama", side_effect=AssertionError("Qwen innecesario")):
+                ctx = ExecutionContext("no-qwen", root / "no-qwen", Event(), lambda _: None)
+                preview = simular_impacto(index, ref, flow["report"], ctx,
+                                          expected_rules=rules, company_runtime=FakeRuntime())
+            assert preview["company_disambiguation"]["queried"] == 0
         return 0
     if suite == "duckdb":
         import duckdb
@@ -3806,8 +7160,27 @@ def verificar_sistema(suite: str) -> int:
             assert first.status == Status.SUCCEEDED, first.blockers
             revision = json.loads(first.artifacts[1].path.read_bytes())
             base_path = first.artifacts[0].path
+            assert base_duckdb_activa(root) == base_path
             assert revision["status"] == "complete" and revision["counts"]["news"] == 20
             assert _hash_archivo(base_path) == revision["outputs"][0]["sha256"]
+            from unittest.mock import patch
+            index = flow["files"]["audit.sqlite"]
+            report_ref = flow["files"]["informe_auditoria.json"]
+            rules = borrador_auditoria(report_ref, flow["report"])
+            prepared_root = root / "prepared"
+            prepare_ctx = ExecutionContext("prepare", root / "prepare", Event(), lambda _: None)
+            with patch(f"{__name__}.DATA_DIR", root), \
+                 patch(f"{__name__}.infer_company_llama", return_value=("sec:1", "Acme Incorporated")), \
+                 patch(f"{__name__}.CompanyModelRuntime.start"), \
+                 patch(f"{__name__}.CompanyModelRuntime.close"):
+                prepared = preparar_datos(index, report_ref, flow["report"], rules,
+                                          prepare_ctx, work_root=prepared_root)
+            assert prepared.status == Status.SUCCEEDED, prepared.blockers
+            assert base_duckdb_activa(prepared_root) == prepared.artifacts[0].path
+            with closing(duckdb.connect(str(prepared.artifacts[0].path), read_only=True)) as prepared_db:
+                assert cobertura_finbert(prepared_db) == {
+                    "news_total": 20, "news_without_accepted_link": 2,
+                    "news_without_title": 0, "news_eligible": 20, "news_eligible_with_link": 18}
             with closing(sqlite3.connect(root / "publicacion.sqlite")) as registry:
                 assert registry.execute("SELECT revision_id FROM pointer").fetchone()[0] == revision["revision_id"]
                 assert registry.execute("SELECT count(*) FROM revisions").fetchone()[0] == 1
@@ -3972,9 +7345,52 @@ def main() -> int:
     sentiment = commands.add_parser("sentimiento", help="Aplicar FinBERT sobre el titular de las noticias en DuckDB")
     sentiment.add_argument("duckdb", type=Path, help="Ruta a datos.duckdb de una revisión publicada")
     sentiment.add_argument("--modelo", default="ProsusAI/finbert", help="Modelo HuggingFace de sentimiento")
+    sentiment.add_argument("--revision-modelo", help="Commit de Hugging Face; si se omite, se resuelve y registra")
     sentiment.add_argument("--alcance", choices=("title",), default="title", help="Texto a analizar")
     sentiment.add_argument("--lote", type=int, default=32, help="Tamaño de lote")
     sentiment.add_argument("--forzar", action="store_true", help="Recalcular aunque ya exista la medición")
+    quality = commands.add_parser("evaluar-mediciones", help="Cobertura, integridad y desacuerdos sin referencias")
+    quality.add_argument("duckdb", type=Path)
+    quality.add_argument("--medicion", action="append")
+    batch = commands.add_parser("preparar-anotacion", help="Preparar referencia opcional ciega")
+    batch.add_argument("duckdb", type=Path)
+    batch.add_argument("--protocolo", required=True)
+    batch.add_argument("--fase", choices=("pilot", "evaluation"), required=True)
+    batch.add_argument("--limite", type=int, default=150)
+    batch.add_argument("--semilla", type=int, required=True)
+    annotated = commands.add_parser("importar-anotaciones", help="Importar plantilla de una tanda opcional")
+    annotated.add_argument("duckdb", type=Path)
+    annotated.add_argument("manifest", type=Path)
+    annotated.add_argument("csv", type=Path)
+    annotated.add_argument("--evaluador", required=True)
+    evaluation = commands.add_parser("evaluar-anotaciones", help="Evaluar contra referencia opcional completa")
+    evaluation.add_argument("duckdb", type=Path)
+    evaluation.add_argument("manifest", type=Path)
+    evaluation.add_argument("--evaluador", action="append", required=True)
+    evaluation.add_argument("--medicion", action="append", required=True)
+    for command in (quality, batch, annotated, evaluation):
+        command.add_argument("--salida", type=Path, required=True)
+    for name in ("panel", "asociaciones", "ridge"):
+        command = commands.add_parser(name, help="Etapa científica con decisiones explícitas y versionadas")
+        command.add_argument("duckdb", type=Path)
+        command.add_argument("medicion")
+        command.add_argument("--config", type=Path, required=True)
+        command.add_argument("--salida", type=Path, required=True)
+    coverage = commands.add_parser("importar-cobertura", help="Importar evidencia independiente por empresa-sesión")
+    coverage.add_argument("duckdb", type=Path)
+    coverage.add_argument("csv", type=Path)
+    coverage.add_argument("--revision", required=True)
+    coverage.add_argument("--salida", type=Path, required=True)
+    publish = commands.add_parser("publicar-etapa", help="Publicar hija inmutable de un padre activo explícito")
+    publish.add_argument("duckdb", type=Path)
+    publish.add_argument("--padre", required=True)
+    publish.add_argument("--etapa", choices=("calendar", "measurement", "panel"), required=True)
+    publish.add_argument("--trabajo", type=Path, default=DEFAULT_WORK_ROOT)
+    publish.add_argument("--salida", type=Path, required=True)
+    accept = commands.add_parser("aceptacion", help="Generar matriz V01–V58 con pruebas frescas y pendientes explícitos")
+    accept.add_argument("--salida", type=Path, required=True)
+    drafts = commands.add_parser("plantillas-ciencia", help="Guardar propuesta de configuración sin confirmar")
+    drafts.add_argument("--salida", type=Path, required=True)
     resolve = commands.add_parser("resolver-ticker", help="Consultar ticker histórico por nombre y fecha, sin Qwen")
     resolve.add_argument("nombre")
     resolve.add_argument("fecha", type=date.fromisoformat)
@@ -3989,7 +7405,7 @@ def main() -> int:
     confirm.add_argument("manifest", type=Path)
     confirm.add_argument("impact", type=Path)
     verify.add_argument("--suite", required=True,
-                        choices=("contratos", "fuente", "auditoria", "tratamientos", "duckdb", "limpieza", "integracion"))
+                        choices=("contratos", "fuente", "auditoria", "tratamientos", "duckdb", "limpieza", "medicion", "ciencia", "ridge", "publicacion", "e2e", "aceptacion", "integracion"))
     args = parser.parse_args()
     try:
         if args.command == "diagnostico":
@@ -3999,8 +7415,38 @@ def main() -> int:
         elif args.command == "importar-cotizaciones":
             print(importar_cotizaciones(args.catalogo, args.origen, args.destino, args.revision))
         elif args.command == "verificar":
-            verificar_sistema(args.suite)
+            result = verificar_sistema(args.suite)
+            if result:
+                return result
             print(f"Comprobaciones de {args.suite} superadas.")
+        elif args.command == "plantillas-ciencia":
+            print(json.dumps(guardar_plantillas_cientificas(args.salida), ensure_ascii=False, indent=2))
+        elif args.command in ("panel", "asociaciones", "ridge", "importar-cobertura", "publicar-etapa", "aceptacion"):
+            ctx = ExecutionContext(uuid4().hex, args.salida, Event(), print)
+            if args.command == "aceptacion":
+                result = ejecutar_aceptacion(ctx)
+            elif args.command == "publicar-etapa":
+                result = publicar_revision_cientifica(args.duckdb, args.padre, args.etapa, ctx, work_root=args.trabajo)
+            elif args.command == "importar-cobertura":
+                result = importar_cobertura(args.duckdb, args.csv, args.revision, ctx)
+            else:
+                operation = {"panel": construir_panel, "asociaciones": analizar_asociaciones, "ridge": entrenar_ridge}[args.command]
+                result = operation(args.duckdb, args.medicion, ctx, config=leer_config_cientifica(args.config))
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 2 if result.get("status") in ("incomplete", "blocked") else 0
+        elif args.command in ("evaluar-mediciones", "preparar-anotacion", "importar-anotaciones", "evaluar-anotaciones"):
+            ctx = ExecutionContext(uuid4().hex, args.salida, Event(), print)
+            if args.command == "evaluar-mediciones":
+                result = evaluar_mediciones(args.duckdb, args.medicion, ctx)
+            elif args.command == "preparar-anotacion":
+                result = asdict(preparar_anotacion(args.duckdb, args.protocolo, args.fase, args.limite, args.semilla, ctx))
+                result["path"] = str(result["path"])
+            elif args.command == "importar-anotaciones":
+                result = importar_anotaciones(args.duckdb, abrir_tanda(args.manifest), args.csv, args.evaluador, ctx)
+            else:
+                result = evaluar_anotaciones(args.duckdb, abrir_tanda(args.manifest), args.evaluador, args.medicion, ctx)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 2 if result.get("status") == "blocked" else 0
         elif args.command == "confirmar-plan":
             run_id = uuid4().hex
             ctx = ExecutionContext(run_id, PROJECT_ROOT / "output" / "runs" / run_id, Event(), lambda _: None)
@@ -4010,7 +7456,7 @@ def main() -> int:
             ctx = ExecutionContext(run_id, PROJECT_ROOT / "output" / "runs" / run_id, Event(), print)
             print(json.dumps(aplicar_sentimiento_finbert(args.duckdb, model_name=args.modelo,
                                                         scope=args.alcance, batch_size=args.lote,
-                                                        forzar=args.forzar, ctx=ctx), ensure_ascii=False, indent=2))
+                                                        forzar=args.forzar, ctx=ctx, model_revision=args.revision_modelo), ensure_ascii=False, indent=2))
         elif args.command == "validar-identidad":
             ctx = ExecutionContext(uuid4().hex, PROJECT_ROOT / "output" / "runs", Event(), lambda _: None)
             print(json.dumps(validar_identidad_auditada(args.manifest, ctx), ensure_ascii=True))
@@ -4055,6 +7501,8 @@ def main() -> int:
                             "\n".join(result.blockers) + "\n")
             for ref in result.artifacts:
                 print(ref.path)
+    except StageError as error:
+        parser.exit(2 if error.status == Status.BLOCKED else 1, f"{error.code}: {error}\n")
     except ValueError as error:
         parser.exit(2, f"{error}\n")
     except (OSError, RuntimeError) as error:

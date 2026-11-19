@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.14.7"
-# dependencies = ["customtkinter==5.2.2", "duckdb==2.0.0", "pytz==2026.6"]
+# dependencies = ["customtkinter==5.2.2", "duckdb==2.0.0", "pytz==2026.6", "torch==2.11.0", "transformers==4.57.6", "exchange-calendars==4.11.3", "numpy==2.5.5"]
 # ///
 """Interfaz local de la aplicación del TFM."""
 
@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from uuid import uuid4
 
 import customtkinter as ctk
@@ -73,7 +73,7 @@ def issue_name(code):
 
 
 def action_name(code, action):
-    return ISSUE_ACTION_NAMES.get(code, {}).get(action, ACTIONS[action])
+    return ISSUE_ACTION_NAMES.get(code, {}).get(action) or ACTIONS.get(action, action)
 
 
 class TfmWindow(ctk.CTk):
@@ -89,6 +89,8 @@ class TfmWindow(ctk.CTk):
         self.closing = False
         self.report = self.index = self.report_ref = None
         self.rules = {}
+        self.impact_gate = None
+        self.issue_levels = {}
         self.selected_code = None
         self.normalizacion_dir = None
         self.load_allowed = False
@@ -97,6 +99,7 @@ class TfmWindow(ctk.CTk):
         self.detail_window = None
         self.detail_page = None
         self.detail_filters = None
+        self.detail_token = 0
         self.protocol("WM_DELETE_WINDOW", self.request_close)
         self.build()
         self.after(100, self.poll)
@@ -129,18 +132,42 @@ class TfmWindow(ctk.CTk):
         self.modules = ctk.CTkTabview(self, anchor="nw")
         self.modules.pack(fill="both", expand=True, padx=16, pady=(0, 10))
         audit = self.modules.add("Auditoría")
+        self.module_rows = {}
         for title, description in (
             ("Noticias y tickers", "Vincular noticias con empresas y preparar su cruce con sesiones y precios."),
-            ("Modelos", "Puntuar sentimiento y evaluar modelos. Entrenar solo en las etapas que lo contemplen."),
-            ("Asociaciones", "Analizar la relación entre las noticias, el sentimiento y los rendimientos."),
-            ("Resultados", "Consultar los resultados de los análisis del TFM."),
+            ("Modelos", "Puntuar sentimiento con FinBERT y con el diccionario financiero."),
+            ("Asociaciones", "Analizar la relación entre el sentimiento y los rendimientos a 1 y 20 sesiones."),
+            ("Resultados", "Consultar mediciones guardadas y exportarlas a CSV."),
         ):
             page = self.modules.add(title)
             ctk.CTkLabel(page, text=title, font=ctk.CTkFont(size=22, weight="bold")).pack(anchor="w", padx=20, pady=(22, 4))
             ctk.CTkLabel(page, text=description, wraplength=670, justify="left").pack(anchor="w", padx=20)
-            ctk.CTkLabel(page, text="Pendiente de implementación").pack(anchor="w", padx=20, pady=12)
+            row = self.line(page)
+            self.module_rows[title] = row
+            ctk.CTkLabel(page, text="Los resultados y el detalle se muestran en Auditoría · Impacto.",
+                         anchor="w", text_color="gray").pack(anchor="w", padx=20, pady=(10, 0))
         self.modules.set("Auditoría")
         self.build_audit(audit)
+        self.button(self.module_rows["Noticias y tickers"], "Asignar sesiones", self.run_sessions)
+        self.button(self.module_rows["Noticias y tickers"], "Cargar sesiones en base", self.run_load_sessions)
+        self.button(self.module_rows["Noticias y tickers"], "Importar precios", self.run_import_prices)
+        self.button(self.module_rows["Noticias y tickers"], "Construir panel", self.run_panel)
+        self.button(self.module_rows["Noticias y tickers"], "Importar cobertura", self.run_coverage)
+        self.button(self.module_rows["Modelos"], "Aplicar sentimiento (FinBERT)", self.run_sentiment)
+        self.button(self.module_rows["Modelos"], "Sentimiento diccionario", self.run_dict)
+        self.button(self.module_rows["Modelos"], "Evaluar mediciones", self.run_measurement_quality)
+        reference_row = self.line(self.module_rows["Modelos"].master)
+        self.button(reference_row, "Preparar referencia (opcional)", self.run_reference_batch)
+        self.button(reference_row, "Importar referencia", self.run_reference_import)
+        self.button(reference_row, "Evaluar referencia", self.run_reference_evaluation)
+        self.button(self.module_rows["Asociaciones"], "Analizar asociaciones", self.run_analysis)
+        self.button(self.module_rows["Asociaciones"], "Ridge (condicional)", self.run_ridge)
+        self.button(self.module_rows["Asociaciones"], "Registrar anotación", self.run_annotate)
+        self.button(self.module_rows["Asociaciones"], "Adjudicar desacuerdo", self.run_adjudicate)
+        self.button(self.module_rows["Resultados"], "Ver resultados", self.open_sentiment)
+        self.button(self.module_rows["Resultados"], "Exportar CSV", self.export_sentiment)
+        self.button(self.module_rows["Resultados"], "Publicar revisión", self.run_publish_stage)
+        self.button(self.module_rows["Resultados"], "Verificar aceptación", self.run_acceptance)
 
     def build_audit(self, parent):
         header = ctk.CTkFrame(parent, fg_color="transparent")
@@ -160,7 +187,7 @@ class TfmWindow(ctk.CTk):
         self.simulate = self.button(row, "Ejecutar mitigaciones e impacto", self.simulate_impact)
         self.normalize = self.button(row, "Ejecutar normalización", self.run_normalization)
         self.load_base = self.button(row, "Cargar a DuckDB", self.run_load)
-        self.sentiment_base = self.button(row, "Aplicar sentimiento (FinBERT)", self.run_sentiment)
+        self.prepare_base = self.button(row, "Preparar datos", self.run_prepare)
         self.impact = ctk.CTkTextbox(impact, wrap="word", state="disabled")
         self.impact.pack(fill="both", expand=True, padx=5, pady=8)
         self.reset_impact()
@@ -281,6 +308,9 @@ class TfmWindow(ctk.CTk):
         self.simulate.configure(state=state if self.rules else "disabled")
         self.normalize.configure(state=state if self.impact_path and self.report["audit_complete"] else "disabled")
         self.load_base.configure(state=state if self.normalizacion_dir and self.load_allowed else "disabled")
+        self.prepare_base.configure(state=state if self.rules and self.report and
+                                    self.report["audit_complete"] and self.impact_gate is not None
+                                    and not self.impact_gate.get("blocked") else "disabled")
 
     @property
     def decision_codes(self):
@@ -324,6 +354,7 @@ class TfmWindow(ctk.CTk):
     def load_record(self, path, scope):
         if self.detail_window is not None and self.detail_window.winfo_exists():
             self.detail_window.destroy()
+        self.detail_token += 1
         self.detail_window = self.detail_page = self.detail_filters = None
         self.report = self.index = self.report_ref = None
         self.rules = {}
@@ -342,16 +373,17 @@ class TfmWindow(ctk.CTk):
         self.show_text(self.operation_log, "")
         self.log_operation(f"Archivo seleccionado: {path.name}")
         known = self.known_records().get(path.resolve())
+        name = known[1] if known else path.name
         if known:
-            scope, name = known
-        else:
-            name = path.name
+            scope = known[0]
         self.scope.set("Muestra")
         self.scope_changed(None)
+        digits = "".join(character for character in path.stem if character.isdigit())
+        sample_method = (f"Primeros {int(digits):,} del original; muestra técnica no aleatoria"
+                         if digits else "Muestra técnica no aleatoria del original")
         for field, value in (
             (self.parent_hash, FNSPID_HASH if known and scope == "Muestra" else ""),
-            (self.sample_method, f"Primeros {name} del original; muestra técnica no aleatoria"
-             if known and scope == "Muestra" else ""),
+            (self.sample_method, sample_method if known and scope == "Muestra" else ""),
             (self.parent_path, str(FNSPID_CSV) if known and scope == "Muestra" else ""),
         ):
             self.set_entry(field, value)
@@ -420,7 +452,10 @@ class TfmWindow(ctk.CTk):
             try:
                 self.events.put(("done", work()))
             except Exception as error:
-                self.events.put(("error", f"{type(error).__name__}: {error}"))
+                if isinstance(error, backend.StageError) and error.status == backend.Status.CANCELLED:
+                    self.events.put(("cancelled", str(error)))
+                else:
+                    self.events.put(("error", f"{type(error).__name__}: {error}"))
 
         Thread(target=worker).start()
 
@@ -472,7 +507,10 @@ class TfmWindow(ctk.CTk):
                 self.destroy()
                 return
             self.refresh_controls()
-            if kind == "error":
+            if kind == "cancelled":
+                self.status.set(payload)
+                self.log_operation(f"Operación cancelada: {payload}")
+            elif kind == "error":
                 self.status.set(payload)
                 self.log_operation(f"Operación interrumpida: {payload}")
                 messagebox.showerror("Operación interrumpida", payload, parent=self)
@@ -516,6 +554,9 @@ class TfmWindow(ctk.CTk):
             self.status.set(str(error))
             return
         path, ctx = Path(self.csv.get().strip()), self.context()
+        if not path.is_file():
+            self.status.set(f"No existe el archivo CSV: {path}")
+            return
         config = backend.InspectionConfig(spec.encoding or None, spec.delimiter or None, spec.quotechar, spec.escapechar,
                                           spec.doublequote, spec.header, spec.column_map)
 
@@ -555,6 +596,8 @@ class TfmWindow(ctk.CTk):
                                          sample_method=self.sample_method.get().strip() if sample else None,
                                          parent_source_path=self.parent_path.get().strip() or None if sample else None)
             path = Path(self.csv.get().strip())
+            if not path.is_file():
+                raise ValueError(f"No existe el archivo CSV: {path}")
         except ValueError as error:
             self.status.set(str(error))
             return
@@ -582,6 +625,12 @@ class TfmWindow(ctk.CTk):
             self.open_audit(Path(path))
 
     def open_audit(self, path):
+        path = Path(path)
+        if not path.is_file():
+            self.status.set(f"No existe el manifiesto: {path}")
+            self.log_operation(f"No existe el manifiesto: {path}")
+            return
+
         def work():
             index, ref, report = backend.abrir_auditoria(path)
             levels = backend.gravedad_por_incidencia(index)
@@ -737,6 +786,8 @@ class TfmWindow(ctk.CTk):
             return
         if self.detail_window is not None and self.detail_window.winfo_exists():
             self.detail_window.destroy()
+        self.detail_token += 1
+        token = self.detail_token
         window = ctk.CTkToplevel(self)
         window.title(f"Filas afectadas · {issue_name(code)}")
         window.geometry("900x620")
@@ -764,11 +815,15 @@ class TfmWindow(ctk.CTk):
         scrollbar.pack(side="right", fill="y")
         self.detail_tree.bind("<<TreeviewSelect>>", self.select_detail_row)
         row = self.line(window)
-        self.detail_previous = ctk.CTkButton(row, text="Anterior", width=110,
-                                             command=lambda: self.load_detail_page(self.detail_page.offset - self.detail_page.limit))
+        self.detail_previous = ctk.CTkButton(
+            row, text="Anterior", width=110,
+            command=lambda: self.detail_page and self.load_detail_page(
+                self.detail_page.offset - self.detail_page.limit))
         self.detail_previous.pack(side="left", padx=4)
-        self.detail_next = ctk.CTkButton(row, text="Siguiente", width=110,
-                                         command=lambda: self.load_detail_page(self.detail_page.offset + self.detail_page.limit))
+        self.detail_next = ctk.CTkButton(
+            row, text="Siguiente", width=110,
+            command=lambda: self.detail_page and self.load_detail_page(
+                self.detail_page.offset + self.detail_page.limit))
         self.detail_next.pack(side="left", padx=4)
         self.detail_previous.configure(state="disabled")
         self.detail_next.configure(state="disabled")
@@ -776,15 +831,23 @@ class TfmWindow(ctk.CTk):
         self.detail_status.pack(side="left", padx=8)
         self.detail_evidence = ctk.CTkTextbox(window, wrap="word", height=140, state="disabled")
         self.detail_evidence.pack(fill="x", padx=10, pady=(0, 10))
-        self.load_detail_page(0)
+        self.load_detail_page(0, token)
 
-    def load_detail_page(self, offset):
+    def load_detail_page(self, offset, token=None):
+        if self.detail_filters is None or self.finished:
+            return
+        if token is None:
+            self.detail_token += 1
+            token = self.detail_token
         index, filters = self.index, self.detail_filters
         self.start("Consultando las filas de esta incidencia…",
                    lambda: backend.consultar_incidencias(index, filters, offset, 50),
-                   self.show_detail_page)
+                   lambda page: self.show_detail_page(page, token))
 
-    def show_detail_page(self, page):
+    def show_detail_page(self, page, token=None):
+        # Una consulta en vuelo no debe pintar los widgets de una ventana nueva.
+        if token is not None and token != self.detail_token:
+            return
         if self.detail_window is None or not self.detail_window.winfo_exists():
             return
         self.detail_page = page
@@ -830,6 +893,7 @@ class TfmWindow(ctk.CTk):
 
     def reset_impact(self):
         self.impact_path = None
+        self.impact_gate = None
         self.normalizacion_dir = None
         self.load_allowed = False
         self.normalize.configure(state="disabled")
@@ -869,6 +933,19 @@ class TfmWindow(ctk.CTk):
         self.refresh_controls()
         messagebox.showinfo("Normalización terminada", message, parent=self)
 
+    def run_prepare(self):
+        if (self.finished or not self.rules or not self.report or not self.report["audit_complete"]
+                or not self.impact_gate or self.impact_gate.get("blocked")):
+            return
+        index, ref, report, rules = self.index, self.report_ref, self.report, dict(self.rules)
+        ctx = self.context()
+        self.reset_impact()
+        self.start("Preparando datos para FinBERT…",
+                   lambda: backend.preparar_datos(index, ref, report, rules, ctx,
+                                                  company_runtime=self.company_runtime),
+                   lambda r: self.show_load(r, "Preparación terminada", "Preparación no completada"),
+                   cancellable=True, with_bar=True)
+
     def run_load(self):
         if not self.normalizacion_dir or not self.load_allowed or self.finished:
             return
@@ -879,12 +956,12 @@ class TfmWindow(ctk.CTk):
                    lambda: backend.cargar_datos_validados(manifest, target, ctx),
                    self.show_load, cancellable=True, with_bar=True)
 
-    def show_load(self, result):
+    def show_load(self, result, titulo="Carga a DuckDB terminada", fallo="Carga no completada"):
         if result.status != backend.Status.SUCCEEDED:
-            message = "\n".join(result.blockers) or f"Carga {result.status}."
+            message = "\n".join(result.blockers) or f"Operación {result.status}."
             self.status.set(message)
             self.log_operation(message)
-            messagebox.showinfo("Carga no completada", message, parent=self)
+            messagebox.showinfo(fallo, message, parent=self)
             return
         if len(result.artifacts) != 2:
             raise ValueError("La carga no devolvió sus dos productos verificados.")
@@ -896,37 +973,412 @@ class TfmWindow(ctk.CTk):
                    f"{result.artifacts[0].path}")
         self.log_operation(message)
         self.status.set(message.splitlines()[0])
-        messagebox.showinfo("Carga a DuckDB terminada", message, parent=self)
+        messagebox.showinfo(titulo, message, parent=self)
+
+    def run_load_sessions(self):
+        db = filedialog.askopenfilename(initialdir=RUNS, title="Base DuckDB",
+                                       filetypes=[("DuckDB", "*.duckdb")])
+        if not db:
+            return
+        csvp = filedialog.askopenfilename(title="CSV de sesiones", filetypes=[("CSV", "*.csv")])
+        if not csvp:
+            return
+        ctx = self.context()
+        self.start("Cargando sesiones…",
+                   lambda: backend.poblar_news_sessions(Path(db), Path(csvp), ctx),
+                   lambda r: messagebox.showinfo("Sesiones", f"{r['rows']:,} filas cargadas.", parent=self))
+
+    def run_import_prices(self):
+        db = filedialog.askopenfilename(initialdir=RUNS, title="Base DuckDB",
+                                       filetypes=[("DuckDB", "*.duckdb")])
+        if not db:
+            return
+        csvp = filedialog.askopenfilename(title="CSV de precios", filetypes=[("CSV", "*.csv")])
+        if not csvp:
+            return
+        ctx = self.context()
+        self.start("Importando precios…",
+                   lambda: backend.importar_precios(Path(db), Path(csvp), ctx),
+                   lambda r: messagebox.showinfo("Precios", f"{r['rows']:,} filas importadas.", parent=self))
+
+    def run_sessions(self):
+        path = filedialog.askopenfilename(initialdir=RUNS, title="Base DuckDB para calendario",
+                                         filetypes=[("DuckDB", "*.duckdb")])
+        if path:
+            ctx = self.context()
+            self.start("Asignando sesiones NYSE…",
+                       lambda: backend.asignar_sesiones(Path(path), ctx),
+                       lambda result: messagebox.showinfo("Sesiones asignadas",
+                           f"{result['rows']:,} noticias.\n{result['output']['path']}", parent=self),
+                       cancellable=True, with_bar=True)
+
+    def run_panel(self):
+        path = filedialog.askopenfilename(initialdir=RUNS, title="Base DuckDB para panel",
+                                         filetypes=[("DuckDB", "*.duckdb")])
+        if not path:
+            return
+        mid = simpledialog.askstring("Medición", "measurement_id (FinBERT):", parent=self)
+        if not mid:
+            return
+        config_path = self.scientific_config("Decisiones de población, precios y agregación (D04/D06/D08)")
+        if config_path is None:
+            return
+        ctx = self.context()
+        self.start("Construyendo panel…",
+                   lambda: backend.construir_panel(Path(path), mid, ctx, config=backend.leer_config_cientifica(config_path)),
+                   lambda r: messagebox.showinfo("Panel", f"{r['rows']:,} filas construidas.", parent=self),
+                   cancellable=True, with_bar=True)
+
+    def scientific_config(self, title):
+        path = filedialog.askopenfilename(parent=self, title=title, initialdir=backend.PROJECT_ROOT,
+                                         filetypes=[("Configuración científica", "*.json")])
+        return Path(path) if path else None
+
+    def run_coverage(self):
+        db = self.base_trabajo("Copia de trabajo para incorporar evidencia de cobertura")
+        if db is None:
+            return
+        csv_path = filedialog.askopenfilename(parent=self, title="Cobertura por empresa y sesión con evidencia", filetypes=[("CSV", "*.csv")])
+        if not csv_path:
+            return
+        revision = simpledialog.askstring("Cobertura", "Revisión de la evidencia de cobertura:", parent=self)
+        if not revision:
+            return
+        ctx = self.context()
+        self.start("Importando evidencia de cobertura…", lambda: backend.importar_cobertura(db, Path(csv_path), revision, ctx),
+                   self.show_evaluation, cancellable=True, with_bar=True)
+
+    def run_dict(self):
+        source = filedialog.askopenfilename(initialdir=RUNS, title="Base DuckDB para diccionario",
+                                           filetypes=[("DuckDB", "*.duckdb")])
+        if not source:
+            return
+        dpath = filedialog.askopenfilename(title="Diccionario Loughran-McDonald (CSV)",
+                                          filetypes=[("CSV", "*.csv")])
+        if not dpath:
+            return
+        ctx = self.context()
+        self.start("Aplicando diccionario…",
+                   lambda: backend.aplicar_sentimiento_diccionario(Path(source), Path(dpath), ctx),
+                   self.show_dictionary,
+                   cancellable=True, with_bar=True)
+
+    def show_dictionary(self, result):
+        message = (f"Diccionario aplicado. {result['assignments']:,} asignaciones. "
+                   f"Palabras pos/neg: {result['positive_words']}/{result['negative_words']}.\n"
+                   f"measurement_id: {result['measurement_id']}\n{result['database_path']}")
+        self.show_text(self.impact, message)
+        self.modules.set("Auditoría")
+        self.tabs.set("Impacto")
+        self.status.set(message.splitlines()[0])
+        self.log_operation(message)
+        messagebox.showinfo("Diccionario", message, parent=self)
+
+    def show_evaluation(self, result):
+        text = json.dumps(result, ensure_ascii=False, indent=2)
+        self.show_text(self.impact, text)
+        self.modules.set("Auditoría")
+        self.tabs.set("Impacto")
+        message = ("Evaluación bloqueada: consulta los motivos." if result.get("status") == "blocked" else
+                   "Verificación incompleta: consulta los pendientes." if result.get("status") == "incomplete" else "Informe de evaluación guardado.")
+        self.status.set(message)
+        self.log_operation(message + " " + result.get("report_path", ""))
+
+    def run_publish_stage(self):
+        db = self.base_trabajo("Copia de trabajo que se publicará como revisión hija")
+        if db is None:
+            return
+        fields = self.pedir_campos("Publicar revisión científica", [
+            ("parent", "Identificador de la revisión padre activa"),
+            ("stage", "Etapa: calendar, measurement o panel")])
+        if not fields:
+            return
+        ctx = self.context()
+        self.start("Verificando y publicando revisión hija…",
+                   lambda: backend.publicar_revision_cientifica(db, fields["parent"], fields["stage"], ctx),
+                   self.show_evaluation, cancellable=True, with_bar=True)
+
+    def run_acceptance(self):
+        ctx = self.context()
+        self.start("Verificando casos de aceptación…", lambda: backend.ejecutar_aceptacion(ctx),
+                   self.show_evaluation, cancellable=True, with_bar=True)
+
+    def run_measurement_quality(self):
+        db = self.base_trabajo("Base con las mediciones que se van a evaluar")
+        if db is None:
+            return
+        ctx = self.context()
+        self.start("Comprobando cobertura y calidad…", lambda: backend.evaluar_mediciones(db, None, ctx),
+                   self.show_evaluation, cancellable=True, with_bar=True)
+
+    def run_reference_batch(self):
+        db = self.base_trabajo("Base para preparar una referencia opcional")
+        if db is None:
+            return
+        fields = self.pedir_campos("Referencia opcional · sin predicciones ni precios", [
+            ("protocol", "Revisión del protocolo"), ("phase", "Fase: pilot o evaluation"),
+            ("limit", "Máximo de ítems"), ("seed", "Semilla entera")])
+        if not fields:
+            return
+        ctx = self.context()
+        self.start("Preparando tanda de referencia…",
+                   lambda: backend.preparar_anotacion(db, fields["protocol"], fields["phase"],
+                                                      int(fields["limit"]), int(fields["seed"]), ctx),
+                   lambda ref: messagebox.showinfo("Referencia opcional", f"Plantilla y manifiesto en:\n{ref.path.parent}", parent=self),
+                   cancellable=True, with_bar=True)
+
+    def reference_inputs(self, title):
+        db = self.base_trabajo(title)
+        if db is None:
+            return None
+        manifest = filedialog.askopenfilename(parent=self, title="Manifiesto de la tanda de referencia",
+                                              initialdir=RUNS, filetypes=[("JSON", "*.json")])
+        return (db, Path(manifest)) if manifest else None
+
+    def run_reference_import(self):
+        inputs = self.reference_inputs("Copia de trabajo para importar referencias")
+        if not inputs:
+            return
+        csv_path = filedialog.askopenfilename(parent=self, title="Plantilla CSV cumplimentada", filetypes=[("CSV", "*.csv")])
+        if not csv_path:
+            return
+        evaluator = simpledialog.askstring("Referencia opcional", "Identificador del evaluador:", parent=self)
+        if not evaluator:
+            return
+        db, manifest = inputs
+        ctx = self.context()
+        self.start("Validando e importando referencias…",
+                   lambda: backend.importar_anotaciones(db, backend.abrir_tanda(manifest), Path(csv_path), evaluator, ctx),
+                   lambda r: messagebox.showinfo("Referencias", f"{r['imported']} importadas; {r['omitted']} omitidas.", parent=self),
+                   cancellable=True, with_bar=True)
+
+    def run_reference_evaluation(self):
+        inputs = self.reference_inputs("Base con referencias y mediciones")
+        if not inputs:
+            return
+        fields = self.pedir_campos("Evaluación contra referencia opcional", [
+            ("a", "Primer evaluador"), ("b", "Segundo evaluador"),
+            ("ids", "Identificadores de medición, separados por comas")])
+        if not fields:
+            return
+        db, manifest = inputs
+        ctx = self.context()
+        self.start("Evaluando referencias…",
+                   lambda: backend.evaluar_anotaciones(db, backend.abrir_tanda(manifest),
+                       (fields["a"], fields["b"]), [v.strip() for v in fields["ids"].split(",")], ctx),
+                   self.show_evaluation, cancellable=True, with_bar=True)
+
+    def run_analysis(self):
+        path = filedialog.askopenfilename(initialdir=RUNS, title="Base DuckDB para análisis",
+                                         filetypes=[("DuckDB", "*.duckdb")])
+        if not path:
+            return
+        mid = simpledialog.askstring("Medición", "measurement_id:", parent=self)
+        if not mid:
+            return
+        config_path = self.scientific_config("Decisiones de estimación, controles y contraste (D10)")
+        if config_path is None:
+            return
+        ctx = self.context()
+        self.start("Analizando asociaciones…",
+                   lambda: backend.analizar_asociaciones(Path(path), mid, ctx, config=backend.leer_config_cientifica(config_path)),
+                   self.show_evaluation, cancellable=True, with_bar=True)
+
+    def run_ridge(self):
+        path = filedialog.askopenfilename(initialdir=RUNS, title="Base DuckDB para Ridge",
+                                         filetypes=[("DuckDB", "*.duckdb")])
+        if not path:
+            return
+        mid = simpledialog.askstring("Medición", "measurement_id:", parent=self)
+        if not mid:
+            return
+        config_path = self.scientific_config("Activación, cortes temporales y selección de lambda (D11)")
+        if config_path is None:
+            return
+        ctx = self.context()
+        self.start("Entrenando Ridge…",
+                   lambda: backend.entrenar_ridge(Path(path), mid, ctx, config=backend.leer_config_cientifica(config_path)),
+                   self.show_evaluation, cancellable=True, with_bar=True)
+
+    def base_trabajo(self, titulo):
+        seleccion = filedialog.askopenfilename(parent=self, title=titulo, initialdir=RUNS,
+                                               filetypes=[("DuckDB", "*.duckdb")])
+        if not seleccion:
+            return None
+        ruta = Path(seleccion)
+        if not ruta.is_file():
+            self.status.set(f"No existe la base de trabajo: {ruta}")
+            return None
+        return ruta
+
+    def pedir_campos(self, titulo, campos):
+        """Formulario modal mínimo para los metadatos de validación humana."""
+        if self.finished:
+            return None
+        dialog = ctk.CTkToplevel(self)
+        dialog.title(titulo)
+        dialog.transient(self)
+        dialog.grab_set()
+        entries = {}
+        for key, label in campos:
+            ctk.CTkLabel(dialog, text=label, anchor="w").pack(fill="x", padx=12, pady=(10, 0))
+            entry = ctk.CTkEntry(dialog, width=420)
+            entry.pack(fill="x", padx=12)
+            entries[key] = entry
+        resultado = {}
+
+        def aceptar():
+            resultado.update({key: entry.get().strip() for key, entry in entries.items()})
+            dialog.destroy()
+
+        row = self.line(dialog)
+        ctk.CTkButton(row, text="Aceptar", command=aceptar).pack(side="left", padx=6, pady=12)
+        ctk.CTkButton(row, text="Cancelar", command=dialog.destroy).pack(side="left", padx=6)
+        self.wait_window(dialog)
+        return resultado if resultado and all(resultado.values()) else None
+
+    def run_annotate(self):
+        db = self.base_trabajo("Base de trabajo para anotar")
+        if db is None:
+            return
+        campos = self.pedir_campos("Registrar anotación", [
+            ("protocol_revision", "Revisión del protocolo"), ("round_id", "Ronda"),
+            ("news_id", "news_id"), ("company_id", "company_id"),
+            ("evaluator_id", "Evaluador"), ("label", "Etiqueta final"),
+        ])
+        if not campos:
+            return
+        ctx = self.context()
+
+        def done(_):
+            message = "Anotación registrada en la copia de trabajo."
+            self.log_operation(message)
+            self.status.set(message)
+            messagebox.showinfo("Anotación", message, parent=self)
+
+        self.start("Registrando anotación…",
+                   lambda: backend.registrar_anotacion(
+                       db, campos["protocol_revision"], campos["round_id"], campos["news_id"],
+                       campos["company_id"], campos["evaluator_id"], campos["label"], ctx),
+                   done)
+
+    def run_adjudicate(self):
+        db = self.base_trabajo("Base de trabajo para adjudicar")
+        if db is None:
+            return
+        campos = self.pedir_campos("Adjudicar desacuerdo", [
+            ("protocol_revision", "Revisión del protocolo"), ("round_id", "Ronda"),
+            ("news_id", "news_id"), ("company_id", "company_id"),
+            ("final_label", "Etiqueta adjudicada"), ("reason", "Motivo"),
+        ])
+        if not campos:
+            return
+        ctx = self.context()
+
+        def done(_):
+            message = "Desacuerdo adjudicado en la copia de trabajo."
+            self.log_operation(message)
+            self.status.set(message)
+            messagebox.showinfo("Adjudicación", message, parent=self)
+
+        self.start("Adjudicando desacuerdo…",
+                   lambda: backend.adjudicar(
+                       db, campos["protocol_revision"], campos["round_id"], campos["news_id"],
+                       campos["company_id"], campos["final_label"], campos["reason"], ctx),
+                   done)
+
+    def choose_measurement(self, path):
+        measurements = backend.listar_mediciones(Path(path))
+        if not measurements:
+            messagebox.showinfo("Mediciones", "La base no contiene mediciones.", parent=self)
+            return None
+        if len(measurements) == 1:
+            return measurements[0][0]
+        value = simpledialog.askstring("Seleccionar medición", "Identificador de la medición:\n" +
+                                       "\n".join(f"{mid} ({system})" for mid, system in measurements), parent=self)
+        if value and value.strip() in {mid for mid, _ in measurements}:
+            return value.strip()
+        if value:
+            messagebox.showerror("Mediciones", "Identificador de medición desconocido.", parent=self)
+        return None
+
+    def export_sentiment(self):
+        source = filedialog.askopenfilename(initialdir=RUNS, title="Base con resultados FinBERT",
+                                           filetypes=[("DuckDB", "*.duckdb")])
+        if not source:
+            return
+        mid = self.choose_measurement(source)
+        if mid is None:
+            return
+        target = filedialog.asksaveasfilename(title="Guardar resultados", defaultextension=".csv",
+                                            filetypes=[("CSV", "*.csv")])
+        if target:
+            self.start("Exportando resultados…",
+                       lambda: backend.exportar_sentimiento(Path(source), Path(target), measurement_id=mid),
+                       lambda result: messagebox.showinfo("Exportación terminada",
+                           f"{result['rows']:,} resultados guardados en {result['path']}", parent=self))
+
+    def open_sentiment(self):
+        path = filedialog.askopenfilename(initialdir=RUNS, title="Abrir resultados FinBERT",
+                                         filetypes=[("DuckDB", "*.duckdb")])
+        if path:
+            mid = self.choose_measurement(path)
+            if mid is None:
+                return
+            self.start("Leyendo resultados guardados…",
+                       lambda: backend.consultar_sentimiento(Path(path), mid),
+                       lambda result: self.show_sentiment(result, leer=True))
 
     def run_sentiment(self):
         if self.finished:
             return
-        path = filedialog.askopenfilename(title="Seleccionar base DuckDB (datos.duckdb)",
-                                          filetypes=[("DuckDB", "*.duckdb"), ("Todos", "*.*")])
-        if not path:
-            return
-        db_path = Path(path)
-        label = "Aplicando FinBERT sobre " + db_path.name + "…"
-
         ctx = self.context()
-        self.start(label, lambda: backend.aplicar_sentimiento_finbert(db_path, ctx=ctx),
+
+        def work():
+            db_path = backend.base_duckdb_activa(ctx=ctx)
+            return backend.aplicar_sentimiento_finbert(db_path, ctx=ctx)
+
+        self.start("Aplicando FinBERT a la revisión activa…", work,
                    self.show_sentiment, cancellable=True, with_bar=True)
 
-    def show_sentiment(self, result):
-        message = ("Sentimiento aplicado. " + str(result.get("news", 0)) + " noticias. "
+    def show_sentiment(self, result, leer=False):
+        titulo = "Resultados guardados" if leer else "Sentimiento aplicado"
+        message = (titulo + ". " + str(result.get("news", 0)) + " noticias. "
                    + str(result.get("assignments", 0)) + " asignaciones. modelo " + str(result.get("model"))
                    + " . dispositivo " + str(result.get("device")) + ". measurement_id: "
                    + str(result.get("measurement_id")) + "\n" + result["database_path"])
+        labels = {"positive": "Positivas", "negative": "Negativas", "neutral": "Neutras"}
+        lines = [message, "", "Resultados por titular" if result.get("by_title")
+                 else "Resultados por asignación empresarial"]
+        if quality := result.get("quality"):
+            signals = ", ".join(f"{name.replace('_', ' ')}: {count:,}"
+                                for name, count in quality["language_signals"].items())
+            lines[1:1] = [f"Titulares truncados: {quality['truncated_titles']:,} · Idioma: {signals}"]
+        if coverage := result.get("coverage"):
+            lines[1:1] = [
+                f"Base: {coverage['news_total']:,} noticias · {coverage['news_eligible']:,} aptas "
+                f"· {coverage['news_without_accepted_link']:,} sin vínculo aceptado "
+                f"· {coverage['news_without_title']:,} sin titular."
+            ]
+        total = sum(result.get("distribution", {}).values())
+        for label, count in result.get("distribution", {}).items():
+            lines.append(f"{labels.get(label, label)} · {count:,} · {count / total:.1%}" if total else label)
+        lines.extend(["", "Ejemplos de titulares"])
+        for title, label, positive, negative, neutral in result.get("examples", []):
+            lines.append(f"{title}\n{label} · positiva {positive:.1%} · negativa {negative:.1%} · neutra {neutral:.1%}")
+        self.show_text(self.impact, "\n".join(lines))
+        self.modules.set("Auditoría")
+        self.tabs.set("Impacto")
         self.log_operation(message)
         self.status.set(message.splitlines()[0])
-        self.finished = None
         self.refresh_controls()
-        messagebox.showinfo("Sentimiento aplicado", message, parent=self)
+        messagebox.showinfo(titulo, message, parent=self)
 
     def show_impact(self, result, path):
         self.impact_path = path
-        self.refresh_controls()
         gate = result["quality_gate"]
+        self.impact_gate = gate
+        self.refresh_controls()
         rate = f"{gate['exclusion_rate']:.2%}" if gate["exclusion_rate"] is not None else "sin población"
         lines = ["Mitigaciones ejecutadas en orden · resultado para revisar",
                  "1. Limpieza y revalidación del titular",
@@ -968,6 +1420,7 @@ class TfmWindow(ctk.CTk):
         if result["strata_truncated"]:
             lines.append("Se muestran 50 grupos. El desglose completo está en " + result["groups_ref"]["path"])
         self.show_text(self.impact, "\n".join(lines))
+        self.modules.set("Auditoría")
         self.tabs.set("Impacto")
         self.status.set("Mitigaciones terminadas. Revisa el impacto antes de normalizar.")
 
@@ -998,6 +1451,38 @@ def verificar_interfaz():
         TfmWindow.poll(window)
         assert scheduled and window.finished is None
         assert "fallo de presentación" in logs[-1]
+        rendered, selected = [], []
+        presentation = SimpleNamespace(
+            impact=object(), show_text=lambda _, text: rendered.append(text),
+            modules=SimpleNamespace(set=selected.append), tabs=SimpleNamespace(set=selected.append),
+            status=SimpleNamespace(set=logs.append), log_operation=logs.append)
+        TfmWindow.show_evaluation(presentation, {"status": "blocked", "blockers": ["referencia incompleta"],
+                                                 "metrics": None, "report_path": "informe.json"})
+        assert selected == ["Auditoría", "Impacto"]
+        assert json.loads(rendered[0])["metrics"] is None
+        assert "bloqueada" in logs[-2]
+        pending = []
+        detail = SimpleNamespace(detail_filters=object(), detail_token=1, index=object(), finished=None)
+        def begin_page(_, work, done):
+            if detail.finished:
+                return
+            detail.finished = done
+            pending.append(done)
+        detail.start = begin_page
+        detail.show_detail_page = lambda page, token: pending.append((page, token))
+        TfmWindow.load_detail_page(detail, 50)
+        first_token = detail.detail_token
+        TfmWindow.load_detail_page(detail, 50)
+        assert detail.detail_token == first_token and len(pending) == 1, "El doble clic invalida la consulta activa"
+        pending[0]("pagina")
+        assert pending[-1] == ("pagina", first_token)
+        dictionary = {"assignments": 4, "positive_words": 2, "negative_words": 3,
+                      "measurement_id": "medicion-lm", "database_path": "C:/salida/diccionario.duckdb"}
+        with patch.object(messagebox, "showinfo") as info:
+            TfmWindow.show_dictionary(presentation, dictionary)
+        assert dictionary["measurement_id"] in rendered[-1] and dictionary["database_path"] in rendered[-1]
+        assert dictionary["measurement_id"] in info.call_args.args[1]
+        assert dictionary["database_path"] in logs[-1]
     print("Comprobaciones de callbacks de interfaz superadas.")
 
 

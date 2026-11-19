@@ -1319,3 +1319,225 @@ La plantilla no representa una intervención ejecutada. No inventar resultados, 
 - Fecha: 17 de noviembre de 2026. Herramienta: Codex, PowerShell y uv. Petición literal: «revisa el proyecto entero y arregla los problemas que encuentres, commit».
 - Revisados Git, documentación, contratos y rutas de auditoría, normalización, DuckDB y FinBERT. Corregidos el sondeo de eventos mal indentado, el punto de entrada duplicado, el flujo de progreso/cancelación y la escritura de FinBERT sobre una revisión publicada. Se pasa la máscara de atención y se puntúan solo asignaciones aceptadas.
 - Verificados callbacks y suites contratos, fuente, auditoria e integracion (incluye limpieza, tratamientos y DuckDB). Quedan pendientes la inferencia real de FinBERT, publicación de revisiones hijas y etapas científicas restantes.
+
+## T123 - Preparación de prueba muestral
+
+- Fecha: 17 de noviembre de 2026. Herramienta: Codex. Petición literal: «revisa todo para ver si podemos probar con una muestra». Git limpio al inicio. Verificados callbacks y suites contratos, fuente, auditoria e integracion. Huella documental correcta. Muestra 20000.csv íntegra, SHA256 583107d5e920a3c805fb3b789bba476b334cfcf5b7f9c711bc2f098bcc4b195c. Catálogo 2026-11-17.1 y pesos locales presentes. Auditoría 8286f50b464e4a8b856807ccc16621ea succeeded y borrador de seis decisiones conservado.
+- Limitación comprobada en código: TIME_MIDNIGHT sigue causando temporal_unresolved incluso con keep_sentiment_pending_time. La muestra registra 19.354 medianoches de 20.000 filas. El límite del 10 % impedirá su carga con la política actual. COVERAGE_UNKNOWN y TITLE_REPEAT_CANDIDATE conservan pending_review, que también excluye filas. Se puede probar auditoría e impacto, pero falta resolver el tratamiento temporal para completar la carga de esta muestra. No se modificaron decisiones ni se publicó una base.
+
+## T124 - Atribución de medianoche al día anterior
+
+- Fecha: 17 de noviembre de 2026. Petición literal: «las fechas de medianoche han de ser atribuidas al dia anterior, es arbitrario, implementalo».
+- Implementada la regla en evaluación y carga DuckDB. El día atribuido retrocede uno y se conserva el instante original como disponibilidad al terminar ese día. Marcador midnight_previous_day_end. Se respetan exclusiones explícitas. Pruebas de cambio de año, año bisiesto y fecha sin zona. Suite integracion superada. Maestro y especificaciones 0.1.94 sincronizados. Es necesario repetir impacto y normalización anteriores.
+
+## T125 - Exclusión total por cobertura desconocida
+
+- Petición literal: «porque se excluyen todas por calidad, puedes revisarlo». Fecha: 17 de noviembre de 2026. Codex. Impacto 3ebcbcda4c2b403aad4cb6533b893402: coverage_restriction_unresolved 20.000, TITLE_REPEAT_CANDIDATE pendiente 2.486, cero motivos temporales. Corregido pending_review de ambas advertencias a marca informativa. Las exclusiones explícitas siguen vigentes. Suite integracion superada. Documentación sincronizada. Hay que reiniciar frontend y repetir impacto por cambio de código.
+
+## T126 - Comprobación de la prueba del usuario
+
+- Fecha: 17 de noviembre de 2026. Petición literal: «revisa que ha pasado». Codex. Impacto 406e245970f14036b517b484a57fd1bf conserva 20.000 noticias, cero exclusiones y gate habilitado. Carga 3ac8b02767544fa3a53a21bbf3266366 succeeded, sin errores. Revisión 0f296d5f5d51408aa07b4d6ba532ec1a con 20.000 noticias/procedencias, 17.842 asignaciones y 253 empresas. Carpeta posterior 3e366381e1d34bd5b5ff404196b83093 vacía, sin producto ni registro que explique el intento. No se verificó inferencia FinBERT.
+
+## T127 - Dependencias ausentes de FinBERT
+
+- Fecha: 17 de noviembre de 2026. Petición literal: «se ha bloqueado, dice que no hay transformers instaladoo o algo asi». Codex. Causa verificada: metadatos inline omitían torch y transformers en ambos puntos de entrada. Añadidos torch 2.11.0 y transformers 4.57.6, descargados mediante uv. Importaciones AutoTokenizer/AutoModelForSequenceClassification correctas y contratos superados. PyTorch instalado +cpu, CUDA False. Inferencia real y descarga de pesos FinBERT pendientes.
+
+## T128 - Visualización de resultados FinBERT
+
+- Fecha: 17 de noviembre de 2026. Petición literal: «finbert no da ningun resultado». Consulta DuckDB read_only confirma 17.842 resultados en output/runs/248264411b394474b4803073feec7d6a/sentimiento.duckdb: 3.782 negativos, 9.316 neutros, 4.744 positivos. Añadida distribución y doce ejemplos al resultado del backend y al panel Impacto del frontend.
+
+## T129 - Consulta de sentimiento guardado
+
+- Fecha: 17 de noviembre de 2026. Petición literal: «genial , continuemos con el desarrollo». Codex. Implementados consultar_sentimiento y botón Ver resultados. Lectura de base existente verificada con 17.842 asignaciones y distribución coincidente. Callbacks de interfaz superados. Maestro y JSON 0.1.97 sincronizados. Selección de esta siguiente tarea propuesta por la IA para completar la consulta de FinBERT.
+
+## T130 - Validación y procedencia de FinBERT
+
+- Fecha: 17 de noviembre de 2026. Petición literal: «adelante con los proximos pasos». Codex. Implementado control de etiquetas/probabilidades antes de exponer la salida y manifiesto con huellas de base fuente y resultado, código y dispositivo. Suites integracion y callbacks superadas. No se repitió inferencia real. La integración de revisión hija, calendario y precios siguen pendientes. Maestro/JSON 0.1.98 sincronizados.
+
+## T131 - Exportación de resultados
+
+- Fecha: 17 de noviembre de 2026. Petición literal: «adelante con los proximos pasos». Codex. Añadidos exportar_sentimiento y botón Exportar CSV. Verificación temporal sobre base real: 17.842 filas, 14 columnas, cabecera y lectura CSV correctas. Callbacks de interfaz superados. Documentación 0.1.99 sincronizada. La selección de esta tarea incremental corresponde a la IA; revisión hija y calendario/precios siguen pendientes.
+
+## T132 - Calendario NYSE
+
+- Fecha: 17 de noviembre de 2026. Petición literal: «adelante con los proximos pasos». El usuario aprobó calendario NYSE America/New_York y apertura estrictamente posterior. Implementado CSV por noticia y manifiesto con fuentes/huellas. Prueba real 20.000 filas en output/runs/T132-calendario; callbacks UI superados. Primer harness omitió pytz, corregido al ejecutar con dependencias completas. Integración en revisión hija y precios pendientes. Documentación 0.1.100 sincronizada.
+
+## T133 - Arranque para preprocesamiento manual
+
+- Fecha: 18 de noviembre de 2026. Herramienta: Codex y PowerShell. Petición literal: «arranca la app y vamos con el preprocesameinto, cuando termine te aviso y lo revisas».
+- Arrancado el frontend con uv y código actual; comprobada ventana TFM · Noticias y mercado. Sin cambios de código ni ejecución automática del preprocesamiento. Registros de arranque en output/app_stdout.log y output/app_stderr.log.
+- Pendiente: el usuario ejecuta el preprocesamiento y avisa para revisar sus productos y registros.
+
+
+## T134 - Diagnóstico de cierre durante preprocesamiento
+
+- Fecha: 18 de noviembre de 2026. Herramienta: Codex, PowerShell y lectura de ventanas. Petición literal: «ha petado no se que pasa».
+- Comprobado: inspección 3a20c57221024ee7aea014a11589008c y auditoría a7619f4a0bef4d889e246068547c74cc terminadas con status succeeded y errors vacío. Registros de arranque vacíos; no hay ventana TFM ni proceso principal activo al inspeccionar. No se ha localizado todavía la causa del cierre; eventos Windows consultados sin evidencia atribuible al TFM.
+- Reabierta una ventana TFM con registros separados app_recovery_stdout.log y app_recovery_stderr.log, sin errores iniciales. Sin modificar código ni repetir auditoría. Preguntado al usuario por último botón y mensaje; diagnóstico pendiente de reproducción.
+
+## T135 - Preparación en un botón y plan de calidad para FinBERT
+
+- Fecha: 18 de noviembre de 2026. Herramientas: Codex, PowerShell, Python, uv, SQLite y DuckDB. Petición literal: «si y registra en el documento maestro el plan para mejorar la calidad.despues ejecutalo hasta el final sin preguntas de confirmacion».
+- Implementados en backend/frontend el flujo de preparación con decisiones guardadas y la selección automática de la revisión activa verificada para FinBERT. Añadido recuento de cobertura y excluidos los titulares vacíos de la inferencia. Plan de calidad en el maestro 15.26.12 y especificaciones 0.1.101.
+- Validación: el primer recorrido sintético detectó que la etapa de carga necesita un directorio nuevo. Se corrigió con una subejecución de carga. Superadas integración y verificaciones de callbacks. Vista de cobertura comprobada en lectura de la revisión muestral activa: 20.000 noticias, 17.842 aptas y 2.158 sin vínculo aceptado. Sin repetir inferencia real ni cambiar la revisión activa durante la verificación.
+- Pendientes del plan de calidad: diagnóstico de idioma, validación humana y contrato para persistir puntuaciones por titular al margen de su vínculo.
+
+## T136 - Calidad automatizada y FinBERT por titular
+
+- Fecha: 18 de noviembre de 2026. Herramientas: Codex, Python, uv y DuckDB. Petición literal: «implanta el plan de calidad no puedes haber revision humana, seria muy lento».
+- Implementada puntuación única por titular apto, incluidos titulares sin empresa, y proyección a asignaciones aceptadas. Consulta y exportación conservan compatibilidad con mediciones anteriores. Diagnóstico automático de indicios de idioma, truncamiento y desacuerdos de tickers por método, con reconciliación de cobertura y probabilidades. No se exige revisión humana para completar el flujo.
+- Verificación: integración, callbacks y compilación superados. FinBERT real en CPU sobre una base sintética temporal: 20 titulares puntuados, 18 asignaciones, 20 filas exportadas. Los 20 titulares sintéticos quedaron en idioma indeterminado y ninguno se truncó. Sin volver a puntuar la muestra real. Maestro 15.26.13 y especificaciones 0.1.102 sincronizados.
+
+## T137 - Arranque de la aplicación
+
+- Fecha: 18 de noviembre de 2026. Herramientas: Codex, PowerShell y uv. Petición literal: «arranca la app». Se abrió el frontend de la versión local y se verificó la ventana «TFM · Noticias y mercado», sin errores en el registro inicial. No se inició FinBERT.
+## T138 - Completar entregables P07-P11 y pruebas cientificas
+
+- Fecha: 18 de noviembre de 2026. Herramientas: Codex, PowerShell, Python (venv) y uv.
+- Prompt literal: (intervencion del usuario en esta sesion: completar la implementacion del software del TFM conforme al alcance vigente).
+- Implementados en backend.py: poblar_news_sessions, importar_precios, construir_panel (agregados + panel con retornos a 1 y 20), aplicar_sentimiento_diccionario (Loughran-McDonald), analizar_asociaciones (OLS + contraste de simetria + ventanas solapadas), entrenar_ridge (particion temporal, condicional), registrar_anotacion y adjudicar. Conectados en frontend.py con botones y callbacks.
+- Pruebas: todas las suites (contratos, fuente, auditoria, tratamientos, duckdb, limpieza, integracion) superadas; integracion ampliada con prueba sintetica de las etapas cientificas. Compilacion de ambos archivos correcta.
+- No se ejecuto el estudio completo ni se publico revision activa; se uso destino aislado para pruebas.
+- Decisiones cientificas pendientes (metodo principal, formulas de agregacion, inferencia) permanecen como en el maestro; no se inventaron.
+- Limitaciones: Ridge solo ejecutable con muestras suficientes; anotacion humana requiere evaluadores reales; precios deben aportarse por CSV.
+
+## T139 - Revisión integral del código y correcciones
+
+- Fecha: 18 de noviembre de 2026. Herramientas: Codex, PowerShell y Python (venv con dependencias del proyecto).
+- Petición literal: «revisa todo el codigo del proyecto».
+- Alcance: lectura completa de `software/backend.py` (4.900+ líneas) y `software/frontend.py`, contraste con las suites y el maestro.
+- Hallazgos corregidos en backend.py:
+  1. Bloque científico P07-P11 duplicado por una doble inserción (438 líneas repetidas); eliminada la copia redundante.
+  2. `registrar_anotacion` insertaba 9 valores en una tabla de 8 columnas (fallo garantizado); corregido y probado.
+  3. `construir_panel` borraba aggregates y panel completos; ahora borra solo la medición solicitada (aislamiento entre mediciones).
+  4. `analizar_asociaciones` calculaba «ventanas solapadas» con un recuento sin sentido; ahora usa solapamiento real dentro de la ventana de 20 sesiones por empresa, y documenta que el estimador/controles dependen de D10 y que el contraste de simetría omite la covarianza.
+  5. `consultar_sentimiento` filtraba por system='finbert' y exigía la clave 'scope'; ahora consulta cualquier sistema y usa valores por defecto, por lo que la medición del diccionario es consultable y exportable.
+  6. `aplicar_sentimiento_diccionario` no guardaba puntuación por titular; ahora escribe en sentiment_titles (misma muestra que FinBERT), crea la tabla si falta y declara negación pendiente y escala nativa en rules_json.
+  7. `entrenar_ridge` particionaba por recuento de filas; ahora particiona por fechas completas (fronteras cronológicas) y documenta lambda fijo pendiente de D11.
+- Verificaciones ejecutadas: compilación de ambos archivos; las siete suites (contratos, fuente, auditoria, tratamientos, duckdb, limpieza, integracion) superadas tras cada corrección; `--verificar-ui` superado con customtkinter 5.2.2 instalado en el venv de prueba.
+- Prueba integrada ampliada: registra anotación y adjudicación sobre la copia de trabajo sintética.
+- Pendiente documentado en el código: estimador/controles/inferencia (D10), lambda de Ridge (D11), regla de negación del diccionario y método principal; ninguna decisión científica se inventó.
+- Estado: revisión completa y correcciones verificadas; sin datos reales afectados y sin publicar revisiones.
+
+## T140 - SUPERREVISIÓN en tres pasadas con seis lentes
+
+- Fecha: 18 de noviembre de 2026. Herramientas: Codex, PowerShell, Python (venv del proyecto), uvx ruff 0.17.4.
+- Petición literal: «@superrevision».
+- Spec aplicada: DOCUMENTO_MAESTRO.md + ESPECIFICACIONES_TECNICAS.json 0.1.104 (ya aprobada; no se crea spec nueva). Arquitectura de dos archivos y dependencias inline se mantienen. Validación adaptada: suites internas en lugar de `pytest tests/`, ruff con selectores de errores reales en lugar de check general.
+
+PASADA 1 — revisión profunda y fixes críticos:
+- REV-1-001 🔴 Corrección — `software/backend.py:874` — `preview_company_assignments` usaba `qwen_path` y `fallidas` sin inicializar cuando `qwen_tasks` está vacío (catálogo inequívoco): `NameError` garantizado en la fusión de propuestas. Fix: inicializar ambas variables antes de la rama condicional. Verificado con ejecución real sin consultas Qwen (0 consultas, sin error) y añadido test de regresión a la suite `tratamientos`.
+- REV-1-002 ⚠ Arquitectura — `software/frontend.py:131` — las cuatro pestañas científicas mostraban «Pendiente de implementación» mientras sus botones estaban en Auditoría·Impacto. Fix: distribuir los botones en Noticias y tickers / Modelos / Asociaciones / Resultados, eliminar los textos de placeholder y llevar el foco a Auditoría·Impacto al mostrar resultados.
+- REV-1-003 ⚠ Corrección — `software/backend.py:3794` — `construir_panel` asumía que la primera sesión de precios era la de entrada; sin cotización en esa sesión calculaba r_1 sobre la sesión 2. Fix: exigir `sessions[0] == entry_session`, insertar fila sin retorno y contar `without_entry_price`.
+- REV-1-004 🟢 Calidad de código — `software/backend.py:3670,3708,3761,3278,3723` — tres variables `stamp` sin uso y dos cierres sobre variables de bucle (B023). Fix: eliminar asignaciones muertas y fijar el valor por defecto en los closures.
+
+PASADA 2 — re-revisión y fixes residuales:
+- REV-2-001 ⚠ Corrección — `software/backend.py:4055` — `entrenar_ridge` calculaba `fechas[i2]` con solo dos fechas (`IndexError`) y podía dejar particiones vacías. Fix: exigir al menos tres fechas y particiones no vacías, con prueba de regresión en la suite `integracion`.
+- REV-2-002 🟢 Corrección — `software/backend.py:3950` — `aplicar_sentimiento_diccionario` podía sobrescribir su salida dentro de una misma ejecución. Fix: comprobar existencia y usar la ruta calculada, como en FinBERT.
+
+PASADA 3 — verificación final:
+- Compilación de ambos archivos: correcta.
+- Suites internas contratos, fuente, auditoria, tratamientos, duckdb, limpieza e integracion: todas superadas.
+- `--verificar-ui`: superada.
+- ruff con selectores de errores reales (E9,F63,F7,F82,F841,B023): limpio.
+- Hallazgos 🔴 abiertos: 0. Hallazgos ⚠: 0 abiertos (todos corregidos).
+- Puntuaciones: Arquitectura 8,5 · Calidad de código 8,0 · Corrección 9,0 · Tests 8,5 · DevOps 7,5 (Docker/CI/CD fuera de alcance por decisión T011, no es defecto) · Documentación 8,5. Promedio 8,33/10.
+- Cobertura: las suites cubren los caminos críticos de auditoría, tratamientos, DuckDB, FinBERT sintético y etapas científicas; no se mide cobertura pytest porque la arquitectura prohíbe archivos de prueba adicionales.
+- Deuda documentada: 42 hallazgos de estilo de ruff (UP017, BLE001, SIM*, etc.) sin impacto en errores reales; estimador/controles D10, lambda D11, negación del diccionario y método principal siguen como decisiones pendientes del maestro, no como defectos de implementación.
+- Estado: SUPERREVISIÓN cerrada; sin datos reales modificados ni revisiones publicadas.
+
+## T141 - Revisión integral del proyecto y correcciones de ejecución
+
+- Fecha: 18 de noviembre de 2026. Herramientas: Codex, PowerShell, Python (venv local de `C:\Users\hugoo\AppData\Local\Temp\opencode`), uvx ruff 0.17.4; dos revisores independientes de solo lectura sobre `backend.py` y `frontend.py`.
+- Petición literal: «revisa el proyecto».
+- Spec aplicada: `DOCUMENTO_MAESTRO.md` (sección 15, en especial 15.26.1) y `ESPECIFICACIONES_TECNICAS.json` 0.1.105. Arquitectura de dos archivos y dependencias inline PEP 723 sin cambios. Quedan fuera del alcance el estudio empírico completo y cualquier publicación o mutación de la revisión DuckDB activa; las pruebas usaron destinos aislados.
+- Propuesta de la IA aceptada por el trabajo ejecutado: corregir los defectos verificados y dejar constancia explícita de lo pendiente, sin elegir decisiones científicas ni estimadores en nombre del usuario.
+
+Correcciones en `software/backend.py` (evidencia verificada antes de editar):
+- `construir_panel` calculaba `r_1`, `r_20` y `r_1_20` con un desplazamiento de una sesión. Ahora aplica la convención canónica de 15.26.1/V13 (`r1=C_s/O_s−1`, `r20=C_{s+19}/O_s−1`, `r1_20=C_{s+19}/C_s−1`), con la entrada como primera sesión. Regresión V13 añadida a `integracion`: 100/102/110 debe dar 0,02 / 0,10 / 110/102−1 y cumplir la identidad exacta.
+- `consultar_sentimiento` hacía `json.loads(selected[2])`, es decir, parseaba `model_revision` en lugar de `rules_json`: toda lectura real fallaba. Corregido a `selected[3]` con guarda para nulo; regresión añadida que comprueba `system`, `model`, `by_title` y `news`.
+- `poblar_news_sessions` insertaba `company_id=None` en una columna `NOT NULL` porque el CSV de `asignar_sesiones` no contiene esa columna. Ahora deriva la empresa de las asignaciones aceptadas, omite noticias sin vínculo (sin perder la noticia), limita el borrado a `mapping_revision='mapping_v1'` y devuelve `without_company`. Regresión añadida con CSV sin `company_id`.
+- Nueva función `_exigir_copia_trabajo`, aplicada a `poblar_news_sessions`, `importar_precios`, `construir_panel`, `registrar_anotacion` y `adjudicar`: rechaza escribir sobre la revisión publicada aunque el usuario seleccione su ruta en un diálogo.
+- `construir_panel` usa `SELECT DISTINCT session` para no confundir revisiones de precio con sesiones distintas.
+- `analizar_asociaciones` y `entrenar_ridge` incluyen `measurement_id` en el `JOIN`, evitando mezclar escalas FinBERT y Loughran–McDonald cuando coexisten mediciones.
+- `aplicar_sentimiento_finbert` conserva el `device` real en el valor devuelto; se eliminaron la expresión muerta `range(col, n if False else k)` y la variable `n` sin uso.
+- Worker de Qwen: captura solo `OSError`/`ValueError` como fallo de transporte (los errores de configuración ya no se disfrazan de caída del servidor); los contadores `proposed`/`pending`/`proposed_by_model` se ajustan tras el reintento para que el modelo nunca parezca proponer más de lo contabilizado; se actualiza `resultados` y se suprime una lectura no-op.
+- `_iterar_normalizados` pasa a ser generador con `try/finally` que cierra los ficheros si el consumidor aborta, evitando que un error de integridad quede enmascarado por `PermissionError` en Windows.
+
+Correcciones en `software/frontend.py`:
+- La cancelación voluntaria de etapas que lanzan `StageError(E_CANCELLED)` deja de mostrarse como error rojo; usa un evento `cancelled` solo en estado y registro.
+- «Preparar datos» queda deshabilitado si la última simulación marcó bloqueo por calidad; se conserva `impact_gate` y se reinicia con cada nueva simulación.
+- `action_name` ya no evalúa ávidamente `ACTIONS[action]`; `issue_levels` se inicializa en `__init__`.
+- El metadato `sample_method` deriva el recuento del nombre de archivo en vez de interpolar una etiqueta visual.
+- Validación `is_file()` antes de inspeccionar, auditar y abrir manifiestos.
+- Token de generación en la paginación de incidencias y guardas defensivas en «Anterior/Siguiente», para que una consulta en vuelo no sobrescriba una ventana recién abierta.
+- `show_load` y `show_sentiment` reciben título según la operación (preparar/cargar, consultar/aplicar) y ya no reasignan `self.finished`, que `poll` ya limpia.
+- Añadidas las entradas de interfaz «Registrar anotación» y «Adjudicar desacuerdo» en Asociaciones, con formulario modal, selección de copia de trabajo y registro en el registro de operaciones; el backend ya exponía ambas funciones.
+
+Comprobaciones ejecutadas: `py_compile` de ambos archivos; suites internas `contratos`, `fuente`, `auditoria`, `tratamientos`, `duckdb`, `limpieza` e `integracion` superadas; `software/frontend.py --verificar-ui` superado; ruff 0.17.4 con `E9,F63,F7,F82,F841,B023` limpio (tras corregir dos regresiones detectadas por el propio linter); parseo JSON estricto y `git diff --check` sin hallazgos (solo aviso de normalización LF/CRLF en este diario). No se ha ejecutado FinBERT con pesos reales ni consultado Qwen en esta intervención.
+
+Pendiente y limitaciones materiales: no se ha ejecutado el estudio completo ni un recorrido real de extremo a extremo con `datos/20000.csv`; las decisiones científicas D08–D11, el método principal, la agregación, la inferencia, la población analítica, la referencia de mercado y el origen de precios siguen sin decidir. Faltan recursos externos (diccionario Loughran–McDonald, precios, pesos FinBERT y segundo evaluador humano). Se documenta como deuda menor no corregida la semántica de `revisions.status='active'` (el puntero es la autoridad) y el código muerto `clasificar_impacto`, `direct_company_reference` y la tabla temporal `company_proposals`. Ninguna de estas deudas invalida las correcciones anteriores.
+
+
+## T142 - Auditoría de completitud de la implementación
+
+- Fecha: 19 de noviembre de 2026. Herramienta: Codex, PowerShell y Python del venv local de Temp/opencode. Petición literal: «revisa que la implementacion de software este completa».
+- Consultados AGENTS.md, maestro, JSON, diario, estado Git y funciones/contratos de ambos archivos. Git ya tenía cambios en los cinco archivos principales y productos no versionados; se conservaron.
+- Resultado: implementación incompleta frente al contrato. Ausentes evaluación macro F1/matriz/acuerdo y gestión verificada de tandas; agregación fija con cobertura no comprobada; análisis clásico sin covarianza ni gates científicos; Ridge con lambda fijo sin selección ni tres variantes; integración sin acreditación completa V01–V58 ni recorrido real final. El requisito humano histórico requiere reconciliación con T136. No se eligen decisiones científicas.
+- Comprobaciones frescas: contratos, auditoria, tratamientos, duckdb, limpieza e integracion devuelven 0. Fuente falla dos veces en la primera publicación del fixture con E_PUBLISH; no se diagnosticó la causa ni se atribuye todavía a un defecto funcional. AST de ambos archivos correcto y --verificar-ui superado, con aviso gráfico de fuente CustomTkinter.
+- Archivos afectados: solo diario, nota acumulativa del maestro y metadatos/huella de sección 15 del JSON 0.1.107. Sin cambios de código, inferencia real ni publicación de revisión. Pendiente: completar contratos y diagnosticar fuente.
+
+
+## T143 - Completar P08: medición y evaluación opcional
+
+- Fecha: 19 de noviembre de 2026. Herramienta: Codex. Petición literal: «adelante con p8».
+- Diseño y plan de ejecución: se conserva la arquitectura de dos archivos y la decisión T136 de flujo sin revisión humana obligatoria. Se implementa evaluación automática por titular, con cobertura, integridad y comparación entre métodos sin tratar un modelo como verdad. Las métricas predictivas solo se calculan con referencias explícitas; se implementan tandas opcionales trazables, importación transaccional, acuerdo original y adjudicación. Una tanda piloto o incompleta no produce métricas finales. No se modifica P09–P11 ni se ejecuta el estudio real.
+- Alternativas consideradas: exigir anotación humana contradice T136; usar otro modelo como etiqueta real confunde acuerdo y precisión. Se adopta informe automático con evaluación de referencia opcional. Convención implementativa para clases ausentes: F1 cero con denominador cero, tres clases fijas y soportes explícitos; no representa precisión validada sin referencias.
+- Plan: (1) añadir suite medicion con ejemplos V15/V16/V17/V34 y pruebas de tandas, integridad y escala; observar fallos; (2) implementar métricas, diagnóstico, tandas e importación/evaluación; (3) corregir trazabilidad del diccionario y etiquetas de FinBERT, conectar interfaz/CLI; (4) ejecutar suites, revisión y sincronización documental. Pruebas sintéticas en destinos aislados. Se mantiene el árbol local con cambios previos; sin commits ni restauraciones.
+- Estado: en ejecución.
+
+- Resultado T143: implementados diagnóstico automático, métricas de tres clases con soportes, tandas opcionales ciegas con reservas de fase, importación transaccional y evaluación con referencias/adjudicaciones verificadas. Interfaz y CLI conectadas. Diccionario con huella del recurso, validación de formato y not_scored ante ausencia/cero tokens. FinBERT con revisión resuelta, caché exacta, lote adaptativo y alternativa CPU registrada. Guarda de inmutabilidad ampliada a revisiones inactivas/raíces aisladas; la prueba científica integrada ahora trabaja sobre copia.
+- Ciclo de pruebas: suite nueva falla primero por métricas ausentes; luego pasa. Pruebas adicionales detectan recurso vacío y etiqueta manual inválida antes de corregir. Revisión independiente de solo lectura detecta reutilización de piloto y métricas ante proyección corrupta; ambas reproducidas con regresiones que fallan antes del arreglo y pasan después. La reserva de fases se guarda en annotation_batch_items dentro de la copia de trabajo. No se garantiza separación entre copias divergentes no reconciliadas.
+- Validación final: contratos, auditoria, tratamientos, duckdb, limpieza, medicion e integracion devuelven 0; fuente falla E_PUBLISH. Reproducción mínima independiente de os.link entre dos temporales: PermissionError, WinError 5 (también falla con temporales dentro del proyecto). No se ha ejecutado fuente fuera de ese entorno. Logs locales en pruebas/T143/verificacion_final.txt. AST/compilación, callbacks UI ampliados y ruff E9,F63,F7,F82,F841,B023 correctos; UI conserva aviso gráfico de fuente.
+- Modelo de prueba real, diminuto y aleatorio creado localmente (torch.manual_seed(42)): sin red ni pesos de ProsusAI. Lotes 1/4 equivalentes, truncamiento y caché comprobados, entrada intacta. Entorno final: Python 3.14.7, DuckDB 2.0.0, torch 2.11.0, transformers 4.57.6 y CustomTkinter 5.2.2, mediante Python del entorno uv existente. Durante desarrollo se usó también venv auxiliar con torch 2.15.0 y transformers 5.23.0. uv run --offline falló al escribir su caché del sandbox; no se instalaron dependencias. GPU/OOM no probado físicamente.
+- Decisiones de implementación de la IA, no atribuidas al usuario: macro F1 en tres clases fijas con zero_division=0, soporte visible y null sin muestra; acuerdo observado sin umbral de aceptación; bloqueo de métricas finales ante cualquier referencia requerida ausente; etiquetas léxicas por comparación de recuentos, sin negación (exploratorio pendiente D07). El flujo principal no exige etiquetas humanas y no estima precisión sin referencias.
+- Archivos afectados: backend.py, frontend.py, AGENTS.md, diario, maestro y JSON 0.1.108; sección 15 sincronizada por contenido y SHA256. Sin commits, cambios de datos reales, inferencia de pesos reales, activación de revisiones ni implementación de P09–P11. Pendiente: validación empírica/recursos reales y condiciones científicas D07; el software global sigue incompleto según T142.
+
+
+## T144 - P09–P12: agregación, inferencia, Ridge y acreditación
+
+- Fecha: 19 de noviembre de 2026. Herramienta: Codex, PowerShell y Python. Petición literal: «- **P09:** agregación configurable y comprobación real de cobertura.
+- **P10:** contraste con covarianza completa y bloqueo cuando falten decisiones metodológicas.
+- **P11, opcional:** selección de `lambda` en validación y comparación de variantes.
+- **P12:** acreditar todos los casos V01–V58 y el recorrido real completo.»
+- Diseño/plan: ampliar exclusivamente backend/frontend. Configuraciones científicas explícitas y versionadas; sin configuración confirmada no ejecutar P09/P10/P11 como estudio. P09: dos agregaciones nativas, rejilla empresa–sesión y evidencia de cobertura independiente (nunca deducir complete de presencia), ventanas por calendario y transacción. P10: matriz y covarianza completas, contraste por nombres/incrementos, detección de rango, inferencia parametrizada y manifiestos. P11: partición por fechas, purga de disponibilidad, escalado solo entrenamiento, selección lambda en validación y tres variantes sobre mismas claves. P12: pruebas sintéticas nombradas y mapa honesto por caso, recorrido real separado sin fabricar recursos ni decisiones. Registrar bloqueos pendientes.
+- Plan de verificación: primero tests que fallen por funcionalidad ausente, implementar y ejecutar suite científica + suites existentes; revisión independiente y documentación/JSON sincronizados. Dos revisiones paralelas de solo lectura inventarían recursos y mapean aceptación. Configuraciones sintéticas no equivalen a decisiones del usuario. Estado: en ejecución.
+
+- Aclaración del usuario en la misma intervención: «Preparar propuesta metodológica para aprobar» e «Investigar fuentes públicas y proponer adquisición». Decisión aceptada: preparar propuesta e investigar; no aceptar implícitamente sus parámetros ni ejecutar adquisición/estudio oficial. Se creó PROPUESTA_METODOLOGICA_T144.md y plantillas sin confirmar en pruebas/T144/propuesta/. Falta aprobación.
+- Ejecutado: P09 configurable, evidencia de cobertura por CSV, sesiones unknown sin ceros inventados y política condicional observed_news_only; snapshots de resultados e insumos (incluido calendario); ventanas XNYS y precios transaccionales/validados. P10 rango por SVD, covarianza completa clásica/HC1/empresa/empresa-fecha, contraste cVc, muestras comunes por horizonte, soporte y gates de referencia/metodología. P11 tres variantes exactas con validación, purga/escala/refit; publicación física hija y control de padre. CLI y frontend conectados; NumPy 2.5.5 declarado en ambos scripts.
+- Dos agentes aportaron inventario/mapa en lectura y después helpers acotados: pruebas de auditoría/tratamientos, Ridge y publicación hija. Otro pase de revisión de P09/P10 detectó calendario fuera del snapshot, mappings pendientes aceptados, muestras distintas por horizonte y soporte no diagnosticado; corregidos con regresiones. Ridge y publicación hija tuvieron pruebas verdes después de implementación; no se observó RED funcional previo en esos dos componentes y no se afirma lo contrario. Sí se observaron fallos previos en contraste ausente, precio NaN aceptado, muestras no comunes y categoría LM retirada rechazada.
+- Corrección relevante de guarda: registry.path es carpeta; la comparación previa contra fichero no rechazaba publicados. Ahora se compara path/datos.duckdb y se prueban activos/inactivos. La revisión operativa 6590e47fe09d43fda149c96d03161918 conserva huella válida al consultar base_duckdb_activa. No se publicó revisión real. Hijas de prueba conservan dataset_revision como origen y usan manifest para identidad física/padre; elección técnica explícita.
+- Aceptación de entrega: once suites contratos/fuente/auditoria/tratamientos/duckdb/limpieza/medicion/ciencia/ridge/publicacion/integracion y tres helpers de casos superados. Resultado48 passed/10 partial/0 not_verified, hash de código coincidente con entrega; CLI sale sin éxito al quedar aceptación incompleta. Informes en pruebas/T144/aceptacion_entrega/. Se conservan informes intermedios. Parciales: V10,V23,V24,V33,V37,V41,V42,V50,V52,V58; no se cuentan como aprobados. Conflictos de duplicados/procedencias y exclusión por alcance con política limpia se mantienen explícitos, sin cambiar decisiones anteriores para pasar tests.
+- Suite fuente pasa fuera del sandbox mediante escalación automática autorizada para temporales; dentro, os.link falla WinError5. Pruebas incluyen segundo proceso real y otro cwd, fallos/cancelación antes/después de mover y recuperación tras commit. Compilación de los dos archivos, callbacks UI y Ruff E9,F63,F7,F82,F841,B023 correctos; continúa aviso gráfico de fuente CustomTkinter y falta revisión visual actual (V24 parcial). Entorno final Python3.14.7/DuckDB2.0.0/torch2.11.0/transformers4.57.6/exchange-calendars4.11.3/NumPy2.5.5; sin instalación persistente nueva.
+- Recursos reales: noticias y FinBERT cacheados; consulta readonly de revisión muestral:20.000 noticias, fechas abril2009–junio2020, sin inferencia nueva. No se encontró recurso LM ni OHLC auditable local. Consultadas fuentes oficiales NotreDameSRAF, documentación yfinance y AlphaVantage. LM indica retiradas con año negativo (corregido lector: solo >0 activa); página consultada, CSV no descargado y enlace503 en servicio de búsqueda. Yahoo propuesto para piloto; acceso/condiciones/cobertura no validados por descarga. AlphaVantage DAILY_ADJUSTED figura Premium; no compra ni contratación.
+- Archivos: backend.py, frontend.py, AGENTS.md, diario, maestro, JSON0.1.109, nueva propuesta raíz; informes y configuraciones de prueba excluidos de Git. Sin commits ni restauración de cambios previos, sin datos reales alterados ni modelos reales ejecutados. Propuesta no aprobada y recorrido real P12 bloqueado por aprobación, adquisición y casos pendientes. Intervención en fase de revisión del usuario; software global no completo.
+
+
+## T145 - Revision integral e2e del codigo
+
+- Fecha: 19 de noviembre de 2026. Herramienta: Codex. Peticion literal: «puedes revisar todo el codigo e2e».
+- Alcance: ambos archivos, conexiones UI/CLI y etapas de datos/ciencia, pruebas sinteticas aisladas y revision independiente. No se aprueba metodologia ni se ejecuta estudio real ni descargas. Git contiene cambios previos que se conservan. Estado: en ejecucion.
+
+- Resultado: revisión distribuida por responsabilidades de ambos módulos, con reproducciones sintéticas y correcciones. Corregidos exclusión temporal por VOLUME_SPIKE, importación destructiva/de claves ajenas, exportación multimétodo y not_scored, pérdida de source_ticker al abstenerse/fallar Qwen, cancelación de cola, ruta de publicación susceptible a carrera, huella tardía de cobertura, temporal_gap por noticias fuera del periodo, snapshot sin membership, paginación y presentación del diccionario. Tres revisores colaboraron; los parches se integraron y verificaron juntos.
+- Pruebas: RED/GREEN observados en varias regresiones, incluidos volumen, exportación, cobertura, publicación, importación y callbacks. Se corrigieron también errores de adaptación del harness (retornos dict frente a0 y fixture que atribuía empresa a noticias sin vínculo); no se atribuyen al producto. Logs intermedios preservados. Entrega final: 12 suites y3 grupos de aceptación pasan, 48/58 casos aprobados y10 parciales; hash del código coincide con informe. Compilación, Ruff y callbacks UI correctos; aviso de fuente persiste. Pruebas fuera sandbox para enlaces duros y procesos, destinos temporales.
+- Documentado en REVISION_E2E_T145.md: no se recalcula primera apertura para cada fila de CSV manual; cancelación no aborta de inmediato transporte Qwen activo; sin revisión visual actual. P12 y recorrido científico real siguen pendientes; no se alteró la política de duplicados para hacer pasar casos antiguos. No se aprueba metodología T144 ni se descargan recursos ni se ejecutan modelos reales.
+- Archivos afectados: backend.py, frontend.py, diario, maestro, JSON0.1.110, AGENTS y nuevo informe de revisión; pruebas/T145 excluido deGit. Sin commits ni publicación de datos reales. Estado: revisión y correcciones verificadas, con límites explícitos; no certifica software global completo.
+
+
+## T146 - Commit de cambios pendientes y solicitud de push
+
+- Fecha: 19 de noviembre de 2026. Herramienta: Codex y Git. Petición literal: «commit y push».
+- Revisados estado, rama main y remotos: no hay remoto configurado. Se solicitó al usuario URL de destino; no se inventa repositorio ni se crea uno.
+- Alcance del commit local: los dos archivos de código y seis documentos (AGENTS, diario, maestro, especificaciones, propuesta T144 e informe T145). Se excluyen explícitamente logs, bases DuckDB, registro SQLite, datos y productos de ejecución no versionados. Incluye los cambios pendientes desde HEAD T122; no se alteran decisiones científicas.
+- Validación previa: hash del código coincide con informe T145; todas sus suites figuran superadas, aceptación48/58 sigue parcial; huella de sección15 y JSON correctos. Ejecutados de nuevo py_compile, suite e2e y Ruff E9,F63,F7,F82,F841,B023: correctos. git diff --check sin errores (solo aviso LF/CRLF del diario).
+- Resultado: cambios incluidos en el commit local de esta intervención. Push pendiente de URL/configuración del remoto; no se afirma envío.
