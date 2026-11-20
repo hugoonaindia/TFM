@@ -911,6 +911,14 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                                    proposals_buffer)
                     proposals_buffer.clear()
 
+            def proponer_item(ordinal, row_id, company, evidence, ticker, market, method,
+                              original_ticker, year, source, day, reason, candidates):
+                return {"ordinal": ordinal, "source_row_id": row_id, "company_id": company,
+                        "ticker": ticker, "market": market, "evidence": evidence, "method": method,
+                        "reference_tickers": sorted(reference_tickers.get(company, ())) if company else [],
+                        "ticker_original": original_ticker, "year": year, "source": source,
+                        "date": day, "reason": reason, "candidate_company_ids": sorted(candidates)}
+
             for ordinal, row_id, title, day, original_ticker, year, source in rows:
                 check_cancelled(ctx)
                 fecha = date.fromisoformat(day) if day else None
@@ -945,20 +953,6 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                                                       "listings": {(original_ticker, market_ticker)}}
                     qwen_tasks.append((ordinal, row_id, title, day, original_ticker, year, source, candidates))
                     continue
-                else:
-                    candidate_counts["none" if not candidates else "one" if len(candidates) == 1 else "multiple"] += 1
-                    reason = "no_candidate" if not candidates else "role_unresolved"
-                    item = {"ordinal": ordinal, "source_row_id": row_id, "company_id": None,
-                            "ticker": None, "market": None, "evidence": None, "method": "pending",
-                            "reference_tickers": [], "ticker_original": original_ticker, "year": year,
-                            "source": source, "date": day, "reason": reason,
-                            "candidate_company_ids": sorted(candidates)}
-                    data = json_bytes(item) + b"\n"
-                    direct_stream.write(data)
-                    proposals_buffer.append((ordinal, None, None, "pending"))
-                    if len(proposals_buffer) >= 20000:
-                        vaciar_proposals()
-                    continue
                 candidate_counts["none" if not candidates else "one" if len(candidates) == 1 else "multiple"] += 1
                 if company:
                     if company.startswith("orig:"):
@@ -970,6 +964,12 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                             (m for comp, s, e, m in por_ticker.get(original_ticker, ()) if comp == company), None)
                     if ticker and method == "llama_cpp":
                         counts["proposed_by_model"] += 1
+                if not ticker and original_ticker:
+                    # T119 también ampara la anotación si hay varias clases o
+                    # el titular excede los límites de consulta al modelo.
+                    fallback = resolver_respuesta((None, None), title, candidates, original_ticker, day)
+                    if fallback[2]:
+                        company, evidence, ticker, market, method = fallback
                 counts["examined"] += 1
                 counts["proposed" if ticker else "pending"] += 1
                 if company and not ticker:
@@ -983,7 +983,7 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                 elif source_company is not None:
                     reason = "date_unresolved"
                 else:
-                    reason = "no_candidate"
+                    reason = "role_unresolved" if candidates else "no_candidate"
                 item = {"ordinal": ordinal, "source_row_id": row_id, "company_id": company,
                         "ticker": ticker, "market": market, "evidence": evidence, "method": method,
                         "reference_tickers": sorted(reference_tickers.get(company, ())) if company else [],
@@ -1036,12 +1036,8 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                     counts["examined"] += 1
                     counts["proposed" if ticker else "pending"] += 1
                     reason = None if ticker else ("role_unresolved" if not company else "date_unresolved" if not day else None)
-                    item = {"ordinal": ordinal, "source_row_id": row_id, "company_id": company,
-                            "ticker": ticker, "market": market, "evidence": evidence, "method": method,
-                            "reference_tickers": sorted(reference_tickers.get(company, ())) if company else [],
-                            "ticker_original": original_ticker, "year": year, "source": source,
-                            "date": day, "reason": reason,
-                            "candidate_company_ids": sorted(candidates)}
+                    item = proponer_item(ordinal, row_id, company, evidence, ticker, market, method,
+                                         original_ticker, year, source, day, reason, candidates)
                     resultados[ordinal] = (item, fallo)
                     if company and len(samples[method]) < 10:
                         samples[method].append(item)
@@ -1075,22 +1071,20 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                 if method == "llama_cpp" and ticker:
                     counts["proposed_by_model"] += 1
                 reason = None if ticker else ("role_unresolved" if not company else "date_unresolved" if not day else None)
-                item = {"ordinal": ordinal, "source_row_id": row_id, "company_id": company,
-                        "ticker": ticker, "market": market, "evidence": evidence, "method": method,
-                        "reference_tickers": sorted(reference_tickers.get(company, ())) if company else [],
-                        "ticker_original": original_ticker, "year": year, "source": source,
-                        "date": day, "reason": reason,
-                        "candidate_company_ids": sorted(candidates)}
+                item = proponer_item(ordinal, row_id, company, evidence, ticker, market, method,
+                                     original_ticker, year, source, day, reason, candidates)
                 resultados[ordinal] = (item, False)
-                # Sustituir la línea de reintento en el fichero Qwen: reescribir ordenado.
+                # Reescritura atómica: un corte al reintentar no debe dejar el fichero truncado.
                 actualizada = {}
                 with open(qwen_path, "rb") as lectura:
                     for line in lectura:
                         previo = json.loads(line)
                         actualizada[previo["ordinal"]] = item if previo["ordinal"] == ordinal else previo
-                with open(qwen_path, "wb") as escritura:
+                with NamedTemporaryFile(dir=qwen_path.parent, delete=False) as reemplazo:
+                    reemplazo_path = Path(reemplazo.name)
                     for clave in sorted(actualizada):
-                        escritura.write(json_bytes(actualizada[clave]) + b"\n")
+                        reemplazo.write(json_bytes(actualizada[clave]) + b"\n")
+                reemplazo_path.replace(qwen_path)
         check_cancelled(ctx)
         # Fase C: fusión ordenada por ordinal de las corrientes de propuestas.
         with NamedTemporaryFile(dir=output.parent, delete=False) as final_stream:
@@ -1375,35 +1369,41 @@ def simular_impacto(index: ArtifactRef, report_ref: ArtifactRef, report: dict, c
         raise FileExistsError("El impacto es inmutable. Usa una ejecución nueva.")
     with closing(sqlite3.connect(index.path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.set_progress_handler(lambda: int(ctx.cancel_event.is_set()), 10000)
-        manifest = json.loads((report_ref.path.parent.parent / "manifest.json").read_bytes())
-        config = manifest["effective_config"]
-        if sha256(json_bytes(config)) != manifest["config_sha256"]:
-            raise ValueError("La configuración auditada no coincide con su huella.")
-        result = _clean_pipeline(db, {**report, "date_formats": config["date_formats"]}, rules, ctx, company_runtime)
-        db.execute("CREATE TEMP TABLE interval_dispositions (ordinal INTEGER PRIMARY KEY,disposition TEXT NOT NULL)")
-        with Path(result["evaluation_ref"]["path"]).open("rb") as stream:
-            for line in stream:
-                item = json.loads(line)
-                db.execute("INSERT INTO interval_dispositions VALUES (?,?)", [item["ordinal"], item["disposition"]])
-        effects_path = ctx.output_dir / "efectos_cobertura.csv"
-        interval_count = 0
-        with effects_path.open("w", encoding="utf-8", newline="") as stream:
-            writer = csv.writer(stream)
-            writer.writerow(["entity_type", "entity_id", "source_key", "interval_start", "interval_end", "status_before", "status_after",
-                             "observed_before", "accepted_after", "excluded_after", "duplicates_after", "unit"])
-            query = """SELECT c.entity_type,c.entity_id,c.source_key,c.interval_start,c.interval_end,c.status,c.status,
-                count(d.ordinal),sum(CASE WHEN e.disposition='accepted' THEN 1 ELSE 0 END),
-                sum(CASE WHEN e.disposition='excluded' THEN 1 ELSE 0 END),sum(CASE WHEN e.disposition='duplicate' THEN 1 ELSE 0 END),c.unit
-                FROM coverage_issues c LEFT JOIN observed_dates d ON d.ticker=c.entity_id AND d.source IS json_extract(c.source_key,'$')
-                AND d.day>=c.interval_start AND d.day<c.interval_end
-                LEFT JOIN interval_dispositions e ON e.ordinal=d.ordinal
-                GROUP BY c.audit_id,c.entity_type,c.entity_id,c.source_key,c.interval_start,c.interval_end,c.code ORDER BY c.entity_id,c.interval_start"""
-            with closing(db.execute(query)) as cursor:
-                for row in cursor:
-                    check_cancelled(ctx)
-                    writer.writerow(row)
-                    interval_count += 1
-        result["coverage_effects_ref"] = {"path": str(effects_path.resolve()), "sha256": _hash_archivo(effects_path), "intervals": interval_count}
+        try:
+            manifest = json.loads((report_ref.path.parent.parent / "manifest.json").read_bytes())
+            config = manifest["effective_config"]
+            if sha256(json_bytes(config)) != manifest["config_sha256"]:
+                raise ValueError("La configuración auditada no coincide con su huella.")
+            result = _clean_pipeline(db, {**report, "date_formats": config["date_formats"]}, rules, ctx, company_runtime)
+            db.execute("CREATE TEMP TABLE interval_dispositions (ordinal INTEGER PRIMARY KEY,disposition TEXT NOT NULL)")
+            with Path(result["evaluation_ref"]["path"]).open("rb") as stream:
+                for line in stream:
+                    item = json.loads(line)
+                    db.execute("INSERT INTO interval_dispositions VALUES (?,?)", [item["ordinal"], item["disposition"]])
+            effects_path = ctx.output_dir / "efectos_cobertura.csv"
+            interval_count = 0
+            with effects_path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["entity_type", "entity_id", "source_key", "interval_start", "interval_end", "status_before", "status_after",
+                                 "observed_before", "accepted_after", "excluded_after", "duplicates_after", "unit"])
+                query = """SELECT c.entity_type,c.entity_id,c.source_key,c.interval_start,c.interval_end,c.status,c.status,
+                    count(d.ordinal),sum(CASE WHEN e.disposition='accepted' THEN 1 ELSE 0 END),
+                    sum(CASE WHEN e.disposition='excluded' THEN 1 ELSE 0 END),sum(CASE WHEN e.disposition='duplicate' THEN 1 ELSE 0 END),c.unit
+                    FROM coverage_issues c LEFT JOIN observed_dates d ON d.ticker=c.entity_id AND d.source IS json_extract(c.source_key,'$')
+                    AND d.day>=c.interval_start AND d.day<c.interval_end
+                    LEFT JOIN interval_dispositions e ON e.ordinal=d.ordinal
+                    GROUP BY c.audit_id,c.entity_type,c.entity_id,c.source_key,c.interval_start,c.interval_end,c.code ORDER BY c.entity_id,c.interval_start"""
+                with closing(db.execute(query)) as cursor:
+                    for row in cursor:
+                        check_cancelled(ctx)
+                        writer.writerow(row)
+                        interval_count += 1
+            result["coverage_effects_ref"] = {"path": str(effects_path.resolve()), "sha256": _hash_archivo(effects_path), "intervals": interval_count}
+        except sqlite3.OperationalError:
+            check_cancelled(ctx)
+            raise
+        finally:
+            db.set_progress_handler(None, 0)
     check_cancelled(ctx)
     check_unchanged(index.path, stamp)
     if sha256(report_ref.path.read_bytes()) != report_ref.sha256 or borrador_auditoria(report_ref, report) != rules:
@@ -1920,6 +1920,8 @@ def _publicar_revision(manifest: Path, normalizacion_dir: Path, ctx: ExecutionCo
             bases.mkdir(parents=True, exist_ok=True)
             staging_dir.rename(target)
             moved = True
+        registry_conn.execute("UPDATE revisions SET status='retained' "
+                              "WHERE revision_id=(SELECT revision_id FROM pointer WHERE singleton=1)")
         registry_conn.execute("INSERT INTO revisions VALUES (?, 'active', ?, ?, ?, ?, ?, ?)",
                               (revision_id, str(target), digest, datetime.now(timezone.utc).isoformat(),
                                report["audit_id"], report["source_sha256"], plan["plan_sha256"]))
@@ -4483,6 +4485,11 @@ def construir_panel(db_path: Path, measurement_id: str, ctx: ExecutionContext, *
                         if row[3] in ("ok", "scored"):
                             if any(v is None or not math.isfinite(v) or not 0 <= v <= 1 for v in row[4:7]) or abs(sum(row[4:7]) - 1) > .00001:
                                 raise StageError("E_INVARIANT", "Puntuación no válida en el agregado.", Status.BLOCKED)
+                            if meta[0] == "loughran_mcdonald" and (any(v is None for v in row[7:10]) or row[9] <= 0 or
+                                    row[7] < 0 or row[8] < 0 or row[7] + row[8] > row[9] or
+                                    not math.isclose(row[4], row[7] / row[9], abs_tol=1e-12) or
+                                    not math.isclose(row[5], row[8] / row[9], abs_tol=1e-12)):
+                                raise StageError("E_INVARIANT", "Recuentos y frecuencias léxicas incompatibles.", Status.BLOCKED)
                             scored.append(row)
                     status = ("temporal_gap" if company in unresolved else "score_gap" if len(scored) != len(rows)
                               else "no_news" if not rows and source_status == "complete" else source_status)
@@ -4507,14 +4514,21 @@ def construir_panel(db_path: Path, measurement_id: str, ctx: ExecutionContext, *
                     i = calendar_index[day]
                     end20 = calendar[i + 19][0]
                     p0, p20 = prices.get((company, day)), prices.get((company, end20))
-                    def valid(price):
-                        return price and price[2] == cfg["adjustment_policy"] and all(v is not None and math.isfinite(v) and v > 0 for v in price[:2])
+                    def valid(price, column):
+                        return (price is not None and price[2] == cfg["adjustment_policy"] and
+                                price[column] is not None and math.isfinite(price[column]) and price[column] > 0)
+                    valid_open, valid_close = valid(p0, 0), valid(p0, 1)
+                    valid_end_close = valid(p20, 1)
                     r1 = r20 = segment = None
-                    if valid(p0):
+                    if valid_open and valid_close:
                         r1 = p0[1] / p0[0] - 1
-                        if valid(p20):
-                            r20, segment = p20[1] / p0[0] - 1, p20[1] / p0[1] - 1
-                    else:
+                    if valid_open and valid_end_close:
+                        r20 = p20[1] / p0[0] - 1
+                    if valid_close and valid_end_close:
+                        segment = p20[1] / p0[1] - 1
+                    # Diagnóstico de entrada incompleta: falta apertura o cierre
+                    # compatible, aunque algún objetivo largo sea calculable.
+                    if not (valid_open and valid_close):
                         without_price += 1
                     con.execute("INSERT INTO panel VALUES (?,?,?,?,?,?,?,?,?)", [revision, company, day, measurement_id, day, end20, r1, r20, segment])
                     coverage_counts[status] = coverage_counts.get(status, 0) + 1
@@ -4607,6 +4621,27 @@ def _validar_referencia_analisis(con, reference, mid, protocol_revision):
             report.get("phase") != "evaluation" or report.get("protocol_revision") != protocol_revision or
             report.get("population_sha256") != _identidad_poblacion(con) or mid not in (report.get("metrics") or {})):
         raise StageError("E_CONFIG_PENDING", "Evaluación piloto, incompleta o incompatible con la población/medición.", Status.BLOCKED)
+    try:
+        batch_ref = report["batch_ref"]
+        batch = _verificar_tanda(con, ArtifactRef(Path(batch_ref["path"]), batch_ref["sha256"],
+            batch_ref["schema_version"], batch_ref["producer_run_id"], batch_ref["status"]))
+    except (KeyError, ValueError, OSError) as error:
+        raise StageError("E_REVISION_STALE", "La tanda de referencia ya no es verificable.", Status.BLOCKED) from error
+    if (batch["items"] != report.get("items") or batch["protocol_revision"] != protocol_revision or
+            batch["phase"] != "evaluation"):
+        raise StageError("E_REVISION_STALE", "La tanda no corresponde a la evaluación final.", Status.BLOCKED)
+    annotation_rows, adjudication_rows = [], []
+    for item in report["items"]:
+        key = (item["news_id"], item["company_id"])
+        rows = con.execute("SELECT evaluator_id,label,is_pilot,comment FROM annotations WHERE protocol_revision=? AND round_id=? AND news_id=? AND company_id=? ORDER BY evaluator_id",
+                           [protocol_revision, batch["batch_id"], *key]).fetchall()
+        adjudication = con.execute("SELECT final_label,reason FROM adjudications WHERE protocol_revision=? AND round_id=? AND news_id=? AND company_id=?",
+                                   [protocol_revision, batch["batch_id"], *key]).fetchone()
+        annotation_rows.append([*key, rows])
+        adjudication_rows.append([*key, adjudication])
+    if (sha256(json_bytes(annotation_rows)) != report.get("annotation_sha256") or
+            sha256(json_bytes(adjudication_rows)) != report.get("adjudication_sha256")):
+        raise StageError("E_REVISION_STALE", "Las referencias o adjudicaciones cambiaron después de evaluarse.", Status.BLOCKED)
     metadata = con.execute("SELECT * FROM measurements WHERE measurement_id=?", [mid]).fetchone()
     evaluated = report.get("measurements", {}).get(mid, {})
     if list(metadata or []) != evaluated.get("metadata"):
@@ -5179,11 +5214,18 @@ def evaluar_mediciones(db_path: Path, measurement_ids, ctx: ExecutionContext) ->
                 WHERE s.measurement_id=? AND s.status IN ('ok','scored') AND
                 (t.news_id IS NULL OR s.label IS DISTINCT FROM t.label OR
                  s.p_positive IS DISTINCT FROM t.p_positive OR s.p_negative IS DISTINCT FROM t.p_negative OR
-                 s.p_neutral IS DISTINCT FROM t.p_neutral OR NOT EXISTS
+                 s.p_neutral IS DISTINCT FROM t.p_neutral OR s.token_count IS DISTINCT FROM t.token_count OR
+                 s.truncated IS DISTINCT FROM t.truncated OR NOT EXISTS
                  (SELECT 1 FROM assignments a WHERE a.news_id=s.news_id AND a.company_id=s.company_id AND a.validity_status='accepted'))""", [mid]).fetchone()[0]
             missing_projection = con.execute("""SELECT count(*) FROM sentiment_titles t JOIN assignments a USING(news_id)
                 WHERE t.measurement_id=? AND a.validity_status='accepted' AND NOT EXISTS
                 (SELECT 1 FROM sentiment s WHERE s.news_id=a.news_id AND s.company_id=a.company_id AND s.measurement_id=t.measurement_id AND s.status IN ('ok','scored'))""", [mid]).fetchone()[0]
+            if measurement[0] == "loughran_mcdonald":
+                projection_errors += con.execute("""SELECT count(*) FROM sentiment WHERE measurement_id=? AND status IN ('ok','scored') AND
+                    (positive_count IS NULL OR negative_count IS NULL OR token_count IS NULL OR token_count<=0 OR
+                     positive_count<0 OR negative_count<0 OR positive_count+negative_count>token_count OR
+                     abs(p_positive-positive_count::DOUBLE/token_count)>1e-12 OR
+                     abs(p_negative-negative_count::DOUBLE/token_count)>1e-12)""", [mid]).fetchone()[0]
             results.append({"measurement_id": mid, "system": measurement[0], "model_revision": measurement[1],
                             "tokenizer_revision": measurement[2], "rules": rules, "code_sha256": measurement[4],
                             "scale": "lexical_frequency" if measurement[0] == "loughran_mcdonald" else "class_probability",
@@ -5914,7 +5956,6 @@ def _verificar_calendario_aceptacion():
             raise AssertionError("Se inventó disponibilidad de una noticia sin hora resuelta")
         assert not (root / "unknown-availability" / "sesiones_noticias.csv").exists()
         evidence["V36"] = {"status": "passed", "detail": "Tras cierre temprano se aplaza; disponibilidad ausente bloquea sin inventar hora."}
-        evidence["V39"] = {"status": "passed", "detail": "D05 vigente permite calendario sin precios ni D04/D06; suite ciencia bloquea panel sin configuración."}
         evidence["V57"] = {"status": "passed", "detail": "XNYS real: antes de apertura, igualdad y tras cierre temprano; igualdad aplaza a primera apertura tras festivo."}
         evidence["V58"] = {"status": "partial", "detail": "Disponibilidad sintética explícita al fin del festivo y tres noticias misma apertura verificadas; falta validar la normalización de fecha sin hora desde origen."}
         other_cwd = subprocess.run([sys.executable, str(Path(__file__).resolve()), "verificar", "--suite", "contratos"],
@@ -5963,13 +6004,17 @@ def ejecutar_aceptacion(ctx: ExecutionContext) -> dict:
         except Exception as error:
             suites[verifier.__name__] = {"status": "failed", "error": f"{type(error).__name__}: {error}"}
         _informar(ctx, 12 + number, 15, "Aceptación · " + verifier.__name__)
-    verified = {"ciencia": ["V12", "V14", "V18", "V19", "V20", "V27", "V28", "V29", "V30"],
+    verified = {"ciencia": ["V12", "V14", "V18", "V19", "V20", "V27", "V28", "V29", "V30", "V39"],
                 "ridge": ["V21", "V22", "V31", "V35"], "integracion": ["V13"],
                 "medicion": ["V15", "V16", "V17", "V34", "V40", "V55"], "publicacion": ["V53"]}
+    v39_detail = ("D05 vigente permite asignación temporal sin precios ni D04/D06; la suite ciencia comprueba que "
+                  "objetivos, panel y Ridge bloquean sin configuración confirmada.")
     for suite, ids in verified.items():
         if suites[suite]["status"] == "passed":
             for case in ids:
-                cases[case] = {"status": "passed", "detail": "Aserciones específicas superadas en suite " + suite + "; fixtures sintéticos, sin acreditación empírica."}
+                detail = v39_detail if case == "V39" else (
+                    "Aserciones específicas superadas en suite " + suite + "; fixtures sintéticos, sin acreditación empírica.")
+                cases[case] = {"status": "passed", "detail": detail}
     if suites["publicacion"]["status"] == "passed" and cases["V25"]["status"] == "passed":
         cases["V54"] = {"status": "passed", "detail": "Publicación: fallo/cancel antes y después del movimiento, recuperación tras commit y segundo proceso real bloqueado."}
     for case, detail in {"V24": "Callbacks, paginación y cancelación interna probados; falta revisión visual/manual actual.",
@@ -6032,6 +6077,20 @@ def _verificar_respaldo_y_cancelacion_qwen():
                     item = json.loads(line)
                     assert item["company_id"] == "c1" and item["ticker_inferred"] == "ACME"
                     assert item["company_proposal"]["method"] == "source_ticker"
+            intentos = {"n": 0}
+            def fallo_primero_despues_exito(*args):
+                intentos["n"] += 1
+                if intentos["n"] <= 24:
+                    raise ValueError("Fixture de transporte en la primera tanda")
+                return "c1", "evidencia de reintento"
+            context = ExecutionContext("retry-qwen", root / "retry", Event(), lambda _: None)
+            with patch(f"{__name__}.infer_company_llama", side_effect=fallo_primero_despues_exito), \
+                    patch(f"{__name__}.QWEN_PARALLEL", 1):
+                preview = simular_impacto(index, reference, report, context, company_runtime=Runtime())
+            counts = preview["company_disambiguation"]
+            assert counts["queried"] == 24 and counts["examined"] == 24
+            assert counts["pending"] == 0 and counts["proposed"] == 24
+            assert counts["proposed_by_model"] == 24, "El reintento con éxito doble contó o perdió propuestas"
             context = ExecutionContext("cancel-qwen", root / "cancel", Event(), lambda _: None)
             calls = 0
             def cancel_on_first(*args):
@@ -6152,6 +6211,8 @@ def _verificar_importacion_cobertura():
 
 
 def _verificar_volumen_e2e():
+    from unittest.mock import patch
+
     with TemporaryDirectory(prefix="tfm-volume-e2e-") as temporary:
         root = Path(temporary)
         source = root / "source.csv"
@@ -6164,13 +6225,205 @@ def _verificar_volumen_e2e():
         rules = borrador_auditoria(ref, report, {"VOLUME_SPIKE": {"action": "keep_and_flag", "reason": "Extremo informativo"}})
         simulated = simular_impacto(index, ref, report, ExecutionContext("sim", root / "sim", Event(), lambda _: None), expected_rules=rules)
         assert simulated["kept_count"] == 2 and simulated["excluded_unique_count"] == 0
+        cancel_event = Event()
+        cancel_event.set()
+        cancelled_ctx = ExecutionContext("cancel-impacto", root / "cancel-impacto", cancel_event, lambda _: None)
+        with patch(f"{__name__}._clean_pipeline", side_effect=sqlite3.OperationalError("interrupted")):
+            try:
+                simular_impacto(index, ref, report, cancelled_ctx, expected_rules=rules)
+            except StageError as error:
+                assert error.code == "E_CANCELLED" and error.status == Status.CANCELLED
+            else:
+                raise AssertionError("Una interrupción SQLite durante la cancelación no se reclasificó")
+    return 0
+
+
+def _verificar_catalogo_multiclase_t147():
+    """La anotación de origen sobrevive a clases ambiguas y al límite de Qwen."""
+    from unittest.mock import patch
+
+    with TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        entries = [{"company_id": "issuer", "aliases": ["Dual Corporation"], "ticker": symbol,
+                    "valid_from": "2020-01-01", "valid_to": "2020-12-31"}
+                   for symbol in ("AAA", "AAB")]
+        entries.extend({"company_id": f"c{i}", "aliases": [f"Entity{i}"], "ticker": f"T{i}",
+                        "valid_from": "2020-01-01", "valid_to": "2020-12-31"} for i in range(17))
+        write_json(root / "catalogo_empresas.json", {"version": "fixture", "entries": entries})
+        source = root / "news.csv"
+        with source.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["title", "ticker", "date"])
+            for title, ticker in (("Dual Corporation announces profits", "AAA"),
+                                  (" ".join(f"Entity{i}" for i in range(17)), "AAA"),
+                                  ("Entity0 Entity1 " + "outlook " * 260, "AAA"),
+                                  ("Unrelated market update", "")):
+                writer.writerow([title, ticker, "2020-05-01T14:00:00+0000"])
+        ctx = ExecutionContext("audit", root / "audit", Event(), lambda _: None)
+        result = auditar_noticias(source, ctx.output_dir, 42, ctx=ctx,
+            config=AuditConfig(CsvSpec("utf-8", ",", '"', None, True, True, {}),
+                               csv_confirmed=True, date_formats=("%Y-%m-%dT%H:%M:%S%z",)))
+        assert result.status == Status.SUCCEEDED, result.blockers
+        index, reference, report = abrir_auditoria(ctx.output_dir / "manifest.json")
+        borrador_auditoria(reference, report, {"COMPANY_ROLE_UNVERIFIED": {
+            "action": "disambiguate_company_llama", "reason": "Fixture de anotación original"}})
+        class Runtime:
+            def start(self, ctx):
+                raise AssertionError("Estas filas no requieren inferencia")
+            def close(self):
+                pass
+        ctx = ExecutionContext("sim", root / "sim", Event(), lambda _: None)
+        with patch(f"{__name__}.DATA_DIR", root):
+            preview = simular_impacto(index, reference, report, ctx, company_runtime=Runtime())
+        ledger = [json.loads(line) for line in (ctx.output_dir / "evaluacion_filas.jsonl").read_bytes().splitlines()]
+        assert preview["kept_count"] == 4
+        assert preview["company_assigned_count"] == 3, "Se perdió el ticker fuente fuera de la ruta Qwen"
+        for item in ledger[:3]:
+            assert (item["company_id"], item["ticker_inferred"], item["company_proposal"]["method"]) == (
+                "issuer", "AAA", "source_ticker")
+        assert ledger[3]["company_id"] is None
+        counts = preview["company_disambiguation"]
+        assert (counts["examined"], counts["proposed"], counts["pending"], counts["queried"]) == (4, 3, 1, 0)
+        assert sum(counts["candidate_counts"].values()) == 4
+    return {"status": "passed", "cases": ["source_multiclass", "source_many_candidates", "source_long_title", "complete_counts"]}
+
+
+def _verificar_referencia_obsoleta_t147():
+    """Cambiar el gold por API invalida la evaluación final previa."""
+    import duckdb
+    with TemporaryDirectory(prefix="tfm-reference-stale-") as temporary:
+        root = Path(temporary)
+        db = root / "synthetic.duckdb"
+        context = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
+        with closing(duckdb.connect(str(db))) as con:
+            con.execute(BASE_DDL)
+            con.execute("INSERT INTO companies VALUES ('c','Acme','synthetic','synthetic')")
+            con.execute("INSERT INTO news VALUES ('n','Good growth',NULL,'synthetic',NULL,'2020-01-02',NULL,'day',1)")
+            con.execute("INSERT INTO assignments VALUES ('n','c',NULL,NULL,'synthetic','accepted')")
+            con.execute("INSERT INTO measurements VALUES ('lm','loughran_mcdonald','synthetic','synthetic','{}','synthetic')")
+            con.execute("INSERT INTO sentiment VALUES ('n','c','lm','positive',.5,0,.5,1,0,2,'scored',false,NULL)")
+            con.execute("""CREATE TABLE sentiment_titles (news_id VARCHAR,measurement_id VARCHAR,label VARCHAR,
+                p_positive DOUBLE,p_negative DOUBLE,p_neutral DOUBLE,token_count BIGINT,
+                truncated BOOLEAN,language_signal VARCHAR)""")
+            con.execute("INSERT INTO sentiment_titles VALUES ('n','lm','positive',.5,0,.5,2,false,'synthetic')")
+        batch = preparar_anotacion(db, "synthetic-protocol", "evaluation", 1, 1, context("batch"))
+        round_id = json.loads(batch.path.read_bytes())["batch_id"]
+        for evaluator in ("a", "b"):
+            registrar_anotacion(db, "synthetic-protocol", round_id, "n", "c", evaluator,
+                               "positive", context("annotate-" + evaluator))
+        def evaluate(name):
+            report = evaluar_anotaciones(db, batch, ["a", "b"], ["lm"], context(name))
+            assert report["status"] == "complete"
+            reference = {"status": "complete", "schema_version": 1, "path": report["report_path"],
+                         "sha256": report["report_sha256"], "producer_run_id": report["run_id"]}
+            with closing(duckdb.connect(str(db), read_only=True)) as con:
+                _validar_referencia_analisis(con, reference, "lm", "synthetic-protocol")
+            return report, reference
+        def require_stale(reference):
+            with closing(duckdb.connect(str(db), read_only=True)) as con:
+                try:
+                    _validar_referencia_analisis(con, reference, "lm", "synthetic-protocol")
+                except StageError as error:
+                    assert error.code == "E_REVISION_STALE"
+                else:
+                    raise AssertionError("Una evaluación de referencias obsoleta habilitó el análisis")
+        initial, reference = evaluate("initial")
+        assert initial["metrics"]["lm"]["accuracy"] == 1.0
+        adjudicar(db, "synthetic-protocol", round_id, "n", "c", "negative",
+                  "Corrección sintética posterior a la evaluación", context("adjudicate"))
+        require_stale(reference)
+        corrected, reference = evaluate("corrected")
+        assert corrected["metrics"]["lm"]["accuracy"] == 0.0
+        # El informe incluye las filas de todos los evaluadores en su hash,
+        # aunque el acuerdo se calcule solo con los dos declarados.
+        registrar_anotacion(db, "synthetic-protocol", round_id, "n", "c", "other",
+                           "neutral", context("other"))
+        require_stale(reference)
+        evaluate("current")
+    return 0
+
+
+def _verificar_proyeccion_lexica_t147():
+    import duckdb
+    with TemporaryDirectory(prefix="tfm-lexical-t147-") as temp:
+        root = Path(temp)
+        db = root / "test.duckdb"
+        with closing(duckdb.connect(str(db))) as con:
+            con.execute(BASE_DDL)
+            con.execute("INSERT INTO companies VALUES ('c','Fixture','fixture','fixture')")
+            con.execute("INSERT INTO news VALUES ('n','Fixture',NULL,'fixture',NULL,NULL,NULL,'unknown',1)")
+            con.execute("INSERT INTO assignments VALUES ('n','c',NULL,NULL,'fixture','accepted')")
+            con.execute("INSERT INTO measurements VALUES ('lm','loughran_mcdonald','fixture','fixture','{}','fixture')")
+            con.execute("CREATE TABLE sentiment_titles (news_id VARCHAR,measurement_id VARCHAR,label VARCHAR,p_positive DOUBLE,p_negative DOUBLE,p_neutral DOUBLE,token_count BIGINT,truncated BOOLEAN,language_signal VARCHAR)")
+            con.execute("INSERT INTO sentiment_titles VALUES ('n','lm','positive',.5,0,.5,2,false,'indeterminado')")
+            con.execute("INSERT INTO sentiment VALUES ('n','c','lm','positive',.5,0,.5,2,0,2,'scored',false,NULL)")
+            con.execute("INSERT INTO news_sessions VALUES ('n','c','mapping_v1','2020-01-02','fixture','mapped',NULL)")
+        ctx = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
+        report = evaluar_mediciones(db, ['lm'], ctx('quality'))
+        assert report['status'] == 'blocked', 'Recuentos inconsistentes no detectados'
+        config = {'confirmed': True, 'decision_revision': 'fixture', 'purpose': 'synthetic', 'aggregation': 'pooled_tokens',
+                  'mapping_revision': 'mapping_v1', 'price_revision': 'none', 'coverage_revision': None,
+                  'company_ids': ['c'], 'start': '2020-01-02', 'end': '2020-01-02', 'calendar_id': 'XNYS',
+                  'adjustment_policy': 'unadjusted', 'return_kind': 'simple', 'coverage_policy': 'observed_news_only'}
+        try:
+            construir_panel(db, 'lm', ctx('panel'), config=config)
+        except StageError as error:
+            assert error.code == 'E_INVARIANT'
+        else:
+            raise AssertionError('El panel agregó conteos inconsistentes')
+    return 0
+
+
+def _verificar_extremos_precio_t147():
+    """Cada retorno usa solo sus extremos, conservando la política de ajuste."""
+    import duckdb
+    import math
+    with TemporaryDirectory(prefix="tfm-price-endpoints-") as temporary:
+        root = Path(temporary)
+        db = root / "synthetic.duckdb"
+        context = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
+        end20 = _calendario_xnys(date(2020, 1, 2), date(2020, 3, 2))[0][19][0]
+        with closing(duckdb.connect(str(db))) as con:
+            con.execute(BASE_DDL)
+            con.execute("INSERT INTO companies VALUES ('c','Acme','synthetic','synthetic')")
+            con.execute("INSERT INTO measurements VALUES ('fb','finbert','synthetic','synthetic','{}','synthetic')")
+        config = {"confirmed": True, "decision_revision": "synthetic-endpoints-v1", "purpose": "synthetic",
+            "aggregation": "title_mean", "mapping_revision": "mapping_v1", "price_revision": "synthetic",
+            "coverage_revision": None, "coverage_policy": "observed_news_only", "company_ids": ["c"],
+            "start": "2020-01-02", "end": "2020-01-02", "calendar_id": "XNYS",
+            "adjustment_policy": "unadjusted", "return_kind": "simple"}
+        complete = (.02, .10, 110 / 102 - 1)
+        cases = (
+            ("complete", 100, 102, 105, 110, "unadjusted", "unadjusted", complete, 0),
+            ("missing_end_open", 100, 102, None, 110, "unadjusted", "unadjusted", complete, 0),
+            ("missing_entry_close", 100, None, None, 110, "unadjusted", "unadjusted", (None, .10, None), 1),
+            ("missing_entry_open", None, 102, None, 110, "unadjusted", "unadjusted", (None, None, complete[2]), 1),
+            ("missing_end_close", 100, 102, 105, None, "unadjusted", "unadjusted", (.02, None, None), 0),
+            ("incompatible_entry", 100, 102, None, 110, "other", "unadjusted", (None, None, None), 1),
+            ("incompatible_end", 100, 102, None, 110, "unadjusted", "other", (.02, None, None), 0))
+        for name, op0, close0, op20, close20, policy0, policy20, expected, missing in cases:
+            source = root / (name + ".csv")
+            with source.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["instrument_id", "session", "open", "close", "adjustment_policy"])
+                writer.writerow(["c", "2020-01-02", op0, close0, policy0])
+                writer.writerow(["c", end20, op20, close20, policy20])
+            importar_precios(db, source, context(name + "-import"), price_revision="synthetic")
+            result = construir_panel(db, "fb", context(name + "-panel"), config=config)
+            with closing(duckdb.connect(str(db), read_only=True)) as con:
+                actual = con.execute("SELECT r_1,r_20,r_1_20 FROM panel WHERE measurement_id='fb'").fetchone()
+            assert all((got is None if want is None else got is not None and math.isclose(got, want))
+                       for got, want in zip(actual, expected)), (name, actual, expected)
+            assert result["without_entry_price"] == missing, (name, result["without_entry_price"], missing)
     return 0
 
 
 def verificar_sistema(suite: str) -> int:
     if suite == "e2e":
         for verifier in (_verificar_volumen_e2e, _verificar_importacion_sesiones,
-                         _verificar_importacion_cobertura, _verificar_respaldo_y_cancelacion_qwen):
+                         _verificar_importacion_cobertura, _verificar_respaldo_y_cancelacion_qwen,
+                         _verificar_catalogo_multiclase_t147, _verificar_referencia_obsoleta_t147,
+                         _verificar_proyeccion_lexica_t147, _verificar_extremos_precio_t147):
             result = verifier()
             assert result is None or result == 0 or (isinstance(result, dict) and result.get("status") == "passed")
         return 0
@@ -7218,6 +7471,9 @@ def verificar_sistema(suite: str) -> int:
             with closing(sqlite3.connect(root / "publicacion.sqlite")) as registry:
                 assert registry.execute("SELECT count(*) FROM revisions").fetchone()[0] == 2
                 assert registry.execute("SELECT revision_id FROM pointer").fetchone()[0] == second_revision
+                assert registry.execute("SELECT count(*) FROM revisions WHERE status='active'").fetchone()[0] == 1
+                assert registry.execute("SELECT status FROM revisions WHERE revision_id=?",
+                                        (second_revision,)).fetchone()[0] == "active"
             assert first.artifacts[0].path.exists()
 
             with closing(sqlite3.connect(root / "publicacion.sqlite", timeout=0, isolation_level=None)) as blocker:
