@@ -21,6 +21,7 @@ import socket
 import sqlite3
 import subprocess
 import unicodedata
+from bisect import bisect_right
 from html import unescape
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -2113,9 +2114,6 @@ def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/fi
 def asignar_sesiones(db_path: Path, ctx: ExecutionContext) -> dict:
     """Exporta asignaciones temporales con D05, sin alterar la base fuente."""
     import duckdb
-    import exchange_calendars as calendars
-    import pandas as pd
-    from bisect import bisect_right
 
     db_path = db_path.resolve(strict=True)
     ctx.output_dir.mkdir(parents=True, exist_ok=True)
@@ -2128,12 +2126,8 @@ def asignar_sesiones(db_path: Path, ctx: ExecutionContext) -> dict:
         bounds = connection.execute("SELECT min(published_at),max(published_at),count(*) FROM news").fetchone()
         if not bounds[0] or not bounds[1]:
             raise ValueError("La base requiere fechas de disponibilidad.")
-        start = pd.Timestamp(bounds[0]).normalize() - pd.Timedelta(days=7)
-        end = pd.Timestamp(bounds[1]).normalize() + pd.Timedelta(days=40)
-        calendar = calendars.get_calendar("XNYS", start=start.date(), end=end.date())
-        schedule = calendar.schedule
-        openings = [pd.Timestamp(value).value for value in schedule["open"]]
-        sessions = [str(value.date()) for value in schedule.index]
+        calendar, version = _calendario_disponibilidad(bounds[0], bounds[1])
+        openings = [opening for _, opening, _ in calendar]
         cursor = connection.execute("SELECT news_id,published_at FROM news ORDER BY news_id")
         count = 0
         with TemporaryDirectory(dir=ctx.output_dir) as temporary:
@@ -2146,12 +2140,12 @@ def asignar_sesiones(db_path: Path, ctx: ExecutionContext) -> dict:
                         check_cancelled(ctx)
                         if available is None:
                             raise ValueError("Noticia sin disponibilidad temporal.")
-                        instant = pd.Timestamp(available)
-                        index = bisect_right(openings, instant.value)
+                        index = bisect_right(openings, available)
                         if index == len(openings):
                             raise ValueError("Calendario insuficiente para la disponibilidad.")
-                        writer.writerow([news_id, instant.isoformat(), sessions[index],
-                                         pd.Timestamp(openings[index], tz="UTC").isoformat(),
+                        session, opening, _ = calendar[index]
+                        writer.writerow([news_id, available.astimezone(timezone.utc).isoformat(), session,
+                                         opening.isoformat(),
                                          "first_open_strictly_after"])
                         count += 1
                     _informar(ctx, count, bounds[2], f"Calendario NYSE · {count:,}/{bounds[2]:,}")
@@ -2159,7 +2153,7 @@ def asignar_sesiones(db_path: Path, ctx: ExecutionContext) -> dict:
             check_cancelled(ctx)
             staged.rename(output)
     manifest = {"calendar": "XNYS", "timezone": "America/New_York",
-                "calendar_package_version": calendars.__version__,
+                "calendar_package_version": version,
                 "rule": "first_open_strictly_after", "rows": count,
                 "source": {"path": str(db_path), "sha256": source_hash},
                 "output": {"path": str(output), "sha256": _hash_archivo(output)}}
@@ -3820,7 +3814,13 @@ def poblar_news_sessions(db_path: Path, csv_path: Path, ctx: ExecutionContext) -
         for news_id, company_id in connection.execute(
                 "SELECT news_id, company_id FROM assignments WHERE validity_status='accepted'").fetchall():
             por_noticia.setdefault(news_id, []).append(company_id)
-        known_news = {row[0] for row in connection.execute("SELECT news_id FROM news").fetchall()}
+        availability = dict(connection.execute("SELECT news_id,published_at FROM news").fetchall())
+        first, last = connection.execute("SELECT min(published_at),max(published_at) FROM news").fetchone()
+        if first is None:
+            raise ValueError("La base requiere fechas de disponibilidad.")
+        calendar, version = _calendario_disponibilidad(first, last)
+        openings = [opening for _, opening, _ in calendar]
+        sessions = {}
         csv_stamp = fingerprint(csv_path)
         check_cancelled(ctx)
         connection.execute("BEGIN TRANSACTION")
@@ -3838,10 +3838,21 @@ def poblar_news_sessions(db_path: Path, csv_path: Path, ctx: ExecutionContext) -
                     entry = (row.get("entry_session") or "").strip()
                     if not news_id or not entry or None in row or any(value is None for value in row.values()):
                         raise ValueError("Fila sin news_id/entry_session o con ancho inválido.")
-                    if news_id not in known_news:
+                    if news_id not in availability:
                         raise ValueError("La asignación temporal referencia una noticia ausente.")
                     day = date.fromisoformat(entry)
+                    instant = availability[news_id]
+                    if instant is None:
+                        raise ValueError(f"Noticia sin disponibilidad temporal: {news_id}.")
+                    index = bisect_right(openings, instant)
                     rule = (row.get("rule") or "first_open_strictly_after").strip()
+                    if index == len(calendar) or day != calendar[index][0] or rule != "first_open_strictly_after":
+                        raise ValueError(f"Sesión incompatible con la primera apertura estrictamente posterior: {news_id}.")
+                    _, opening, close = calendar[index]
+                    for field, expected in (("availability_utc", instant), ("open_utc", opening)):
+                        if field in row and datetime.fromisoformat(row[field].strip()) != expected:
+                            raise ValueError(f"{field} no coincide con el calendario o la noticia: {news_id}.")
+                    sessions[day] = (day, opening, close, version)
                     explicit = (row.get("company_id") or "").strip()
                     accepted = por_noticia.get(news_id, [])
                     if explicit and explicit not in accepted:
@@ -3858,6 +3869,8 @@ def poblar_news_sessions(db_path: Path, csv_path: Path, ctx: ExecutionContext) -
                         batch.clear()
                 if batch:
                     connection.executemany("INSERT INTO news_sessions VALUES (?,?,?,?,?,?,?)", batch)
+            if sessions:
+                connection.executemany("INSERT OR REPLACE INTO sessions VALUES ('XNYS',?,?,?,?)", list(sessions.values()))
             check_unchanged(csv_path, csv_stamp)
             check_cancelled(ctx)
             connection.execute("COMMIT")
@@ -4003,9 +4016,12 @@ def publicar_revision_cientifica(db_path, parent_revision_id, stage, ctx, *, wor
                         raise StageError("E_REVISION_STALE", "La copia cambió insumos fuera de su etapa: " + table, Status.BLOCKED)
                 if child_tables - parent_tables - allowed[stage]:
                     raise StageError("E_INVARIANT", "La copia añade tablas fuera del alcance científico declarado.", Status.BLOCKED)
-                required = {"calendar": "sessions", "measurement": "measurements", "panel": "panel"}[stage]
-                if not new.execute(f"SELECT count(*) FROM {required}").fetchone()[0]:
-                    raise StageError("E_DATA_PENDING", "La etapa no contiene productos científicos.", Status.BLOCKED)
+                required = {"calendar": ("sessions", "news_sessions"), "measurement": ("measurements",),
+                            "panel": ("panel",)}[stage]
+                for table in required:
+                    if not new.execute(f"SELECT count(*) FROM {table}").fetchone()[0]:
+                        raise StageError("E_DATA_PENDING",
+                                         f"La etapa no contiene productos científicos ({table}).", Status.BLOCKED)
                 counts = {table: new.execute('SELECT count(*) FROM "' + table.replace('"', '""') + '"').fetchone()[0] for table in sorted(child_tables)}
             source_sha = _hash_archivo(staged_db)
             manifest = {"schema_version": BASE_SCHEMA_VERSION, "revision_id": target.name, "status": "complete",
@@ -4069,13 +4085,26 @@ def _verificar_publicacion_cientifica():
         shutil.copyfile(parent_db, source)
         with closing(duckdb.connect(str(source))) as con:
             original_population = _identidad_poblacion(con)
-            con.execute("INSERT INTO sessions VALUES ('XNYS','2020-01-02','2020-01-02T14:30:00Z','2020-01-02T21:00:00Z','fixture')")
+        exported = asignar_sesiones(source, context("calendar-export"))
+        assert poblar_news_sessions(source, Path(exported["output"]["path"]), context("calendar-import"))["rows"] > 0
         first = publicar_revision_cientifica(source, parent_id, "calendar", context("calendar"), work_root=root)
         first_db = Path(first["database_path"])
         assert first_db == base_duckdb_activa(root) and first_db != parent_db
         with closing(duckdb.connect(str(first_db), read_only=True)) as con:
             assert _identidad_poblacion(con) == original_population
             assert con.execute("SELECT revision_id FROM dataset_revision").fetchone()[0] == parent_id
+        wiped = root / "sin-mapeos.duckdb"
+        shutil.copyfile(source, wiped)
+        with closing(duckdb.connect(str(wiped))) as con:
+            con.execute("DELETE FROM news_sessions")
+        try:
+            publicar_revision_cientifica(wiped, first["revision_id"], "calendar", context("sin-mapeos"),
+                                         work_root=root)
+        except StageError as error:
+            assert error.code == "E_DATA_PENDING"
+        else:
+            raise AssertionError("Se publicó una etapa calendar sin mapeos temporales")
+        assert base_duckdb_activa(root) == first_db
         shutil.copyfile(first_db, source)
         with closing(duckdb.connect(str(source))) as con:
             con.execute("INSERT INTO measurements VALUES ('m','finbert','fixture','fixture','{}','fixture')")
@@ -4287,6 +4316,12 @@ def _calendario_xnys(start, end):
     return rows, calendars.__version__
 
 
+def _calendario_disponibilidad(first, last):
+    start = first.astimezone(timezone.utc).date() - timedelta(days=7)
+    end = last.astimezone(timezone.utc).date() + timedelta(days=40)
+    return _calendario_xnys(start, end)
+
+
 def importar_cobertura(db_path: Path, csv_path: Path, coverage_revision: str, ctx: ExecutionContext) -> dict:
     import duckdb
     if not coverage_revision.strip():
@@ -4446,6 +4481,13 @@ def construir_panel(db_path: Path, measurement_id: str, ctx: ExecutionContext, *
             key = row[:3]
             if key in seen or row[1] not in calendar_index:
                 raise StageError("E_INVARIANT", "Asignación duplicada o sesión ajena al calendario.", Status.BLOCKED)
+            index = calendar_index[row[1]]
+            if row[11] is None:
+                raise StageError("E_INVARIANT",
+                                 "La asignación no tiene disponibilidad temporal (published_at); "
+                                 "corrige el dato en origen antes de reconstruir el panel.", Status.BLOCKED)
+            if index == 0 or not calendar[index - 1][1] <= row[11] < calendar[index][1]:
+                raise StageError("E_INVARIANT", "Asignación temporal incompatible con D05. Vuelve a importar las sesiones.", Status.BLOCKED)
             seen.add(key)
             groups.setdefault(row[:2], []).append(row)
         evidence = {}
@@ -5943,6 +5985,15 @@ def _verificar_calendario_aceptacion():
         with Path(mapped["output"]["path"]).open(encoding="utf-8", newline="") as stream:
             values = {r["news_id"]: r["entry_session"] for r in csv.DictReader(stream)}
         assert values == {"before": "2020-07-02", "cut": "2020-07-06", "late": "2020-07-06", "holiday": "2020-07-06"}
+        invalid = root / "invalid.csv"
+        for entry in ("2020-07-02", "2020-07-03", "2020-07-07"):
+            invalid.write_text(f"news_id,entry_session\ncut,{entry}\n", encoding="utf-8")
+            try:
+                poblar_news_sessions(db, invalid, context("invalid"))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Se aceptó una sesión incompatible con la primera apertura estrictamente posterior")
         poblar_news_sessions(db, Path(mapped["output"]["path"]), context("persist"))
         with closing(duckdb.connect(str(db))) as con:
             counts = con.execute("SELECT entry_session,count(*) FROM news_sessions GROUP BY 1 ORDER BY 1").fetchall()
@@ -6123,7 +6174,7 @@ def _verificar_importacion_sesiones():
             for statement in BASE_DDL.split(";"):
                 if statement.strip():
                     con.execute(statement)
-            con.executemany("INSERT INTO news(news_id,title_original,text_revision) VALUES (?, 'Title', 0)",
+            con.executemany("INSERT INTO news(news_id,title_original,published_at,text_revision) VALUES (?, 'Title', '2020-05-04T13:30:00Z', 0)",
                             [(f"n{i}",) for i in range(1002)])
             con.executemany("INSERT INTO assignments VALUES (?, 'c', 'ACME', 'ACME', 'catalog_rule', 'accepted')",
                             [(f"n{i}",) for i in range(1001)])
@@ -6138,7 +6189,9 @@ def _verificar_importacion_sesiones():
         valid = "news_id,entry_session\n" + "".join(f"n{i},2020-05-05\n" for i in range(1001))
         for invalid in (valid + "n1001,INVALID\n", "missing,2020-05-05\n",
                         "news_id,entry_session,company_id\nn0,2020-05-05,wrong\n",
-                        "news_id,entry_session\nghost,2020-05-05\n"):
+                        "news_id,entry_session\nghost,2020-05-05\n",
+                        "news_id,entry_session,availability_utc\nn0,2020-05-05,2020-05-04T12:00:00+00:00\n",
+                        "news_id,entry_session,open_utc\nn0,2020-05-05,2020-05-04T14:00:00+00:00\n"):
             source.write_text(invalid, encoding="utf-8")
             try:
                 poblar_news_sessions(database, source, ctx)
@@ -6168,7 +6221,8 @@ def _verificar_importacion_sesiones():
         source.write_text("news_id,entry_session,company_id\nn0,2020-05-05,c\nn1001,2020-05-05,\n", encoding="utf-8")
         result = poblar_news_sessions(database, source, ctx)
         assert result["rows"] == 1 and result["without_company"] == 1
-    return {"status": "passed", "cases": ["rollback_invalid_csv", "rollback_cancelled", "validated_keys", "unlinked_news"]}
+    return {"status": "passed", "cases": ["rollback_invalid_csv", "rollback_cancelled", "validated_keys",
+                                          "instant_mismatch", "unlinked_news"]}
 
 
 def _verificar_importacion_cobertura():
@@ -6351,7 +6405,7 @@ def _verificar_proyeccion_lexica_t147():
         with closing(duckdb.connect(str(db))) as con:
             con.execute(BASE_DDL)
             con.execute("INSERT INTO companies VALUES ('c','Fixture','fixture','fixture')")
-            con.execute("INSERT INTO news VALUES ('n','Fixture',NULL,'fixture',NULL,NULL,NULL,'unknown',1)")
+            con.execute("INSERT INTO news VALUES ('n','Fixture',NULL,'fixture',NULL,NULL,'2020-01-02T14:29:00Z','fixture',1)")
             con.execute("INSERT INTO assignments VALUES ('n','c',NULL,NULL,'fixture','accepted')")
             con.execute("INSERT INTO measurements VALUES ('lm','loughran_mcdonald','fixture','fixture','{}','fixture')")
             con.execute("CREATE TABLE sentiment_titles (news_id VARCHAR,measurement_id VARCHAR,label VARCHAR,p_positive DOUBLE,p_negative DOUBLE,p_neutral DOUBLE,token_count BIGINT,truncated BOOLEAN,language_signal VARCHAR)")
@@ -6487,7 +6541,7 @@ def verificar_sistema(suite: str) -> int:
                 con.execute("INSERT INTO companies VALUES ('c','Acme','catalog','fixture')")
                 con.execute("INSERT INTO measurements VALUES ('lm','loughran_mcdonald','fixture','fixture','{}','fixture')")
                 for nid, tokens, pos in (("a", 2, 1), ("b", 100, 0)):
-                    con.execute("INSERT INTO news VALUES (?,? ,NULL,'source',NULL,NULL,NULL,'unknown',1)", [nid, nid])
+                    con.execute("INSERT INTO news VALUES (?,? ,NULL,'source',NULL,NULL,'2020-01-02T14:29:00Z','fixture',1)", [nid, nid])
                     con.execute("INSERT INTO assignments VALUES (?,'c',NULL,NULL,'fixture','accepted')", [nid])
                     con.execute("INSERT INTO news_sessions VALUES (?,'c','mapping_v1','2020-01-02','fixture','mapped',NULL)", [nid])
                     con.execute("INSERT INTO sentiment VALUES (?,'c','lm','neutral',?,0,?,?,0,?,'scored',false,NULL)", [nid, pos / tokens, 1 - pos / tokens, pos, tokens])
@@ -6497,6 +6551,16 @@ def verificar_sistema(suite: str) -> int:
                       "mapping_revision": "mapping_v1", "price_revision": "fixture", "coverage_revision": "cov",
                       "company_ids": ["c"], "start": "2020-01-02", "end": "2020-01-03", "calendar_id": "XNYS",
                       "adjustment_policy": "unadjusted", "return_kind": "simple", "coverage_policy": "require_complete"}
+            with closing(duckdb.connect(str(db))) as con:
+                con.execute("UPDATE news_sessions SET entry_session='2020-01-03' WHERE news_id='a'")
+            try:
+                construir_panel(db, "lm", ctx("legacy-invalid"), config=config)
+            except StageError as error:
+                assert error.code == "E_INVARIANT" and "D05" in str(error)
+            else:
+                raise AssertionError("El panel aceptó una sesión heredada incompatible con D05.")
+            with closing(duckdb.connect(str(db))) as con:
+                con.execute("UPDATE news_sessions SET entry_session='2020-01-02' WHERE news_id='a'")
             mean = construir_panel(db, "lm", ctx("mean"), config=config)
             with closing(duckdb.connect(str(db), read_only=True)) as con:
                 rows = con.execute("SELECT entry_session,positive_indicator,news_count,coverage_status FROM aggregates WHERE measurement_id='lm' ORDER BY entry_session").fetchall()
@@ -6866,7 +6930,7 @@ def verificar_sistema(suite: str) -> int:
                 writer = csv.writer(stream)
                 writer.writerow(["news_id", "availability_utc", "entry_session", "open_utc", "rule"])
                 for nid in _ids:
-                    writer.writerow([nid, "2020-05-03T22:00:00+00:00", "2020-05-04",
+                    writer.writerow([nid, "2020-05-01T14:00:00+00:00", "2020-05-04",
                                      "2020-05-04T13:30:00+00:00", "first_open_strictly_after"])
             sin_empresa_db = _copiar_base_trabajo(
                 base, ExecutionContext("s3", root / "s3", Event(), lambda _: None), "sin_empresa")
