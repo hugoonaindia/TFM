@@ -1,5 +1,7 @@
 # Propuesta metodológica y de adquisición · T144
 
+**Estado vigente desde el 22 de noviembre de 2026.** El usuario aprobó esta propuesta y el piloto gratuito en T154. El maestro 15.26.23 recoge la decisión y los resultados del piloto. El resto conserva el texto de la propuesta inicial.
+
 19 de noviembre de 2026. **Pendiente de aprobación del usuario.** Este documento responde a la petición de preparar una propuesta; no registra sus opciones como decisiones aceptadas ni autoriza compras. El maestro sigue siendo la fuente principal. Las configuraciones de ejemplo mantienen `confirmed: false`.
 
 ## Qué se propone estudiar

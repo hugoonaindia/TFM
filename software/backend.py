@@ -2112,7 +2112,7 @@ def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/fi
 
 
 def asignar_sesiones(db_path: Path, ctx: ExecutionContext) -> dict:
-    """Exporta asignaciones temporales con D05, sin alterar la base fuente."""
+    """Exporta asignaciones D05 para noticias con disponibilidad conocida."""
     import duckdb
 
     db_path = db_path.resolve(strict=True)
@@ -2123,12 +2123,16 @@ def asignar_sesiones(db_path: Path, ctx: ExecutionContext) -> dict:
     stamp = fingerprint(db_path)
     source_hash = hash_file(db_path, ctx)
     with closing(duckdb.connect(str(db_path), read_only=True)) as connection:
-        bounds = connection.execute("SELECT min(published_at),max(published_at),count(*) FROM news").fetchone()
-        if not bounds[0] or not bounds[1]:
+        first, last, total, known = connection.execute(
+            "SELECT min(published_at),max(published_at),count(*),count(published_at) FROM news"
+        ).fetchone()
+        if not known:
             raise ValueError("La base requiere fechas de disponibilidad.")
-        calendar, version = _calendario_disponibilidad(bounds[0], bounds[1])
+        calendar, version = _calendario_disponibilidad(first, last)
         openings = [opening for _, opening, _ in calendar]
-        cursor = connection.execute("SELECT news_id,published_at FROM news ORDER BY news_id")
+        cursor = connection.execute(
+            "SELECT news_id,published_at FROM news WHERE published_at IS NOT NULL ORDER BY news_id"
+        )
         count = 0
         with TemporaryDirectory(dir=ctx.output_dir) as temporary:
             staged = Path(temporary) / output.name
@@ -2138,8 +2142,6 @@ def asignar_sesiones(db_path: Path, ctx: ExecutionContext) -> dict:
                 while rows := cursor.fetchmany(1000):
                     for news_id, available in rows:
                         check_cancelled(ctx)
-                        if available is None:
-                            raise ValueError("Noticia sin disponibilidad temporal.")
                         index = bisect_right(openings, available)
                         if index == len(openings):
                             raise ValueError("Calendario insuficiente para la disponibilidad.")
@@ -2148,13 +2150,13 @@ def asignar_sesiones(db_path: Path, ctx: ExecutionContext) -> dict:
                                          opening.isoformat(),
                                          "first_open_strictly_after"])
                         count += 1
-                    _informar(ctx, count, bounds[2], f"Calendario NYSE · {count:,}/{bounds[2]:,}")
+                    _informar(ctx, count, known, f"Calendario NYSE · {count:,}/{known:,}")
             check_unchanged(db_path, stamp)
             check_cancelled(ctx)
             staged.rename(output)
     manifest = {"calendar": "XNYS", "timezone": "America/New_York",
                 "calendar_package_version": version,
-                "rule": "first_open_strictly_after", "rows": count,
+                "rule": "first_open_strictly_after", "rows": count, "without_availability": total - known,
                 "source": {"path": str(db_path), "sha256": source_hash},
                 "output": {"path": str(output), "sha256": _hash_archivo(output)}}
     write_json(ctx.output_dir / "sesiones_manifest.json", manifest)
@@ -5753,7 +5755,20 @@ def _verificar_aceptacion_datos() -> dict:
         assert parse_audit_date("2020-02-30", ("%Y-%m-%d",)) is None
         assert parse_audit_date("03/04/2020", ("%d/%m/%Y", "%m/%d/%Y")) is None
         assert parse_audit_date("2020-02-29", ("%Y-%m-%d",)) == (2020, "TIME_CLOCK_MISSING")
-        record("V50", "Fecha imposible y día/mes ambiguo rechazados; bisiesto aceptado; no se ejercita resolución DST.", False)
+        # DST: offsets explícitos se conservan; horas locales sin zona en transición no infieren sesión.
+        assert parse_audit_date("2020-03-08 02:30:00 -0500", ("%Y-%m-%d %H:%M:%S %z",)) == (2020, None)
+        assert parse_audit_date("2020-11-01 01:30:00 -0400", ("%Y-%m-%d %H:%M:%S %z",)) == (2020, None)
+        assert parse_audit_date("2020-11-01 01:30:00 -0500", ("%Y-%m-%d %H:%M:%S %z",)) == (2020, None)
+        assert parse_audit_date("2020-03-08 02:30:00", ("%Y-%m-%d %H:%M:%S",)) == (2020, "TIME_ZONE_UNKNOWN")
+        assert parse_audit_date("2020-11-01 01:30:00", ("%Y-%m-%d %H:%M:%S",)) == (2020, "TIME_ZONE_UNKNOWN")
+        offset_format = ("%Y-%m-%d %H:%M:%S %z",)
+        local_format = ("%Y-%m-%d %H:%M:%S",)
+        assert resolved_timestamp("2020-03-08 02:30:00 -0500", offset_format) == "2020-03-08T07:30:00+00:00"
+        assert resolved_timestamp("2020-11-01 01:30:00 -0400", offset_format) == "2020-11-01T05:30:00+00:00"
+        assert resolved_timestamp("2020-11-01 01:30:00 -0500", offset_format) == "2020-11-01T06:30:00+00:00"
+        assert resolved_timestamp("2020-03-08 02:30:00", local_format) is None
+        assert resolved_timestamp("2020-11-01 01:30:00", local_format) is None
+        record("V50", "Fecha imposible y día/mes ambiguo rechazados; bisiesto aceptado; offsets DST explícitos conservados y horas locales sin zona en transición marcadas sin inferir sesión.")
     return evidence
 
 
@@ -5999,14 +6014,22 @@ def _verificar_calendario_aceptacion():
             counts = con.execute("SELECT entry_session,count(*) FROM news_sessions GROUP BY 1 ORDER BY 1").fetchall()
             assert counts == [(date(2020, 7, 2), 1), (date(2020, 7, 6), 3)]
             con.execute("UPDATE news SET published_at=NULL WHERE news_id='holiday'")
+        incomplete = asignar_sesiones(db, context("unknown-availability"))
+        assert incomplete["rows"] == 3 and incomplete["without_availability"] == 1
+        with Path(incomplete["output"]["path"]).open(encoding="utf-8", newline="") as stream:
+            assert {row["news_id"] for row in csv.DictReader(stream)} == {"before", "cut", "late"}
+        poblar_news_sessions(db, Path(incomplete["output"]["path"]), context("persist-incomplete"))
+        with closing(duckdb.connect(str(db))) as con:
+            assert con.execute("SELECT count(*) FROM news_sessions WHERE news_id='holiday'").fetchone() == (0,)
+            con.execute("UPDATE news SET published_at=NULL")
         try:
-            asignar_sesiones(db, context("unknown-availability"))
-        except ValueError:
-            pass
+            asignar_sesiones(db, context("all-unknown"))
+        except ValueError as error:
+            assert "disponibilidad" in str(error)
         else:
-            raise AssertionError("Se inventó disponibilidad de una noticia sin hora resuelta")
-        assert not (root / "unknown-availability" / "sesiones_noticias.csv").exists()
-        evidence["V36"] = {"status": "passed", "detail": "Tras cierre temprano se aplaza; disponibilidad ausente bloquea sin inventar hora."}
+            raise AssertionError("Se exportó un calendario sin fechas disponibles")
+        assert not (root / "all-unknown" / "sesiones_noticias.csv").exists()
+        evidence["V36"] = {"status": "passed", "detail": "Tras cierre temprano se aplaza; se conserva la noticia sin hora y no se le asigna una sesión."}
         evidence["V57"] = {"status": "passed", "detail": "XNYS real: antes de apertura, igualdad y tras cierre temprano; igualdad aplaza a primera apertura tras festivo."}
         evidence["V58"] = {"status": "partial", "detail": "Disponibilidad sintética explícita al fin del festivo y tres noticias misma apertura verificadas; falta validar la normalización de fecha sin hora desde origen."}
         other_cwd = subprocess.run([sys.executable, str(Path(__file__).resolve()), "verificar", "--suite", "contratos"],
@@ -6074,8 +6097,8 @@ def ejecutar_aceptacion(ctx: ExecutionContext) -> dict:
     counts = {state: sum(r["status"] == state for r in cases.values()) for state in ("passed", "partial", "not_verified")}
     status = "complete" if counts["passed"] == 58 and all(s["status"] == "passed" for s in suites.values()) else "incomplete"
     result = {"status": status, "run_id": ctx.run_id, "counts": counts, "cases": cases, "suites": suites,
-              "code_sha256": _hash_archivo(Path(__file__)), "real_end_to_end": {"status": "blocked",
-              "reasons": ["Metodología oficial pendiente de aprobación del usuario.", "Faltan LM real adquirido y precios OHLC/benchmark auditables."]}}
+              "code_sha256": _hash_archivo(Path(__file__)), "real_end_to_end": {"status": "not_verified",
+              "reasons": ["Esta matriz ejecuta pruebas con fixtures; el recorrido con datos del estudio requiere evidencia separada."]}}
     ctx.output_dir.mkdir(parents=True, exist_ok=True)
     path = ctx.output_dir / "aceptacion_V01_V58.json"
     if path.exists():
@@ -7690,6 +7713,19 @@ def main() -> int:
     evaluation.add_argument("--medicion", action="append", required=True)
     for command in (quality, batch, annotated, evaluation):
         command.add_argument("--salida", type=Path, required=True)
+    for name, help_text in (
+        ("asignar-sesiones", "Exportar la primera apertura XNYS posterior a cada noticia"),
+        ("importar-sesiones", "Cargar sesiones D05 en una copia de trabajo"),
+        ("importar-precios", "Cargar precios versionados en una copia de trabajo"),
+        ("sentimiento-diccionario", "Medir sentimiento con el CSV Loughran–McDonald"),
+    ):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("duckdb", type=Path)
+        if name != "asignar-sesiones":
+            command.add_argument("csv", type=Path)
+        if name == "importar-precios":
+            command.add_argument("--revision", required=True)
+        command.add_argument("--salida", type=Path, required=True)
     for name in ("panel", "asociaciones", "ridge"):
         command = commands.add_parser(name, help="Etapa científica con decisiones explícitas y versionadas")
         command.add_argument("duckdb", type=Path)
@@ -7741,6 +7777,17 @@ def main() -> int:
             print(f"Comprobaciones de {args.suite} superadas.")
         elif args.command == "plantillas-ciencia":
             print(json.dumps(guardar_plantillas_cientificas(args.salida), ensure_ascii=False, indent=2))
+        elif args.command in ("asignar-sesiones", "importar-sesiones", "importar-precios", "sentimiento-diccionario"):
+            ctx = ExecutionContext(uuid4().hex, args.salida, Event(), print)
+            if args.command == "asignar-sesiones":
+                result = asignar_sesiones(args.duckdb, ctx)
+            elif args.command == "importar-sesiones":
+                result = poblar_news_sessions(args.duckdb, args.csv, ctx)
+            elif args.command == "importar-precios":
+                result = importar_precios(args.duckdb, args.csv, ctx, args.revision)
+            else:
+                result = aplicar_sentimiento_diccionario(args.duckdb, args.csv, ctx)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
         elif args.command in ("panel", "asociaciones", "ridge", "importar-cobertura", "publicar-etapa", "aceptacion"):
             ctx = ExecutionContext(uuid4().hex, args.salida, Event(), print)
             if args.command == "aceptacion":

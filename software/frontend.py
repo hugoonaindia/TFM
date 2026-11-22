@@ -20,6 +20,7 @@ import backend
 RUNS = backend.PROJECT_ROOT / "output" / "runs"
 BASES = backend.DEFAULT_WORK_ROOT / "bases"
 FNSPID_HASH = "5d4c018036bd82ca821da71b7a9c0c7db3289642e0fc6f897ea69f4a0c5135c3"
+FINBERT_STUDY_REVISION = "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
 CSV_DATA_DIR = backend.DATA_DIR
 FNSPID_CSV = CSV_DATA_DIR / "All_external.csv"
 ACTIONS = {
@@ -169,11 +170,14 @@ class TfmWindow(ctk.CTk):
                          anchor="w", text_color="gray").pack(anchor="w", padx=20, pady=(10, 0))
         self.modules.set("Auditoría")
         self.build_audit(audit)
-        self.button(self.module_rows["Noticias y tickers"], "Asignar sesiones", self.run_sessions)
-        self.button(self.module_rows["Noticias y tickers"], "Cargar sesiones en base", self.run_load_sessions)
-        self.button(self.module_rows["Noticias y tickers"], "Importar precios", self.run_import_prices)
-        self.button(self.module_rows["Noticias y tickers"], "Construir panel", self.run_panel)
-        self.button(self.module_rows["Noticias y tickers"], "Importar cobertura", self.run_coverage)
+        news_row = self.module_rows["Noticias y tickers"]
+        self.button(news_row, "Crear copia de trabajo", self.run_working_copy)
+        self.button(news_row, "Asignar sesiones", self.run_sessions)
+        self.button(news_row, "Cargar sesiones en base", self.run_load_sessions)
+        self.button(news_row, "Importar precios", self.run_import_prices)
+        news_science_row = self.line(news_row.master)
+        self.button(news_science_row, "Construir panel", self.run_panel)
+        self.button(news_science_row, "Importar cobertura", self.run_coverage)
         self.button(self.module_rows["Modelos"], "Aplicar sentimiento (FinBERT)", self.run_sentiment)
         self.button(self.module_rows["Modelos"], "Sentimiento diccionario", self.run_dict)
         self.button(self.module_rows["Modelos"], "Evaluar mediciones", self.run_measurement_quality)
@@ -1013,8 +1017,25 @@ class TfmWindow(ctk.CTk):
         self.status.set(message.splitlines()[0])
         messagebox.showinfo(titulo, message, parent=self)
 
+    def run_working_copy(self):
+        ctx = self.context()
+
+        def work():
+            source = backend.base_duckdb_activa(ctx=ctx)
+            path = backend._copiar_base_trabajo(source, ctx, "trabajo")
+            return {"status": "complete", "parent_revision_id": source.parent.name,
+                    "database_path": str(path)}
+
+        def done(result):
+            self.show_evaluation(result)
+            messagebox.showinfo("Copia de trabajo", f"{result['database_path']}\n"
+                                f"Revisión de origen: {result['parent_revision_id']}", parent=self)
+
+        self.start("Comprobando y copiando la revisión activa…", work, done,
+                   cancellable=True, with_bar=True)
+
     def run_load_sessions(self):
-        db = self.existing_file("Base DuckDB", initial_db_dir(), [("DuckDB", "*.duckdb")])
+        db = self.existing_file("Copia de trabajo para cargar sesiones", RUNS, [("DuckDB", "*.duckdb")])
         if db is None:
             return
         csvp = self.existing_file("CSV de sesiones", filetypes=[("CSV", "*.csv")])
@@ -1023,19 +1044,25 @@ class TfmWindow(ctk.CTk):
         ctx = self.context()
         self.start("Cargando sesiones…",
                    lambda: backend.poblar_news_sessions(db, csvp, ctx),
-                   lambda r: messagebox.showinfo("Sesiones", f"{r['rows']:,} filas cargadas.", parent=self))
+                   lambda r: messagebox.showinfo("Sesiones", f"{r['rows']:,} filas cargadas.", parent=self),
+                   cancellable=True, with_bar=True)
 
     def run_import_prices(self):
-        db = self.existing_file("Base DuckDB", initial_db_dir(), [("DuckDB", "*.duckdb")])
+        db = self.existing_file("Copia de trabajo para importar precios", RUNS, [("DuckDB", "*.duckdb")])
         if db is None:
             return
         csvp = self.existing_file("CSV de precios", filetypes=[("CSV", "*.csv")])
         if csvp is None:
             return
+        revision = simpledialog.askstring("Importar precios", "Revisión de precios (price_revision del panel):",
+                                          parent=self)
+        if revision is None or not (revision := revision.strip()):
+            return
         ctx = self.context()
         self.start("Importando precios…",
-                   lambda: backend.importar_precios(db, csvp, ctx),
-                   lambda r: messagebox.showinfo("Precios", f"{r['rows']:,} filas importadas.", parent=self))
+                   lambda: backend.importar_precios(db, csvp, ctx, price_revision=revision),
+                   lambda r: messagebox.showinfo("Precios", f"{r['rows']:,} filas en la revisión {r['price_revision']}.", parent=self),
+                   cancellable=True, with_bar=True)
 
     def run_sessions(self):
         path = self.existing_file("Base DuckDB para calendario", initial_db_dir(), [("DuckDB", "*.duckdb")])
@@ -1368,13 +1395,27 @@ class TfmWindow(ctk.CTk):
     def run_sentiment(self):
         if self.finished:
             return
+        use_active = messagebox.askyesnocancel(
+            "Base para FinBERT", "¿Usar la revisión activa?\nPulsa No para elegir otra base o una copia de trabajo.",
+            default=messagebox.YES, parent=self)
+        if use_active is None:
+            return
+        path = None
+        if not use_active:
+            path = self.existing_file("Base DuckDB para FinBERT", RUNS, [("DuckDB", "*.duckdb")])
+            if path is None:
+                return
+        revision = simpledialog.askstring("FinBERT", "Revisión de ProsusAI/finbert:",
+                                          initialvalue=FINBERT_STUDY_REVISION, parent=self)
+        if revision is None or not (revision := revision.strip()):
+            return
         ctx = self.context()
 
         def work():
-            db_path = backend.base_duckdb_activa(ctx=ctx)
-            return backend.aplicar_sentimiento_finbert(db_path, ctx=ctx)
+            db_path = backend.base_duckdb_activa(ctx=ctx) if use_active else path
+            return backend.aplicar_sentimiento_finbert(db_path, ctx=ctx, model_revision=revision)
 
-        self.start("Aplicando FinBERT a la revisión activa…", work,
+        self.start("Aplicando FinBERT…", work,
                    self.show_sentiment, cancellable=True, with_bar=True)
 
     def show_sentiment(self, result, leer=False):
@@ -1551,6 +1592,32 @@ def verificar_interfaz():
         with patch.object(backend, "listar_mediciones", side_effect=FileNotFoundError("base.duckdb")):
             assert TfmWindow.choose_measurement(window, "base.duckdb") is None
         assert "No se pudieron leer las mediciones" in logs[-1]
+        source = Path("publicada.duckdb")
+        working = Path("trabajo.duckdb")
+        price_file = Path("precios.csv")
+        scientific = SimpleNamespace(context=lambda: object(), show_evaluation=lambda result: None,
+                                     start=lambda label, work, done, **kwargs: work())
+        with (patch.object(backend, "base_duckdb_activa", return_value=source),
+              patch.object(backend, "_copiar_base_trabajo", return_value=working) as copy):
+            TfmWindow.run_working_copy(scientific)
+            assert copy.call_args.args[0] == source
+        scientific.existing_file = lambda *args, **kwargs: price_file if "CSV" in args[0] else working
+        with (patch.object(simpledialog, "askstring", return_value="  yahoo-T154  "),
+              patch.object(backend, "importar_precios") as import_prices):
+            TfmWindow.run_import_prices(scientific)
+            assert import_prices.call_args.args[:2] == (working, price_file)
+            assert import_prices.call_args.kwargs["price_revision"] == "yahoo-T154"
+        scientific.finished = None
+        scientific.show_sentiment = lambda result: None
+        pinned_revision = "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
+        with (patch.object(messagebox, "askyesnocancel", return_value=False),
+              patch.object(simpledialog, "askstring", return_value=pinned_revision) as revision_dialog,
+              patch.object(backend, "base_duckdb_activa", side_effect=AssertionError("Debe usar la base seleccionada")),
+              patch.object(backend, "aplicar_sentimiento_finbert") as apply_finbert):
+            TfmWindow.run_sentiment(scientific)
+            assert revision_dialog.call_args.kwargs["initialvalue"] == pinned_revision
+            assert apply_finbert.call_args.args == (working,)
+            assert apply_finbert.call_args.kwargs["model_revision"] == pinned_revision
         rendered, selected = [], []
         presentation = SimpleNamespace(
             impact=object(), show_text=lambda _, text: rendered.append(text),
