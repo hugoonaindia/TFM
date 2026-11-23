@@ -11,6 +11,8 @@ Estas instrucciones se aplican a toda la carpeta y sus subcarpetas. Al iniciar c
 
 ## Estado actual
 
+Actualización T161 (23 de noviembre de 2026). La CLI completó los seis ajustes D10 del piloto con el recorte T160, verificado por cálculo independiente. Se comprobó que la matriz principal del informe es la original y que el contraste ajustado depende de la empresa omitida en los efectos fijos. La sensibilidad con efectos fijos absorbidos dio un bloque de pendientes definido positivo en los seis casos. Aceptación 49/58. Ver `REVISION_D10_T161.md`, maestro 15.26.30 y `pruebas/T161/`. Población y análisis definitivo pendientes.
+
 Actualización T160 (23 de noviembre de 2026). D10: implementado ajuste PSD documentado para covarianza two-way (opción B confirmada por el usuario). `covariance_adjustment=none` mantiene bloqueo; `clip_eigenvalues_to_zero` recorta autovalores negativos y registra diagnósticos. Causa CGM finita confirmada en piloto T157; no bug. 12 suites y Ruff en verde. Pendiente sensibilidad con estimador temporal/HAC y panel definitivo T144. Ver maestro 15.26.29 y diario T160.
 
 Actualización T159 (23 de noviembre de 2026). Registrada especificación de capacidad predictiva robusta y sencilla, confirmada por el usuario: `r_1`, Ridge, baseline vs sentimiento (`P`,`N`), split temporal fijo 2010–2015/2016–2017/2018–2019, MAE principal y acierto direccional complementario, sin leakage; LM y FinBERT por separado. Alineada con D11; sin ejecución empírica ni cambios de código. Ver maestro 15.26.28 y diario T159. Población/insumos T144 y ejecución definitiva pendientes.

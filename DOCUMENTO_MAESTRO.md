@@ -2,9 +2,9 @@
 
 Fecha de apertura: 9 de noviembre de 2026. Registro asociado: `DIARIO_IA.md`.
 
-### Estado vigente (T158, 23 de noviembre de 2026)
+### Estado vigente (T161, 23 de noviembre de 2026)
 
-T088 auditó el FNSPID completo. T154 aprobó el protocolo de T144 para 50 empresas en 2010–2019, con FinBERT como método principal, LM como robustez, SPY descriptivo y referencia humana opcional. Estas decisiones prevalecen sobre los puntos que figuran pendientes en el resumen histórico y en la formulación inicial de las secciones 2–9. T156 y T157 verificaron el flujo y ejecutaron análisis exploratorios de la muestra de 20.000 registros. La población definitiva y sus insumos siguen pendientes. T158 reprodujo el bloqueo de D10 en tres horizontes y dos métodos y mantuvo la aceptación en 49/58. Ver 15.26.27 y `REVISION_ECC_T158.md`.
+T088 auditó el FNSPID completo. T154 aprobó el protocolo de T144 para 50 empresas en 2010–2019, con FinBERT como método principal, LM como robustez, SPY descriptivo y referencia humana opcional. Estas decisiones prevalecen sobre los puntos que figuran pendientes en el resumen histórico y en la formulación inicial de las secciones 2–9. T156 y T157 ejecutaron análisis exploratorios de la muestra de 20.000 registros. En T161, la opción B de T160 completó los seis ajustes D10 del piloto. La salida de las dos matrices y la sensibilidad a la parametrización requieren revisión antes de la entrega científica. La aceptación sigue en 49/58 y la población definitiva con sus insumos está pendiente. Ver 15.26.30 y `REVISION_D10_T161.md`.
 
 ### Resumen histórico (T098, 16 de noviembre de 2026)
 
@@ -1557,6 +1557,14 @@ Doce suites y tres grupos de aceptación superados. La suite `fuente` dio `E_PUB
 **Cambio implementado en `backend.py`**: nuevo `ajustar_covarianza_psd` (recorte de autovalores a 0 y resimetrización); `contraste_lineal` acepta `covariance_adjustment` (`none` por defecto, preserva el bloqueo; `clip_eigenvalues_to_zero` aplica ajuste); `analizar_asociaciones` valida el campo, lo registra por objetivo y convierte la no-PSD en `E_MATRIX_SINGULAR` solo cuando el ajuste está en `none`. La plantilla `p10_config.json` incluye `covariance_adjustment: clip_eigenvalues_to_zero` como borrador explícito. El informe guarda `covariance_adjustment` con min/max autovalores, negativos y `max_absolute_adjustment`.
 
 **Límites**: el ajuste PSD es una corrección numérica de muestra finita, no elimina la dependencia por ventanas solapadas ni sustituye una decisión metodológica sobre el estimador definitivo. Se recomienda sensibilidad con alternativas (p.ej. cluster empresa + HAC temporal) antes del panel definitivo. Sin ejecución sobre datos reales en esta intervención; 12 suites y Ruff en verde.
+
+#### 15.26.30 Revisión matemática de D10 y del estado del TFM (T161)
+
+23 de noviembre de 2026. La CLI completó los seis ajustes del piloto T157 con `clip_eigenvalues_to_zero`. Con `none` y con el campo omitido devolvió `E_MATRIX_SINGULAR` en ambos métodos. Se cotejaron las claves y el diseño, y se reprodujeron por QR la covarianza CGM, el recorte espectral y el contraste de Bonferroni. La covarianza original tiene 15–17 autovalores negativos, con mínimo global `−2,10145 × 10⁻⁴` en LM `r_1_20` (precisión del diagnóstico de T160). El recorte conservó la estimación puntual y aumentó la varianza del contraste entre 0,00393 % y 8,5067 % en la parametrización publicada. Todos los p-valores ajustados del piloto quedaron por encima de 0,05.
+
+El campo principal `covariance` del JSON conserva la matriz original; la matriz usada por el contraste figura bajo `covariance_adjustment`. El error estándar de FinBERT `r_1` varía de `2,036 × 10⁻⁵` a `2,186 × 10⁻⁵` al cambiar la empresa omitida en los efectos fijos. Una reconstrucción con efectos fijos absorbidos, manteniendo `k=33` en la corrección, reprodujo el bloque de pendientes, que resultó definido positivo en los seis ajustes. También se comprobó que el umbral absoluto `−10⁻¹⁰` puede admitir una matriz indefinida de escala pequeña. Se recomienda distinguir las matrices en la salida y valorar la absorción y una sensibilidad temporal preespecificada para el horizonte largo. La decisión T160 y la metodología de T144 se conservan.
+
+Pasaron doce suites internas y tres grupos de aceptación. `fuente` pasó fuera del sandbox tras `WinError 5` de enlaces duros dentro. La matriz fresca quedó en 49/58 con nueve parciales. Compilación, Ruff con selectores históricos y callbacks de interfaz superados. Se reprodujeron en copias los defectos de T158 de importaciones vacías, publicación sin puntuaciones y fecha sin hora, y se confirmó que el acierto direccional de T159 sigue pendiente en Ridge. Huellas operativas comprobadas en modo lectura. Informe `REVISION_D10_T161.md`, evidencia local `pruebas/T161/`. El trabajo fue de revisión y documentación técnica sobre el piloto. Sigue pendiente el recorrido definitivo de las 50 empresas.
 
 ## Biblioteca local de artículos
 
