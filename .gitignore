@@ -12,6 +12,14 @@ trabajo/
 output/runs/*
 !output/runs/.gitkeep
 output/modelo/
+# Publicaciones y registros operativos locales (maestro 15.15)
+output/*.log
+output/bases/
+output/publicacion.sqlite
+output/descargas/
+output/auditorias/
+output/planes/
+output/temporales/
 
 # Materiales de pruebas técnicas: muestra T107, productos y guiones (se conservan localmente)
 pruebas/

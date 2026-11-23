@@ -23,6 +23,7 @@ import subprocess
 import unicodedata
 from bisect import bisect_right
 from html import unescape
+from itertools import chain
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, closing
@@ -2456,8 +2457,9 @@ def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert
     finally:
         try:
             con.close()
-        except Exception:
-            pass
+        except duckdb.Error as error:
+            if ctx is not None:
+                ctx.emit(f"Aviso: no se pudo cerrar la conexión de medición: {error}")
 
 
 def environment() -> dict[str, str]:
@@ -3825,16 +3827,19 @@ def poblar_news_sessions(db_path: Path, csv_path: Path, ctx: ExecutionContext) -
         sessions = {}
         csv_stamp = fingerprint(csv_path)
         check_cancelled(ctx)
-        connection.execute("BEGIN TRANSACTION")
-        try:
-            connection.execute("DELETE FROM news_sessions WHERE mapping_revision='mapping_v1'")
-            with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
-                reader = csv.DictReader(stream, strict=True)
-                required = {"news_id", "entry_session"}
-                if not required.issubset(reader.fieldnames or ()) or len(set(reader.fieldnames)) != len(reader.fieldnames):
-                    raise ValueError("El CSV requiere cabeceras únicas news_id y entry_session.")
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
+            reader = csv.DictReader(stream, strict=True)
+            required = {"news_id", "entry_session"}
+            if not required.issubset(reader.fieldnames or ()) or len(set(reader.fieldnames)) != len(reader.fieldnames):
+                raise ValueError("El CSV requiere cabeceras únicas news_id y entry_session.")
+            first_row = next(reader, None)
+            if first_row is None:
+                raise ValueError("El CSV de sesiones no contiene filas de datos; se conserva la asignación previa.")
+            connection.execute("BEGIN TRANSACTION")
+            try:
+                connection.execute("DELETE FROM news_sessions WHERE mapping_revision='mapping_v1'")
                 batch = []
-                for row in reader:
+                for row in chain([first_row], reader):
                     check_cancelled(ctx)
                     news_id = (row.get("news_id") or "").strip()
                     entry = (row.get("entry_session") or "").strip()
@@ -3854,7 +3859,6 @@ def poblar_news_sessions(db_path: Path, csv_path: Path, ctx: ExecutionContext) -
                     for field, expected in (("availability_utc", instant), ("open_utc", opening)):
                         if field in row and datetime.fromisoformat(row[field].strip()) != expected:
                             raise ValueError(f"{field} no coincide con el calendario o la noticia: {news_id}.")
-                    sessions[day] = (day, opening, close, version)
                     explicit = (row.get("company_id") or "").strip()
                     accepted = por_noticia.get(news_id, [])
                     if explicit and explicit not in accepted:
@@ -3863,6 +3867,7 @@ def poblar_news_sessions(db_path: Path, csv_path: Path, ctx: ExecutionContext) -
                     if not companies:
                         sin_vinculo += 1
                         continue
+                    sessions[day] = (day, opening, close, version)
                     for company_id in companies:
                         batch.append((news_id, company_id, "mapping_v1", day, rule, "mapped", None))
                         rows += 1
@@ -3871,14 +3876,14 @@ def poblar_news_sessions(db_path: Path, csv_path: Path, ctx: ExecutionContext) -
                         batch.clear()
                 if batch:
                     connection.executemany("INSERT INTO news_sessions VALUES (?,?,?,?,?,?,?)", batch)
-            if sessions:
-                connection.executemany("INSERT OR REPLACE INTO sessions VALUES ('XNYS',?,?,?,?)", list(sessions.values()))
-            check_unchanged(csv_path, csv_stamp)
-            check_cancelled(ctx)
-            connection.execute("COMMIT")
-        except BaseException:
-            connection.execute("ROLLBACK")
-            raise
+                if sessions:
+                    connection.executemany("INSERT OR REPLACE INTO sessions VALUES ('XNYS',?,?,?,?)", list(sessions.values()))
+                check_unchanged(csv_path, csv_stamp)
+                check_cancelled(ctx)
+                connection.execute("COMMIT")
+            except BaseException:
+                connection.execute("ROLLBACK")
+                raise
     return {"rows": rows, "without_company": sin_vinculo, "source": source_hash}
 
 
@@ -3896,16 +3901,19 @@ def importar_precios(db_path: Path, csv_path: Path, ctx: ExecutionContext,
     rows = 0
     with closing(duckdb.connect(str(db_path))) as connection:
         check_cancelled(ctx)
-        connection.execute("BEGIN TRANSACTION")
-        try:
-            connection.execute("DELETE FROM prices WHERE price_revision=?", [price_revision])
-            with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
-                reader = csv.DictReader(stream, strict=True)
-                required = {"instrument_id", "session", "close"}
-                if not required.issubset(reader.fieldnames or ()) or len(set(reader.fieldnames)) != len(reader.fieldnames):
-                    raise ValueError("El CSV requiere cabeceras únicas instrument_id, session y close.")
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
+            reader = csv.DictReader(stream, strict=True)
+            required = {"instrument_id", "session", "close"}
+            if not required.issubset(reader.fieldnames or ()) or len(set(reader.fieldnames)) != len(reader.fieldnames):
+                raise ValueError("El CSV requiere cabeceras únicas instrument_id, session y close.")
+            first_row = next(reader, None)
+            if first_row is None:
+                raise ValueError("El CSV de precios no contiene filas de datos; se conserva la revisión previa.")
+            connection.execute("BEGIN TRANSACTION")
+            try:
+                connection.execute("DELETE FROM prices WHERE price_revision=?", [price_revision])
                 batch = []
-                for row in reader:
+                for row in chain([first_row], reader):
                     check_cancelled(ctx)
                     instrument = (row.get("instrument_id") or "").strip()
                     session = (row.get("session") or "").strip()
@@ -3934,12 +3942,12 @@ def importar_precios(db_path: Path, csv_path: Path, ctx: ExecutionContext,
                         batch.clear()
                 if batch:
                     connection.executemany("INSERT INTO prices VALUES (?,?,?,?,?,?,?,?,?)", batch)
-            check_unchanged(csv_path, stamp)
-            check_cancelled(ctx)
-            connection.execute("COMMIT")
-        except BaseException:
-            connection.execute("ROLLBACK")
-            raise
+                check_unchanged(csv_path, stamp)
+                check_cancelled(ctx)
+                connection.execute("COMMIT")
+            except BaseException:
+                connection.execute("ROLLBACK")
+                raise
     return {"rows": rows, "price_revision": price_revision, "source_sha256": source_sha}
 
 
@@ -4024,6 +4032,14 @@ def publicar_revision_cientifica(db_path, parent_revision_id, stage, ctx, *, wor
                     if not new.execute(f"SELECT count(*) FROM {table}").fetchone()[0]:
                         raise StageError("E_DATA_PENDING",
                                          f"La etapa no contiene productos científicos ({table}).", Status.BLOCKED)
+                if stage == "measurement":
+                    for (declared,) in new.execute("SELECT measurement_id FROM measurements").fetchall():
+                        scored = new.execute(
+                            "SELECT count(*) FROM sentiment WHERE measurement_id=? AND status IN ('ok','scored')",
+                            [declared]).fetchone()[0]
+                        if not scored:
+                            raise StageError("E_DATA_PENDING",
+                                             f"La medición {declared} no tiene puntuaciones registradas.", Status.BLOCKED)
                 counts = {table: new.execute('SELECT count(*) FROM "' + table.replace('"', '""') + '"').fetchone()[0] for table in sorted(child_tables)}
             source_sha = _hash_archivo(staged_db)
             manifest = {"schema_version": BASE_SCHEMA_VERSION, "revision_id": target.name, "status": "complete",
@@ -4110,6 +4126,16 @@ def _verificar_publicacion_cientifica():
         shutil.copyfile(first_db, source)
         with closing(duckdb.connect(str(source))) as con:
             con.execute("INSERT INTO measurements VALUES ('m','finbert','fixture','fixture','{}','fixture')")
+        try:
+            publicar_revision_cientifica(source, first["revision_id"], "measurement", context("sin-puntuaciones"),
+                                         work_root=root)
+        except StageError as error:
+            assert error.code == "E_DATA_PENDING"
+        else:
+            raise AssertionError("Se publicó una medición sin puntuaciones")
+        assert base_duckdb_activa(root) == first_db
+        with closing(duckdb.connect(str(source))) as con:
+            con.execute("INSERT INTO sentiment VALUES ('n1','c1','m','positive',0.9,0.1,0.0,1,0,10,'ok',false,NULL)")
         second = publicar_revision_cientifica(source, first["revision_id"], "measurement", context("measurement"), work_root=root)
         second_db = Path(second["database_path"])
         assert base_duckdb_activa(root) == second_db
@@ -4276,20 +4302,24 @@ def leer_config_cientifica(path: Path) -> dict:
 
 def guardar_plantillas_cientificas(output_dir: Path) -> dict:
     output_dir = Path(output_dir)
+    p10 = {"confirmed": False, "decision_revision": "PROPUESTA-T144-D10", "purpose": "study",
+        "estimator": "ols", "covariance": "cluster_two_way", "covariance_adjustment": "none",
+        "fixed_effects": "absorb_company", "controls": ["news_count"], "hac_lags": 5, "hac_lags_long": 20,
+        "inference_rule": "Principal: efectos de empresa absorbidos y dos vías, sin recorte. Sensibilidad A: efectos dummy con recorte PSD. Sensibilidad B: cluster_firm_hac con 5 rezagos en r_1 y 20 en r_20/r_1_20. Sensibilidad C: críticos t(min(G_empresa,G_fecha)−1). Manda el contraste principal; las sensibilidades solo califican la robustez. Publicar psd_diagnostics y expected_signs en todos los ajustes.",
+        "benchmark": "none", "targets": ["r_1", "r_20", "r_1_20"], "delta_positive": .01, "delta_negative": .01,
+        "alternative": "two_sided", "alpha": .05, "multiplicity": "bonferroni", "reference_distribution": "normal",
+        "panel_decision_revision": "PROPUESTA-T144-D04-D06-D08", "min_clusters": 30, "sample_policy": "common",
+        "increment_policy": "report_extrapolation", "coverage_policy": "observed_news_only", "require_reference": False,
+        "reference_evaluation_ref": None}
     drafts = {
         "p09_config.json": {"confirmed": False, "decision_revision": "PROPUESTA-T144-D04-D06-D08", "purpose": "study",
             "aggregation": "title_mean", "mapping_revision": "mapping_v1", "price_revision": "pendiente_adquisicion",
             "coverage_revision": None, "coverage_policy": "observed_news_only", "company_ids": [],
             "start": "2010-01-01", "end": "2019-12-31", "calendar_id": "XNYS",
             "adjustment_policy": "total_return_adjusted_same_factor_ohlc", "return_kind": "simple"},
-        "p10_config.json": {"confirmed": False, "decision_revision": "PROPUESTA-T144-D10", "purpose": "study",
-            "estimator": "ols", "covariance": "cluster_two_way", "covariance_adjustment": "clip_eigenvalues_to_zero",
-            "fixed_effects": "company", "controls": ["news_count"],
-            "benchmark": "none", "targets": ["r_1", "r_20", "r_1_20"], "delta_positive": .01, "delta_negative": .01,
-            "alternative": "two_sided", "alpha": .05, "multiplicity": "bonferroni", "reference_distribution": "normal",
-            "panel_decision_revision": "PROPUESTA-T144-D04-D06-D08", "min_clusters": 30, "sample_policy": "common",
-            "increment_policy": "report_extrapolation", "coverage_policy": "observed_news_only", "require_reference": False,
-            "reference_evaluation_ref": None},
+        "p10_config.json": p10,
+        "p10_t_config.json": {**p10, "reference_distribution": "t_clusters",
+                              "decision_revision": "PROPUESTA-T144-D10-T165"},
         "p11_config.json": {"confirmed": False, "decision_revision": "PROPUESTA-T144-D11", "purpose": "study",
             "dictionary_measurement_id": None, "finbert_measurement_id": None, "baseline_features": ["news_count"],
             "target": "r_1", "lambda_grid": [.01, .1, 1., 10., 100.], "train_end": "2015-12-31",
@@ -4597,8 +4627,11 @@ def ajustar_covarianza_psd(covariance, *, method="clip_eigenvalues_to_zero") -> 
         raise ValueError("Dimensiones o valores del contraste inválidos.")
     v = (v + v.T) / 2
     eigvals, eigvecs = np.linalg.eigh(v)
+    scale = float(np.max(np.abs(eigvals)))
+    tolerance = 1e-10 * scale
     info = {"method": method, "min_eigenvalue": float(eigvals.min()), "max_eigenvalue": float(eigvals.max()),
-            "negative_eigenvalues": int((eigvals < -1e-10).sum()), "adjusted": False}
+            "scale": scale, "tolerance": tolerance,
+            "negative_eigenvalues": int((eigvals < -tolerance).sum()), "adjusted": False}
     if info["negative_eigenvalues"] == 0:
         info["covariance"] = v.tolist()
         return info
@@ -4613,16 +4646,76 @@ def ajustar_covarianza_psd(covariance, *, method="clip_eigenvalues_to_zero") -> 
     return info
 
 
-def contraste_lineal(beta, covariance, weights, *, alternative="two_sided", covariance_adjustment="none") -> dict:
+def _betacf(a: float, b: float, x: float) -> float:
+    """Fracción continua de la beta incompleta (Numerical Recipes)."""
+    tiny = 1e-300
+    qab, qap, qam = a + b, a + 1., a - 1.
+    c, d = 1., 1. - qab * x / qap
+    if abs(d) < tiny:
+        d = tiny
+    d = 1. / d
+    h = d
+    for m in range(1, 201):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1. + aa * d
+        if abs(d) < tiny:
+            d = tiny
+        c = 1. + aa / c
+        if abs(c) < tiny:
+            c = tiny
+        d = 1. / d
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1. + aa * d
+        if abs(d) < tiny:
+            d = tiny
+        c = 1. + aa / c
+        if abs(c) < tiny:
+            c = tiny
+        d = 1. / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.) < 3e-14:
+            break
+    return h
+
+
+def _beta_incompleta_regularizada(a: float, b: float, x: float) -> float:
+    """Beta incompleta regularizada I_x(a,b); evita añadir SciPy solo para la t."""
+    import math
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    factor = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) +
+                      a * math.log(x) + b * math.log1p(-x))
+    if x < (a + 1.) / (a + b + 2.):
+        return factor * _betacf(a, b, x) / a
+    return 1. - factor * _betacf(b, a, 1. - x) / b
+
+
+def _p_t_bilateral(t: float, df: int) -> float:
+    """p bilateral de Student-t con df grados de libertad."""
+    return float(_beta_incompleta_regularizada(df / 2, .5, df / (df + t * t)))
+
+
+def contraste_lineal(beta, covariance, weights, *, alternative="two_sided",
+                     covariance_adjustment="none", reference_distribution="normal", df_clusters=None) -> dict:
     import numpy as np
     import math
     b, v, c = np.asarray(beta, dtype=float), np.asarray(covariance, dtype=float), np.asarray(weights, dtype=float)
     if b.ndim != 1 or c.shape != b.shape or v.shape != (len(b), len(b)) or not all(np.isfinite(x).all() for x in (b, v, c)):
         raise ValueError("Dimensiones o valores del contraste inválidos.")
+    eigvals = np.linalg.eigvalsh((v + v.T) / 2)
+    scale = float(np.max(np.abs(eigvals)))
+    tolerance = 1e-10 * scale
+    asimetria = float(np.max(np.abs(v - v.T))) > 1e-10 * float(np.max(np.abs(v)))
     adjustment = {"method": "none", "adjusted": False,
-                  "min_eigenvalue": float(np.linalg.eigvalsh((v + v.T) / 2).min()),
-                  "negative_eigenvalues": int((np.linalg.eigvalsh((v + v.T) / 2) < -1e-10).sum())}
-    if not np.allclose(v, v.T) or adjustment["min_eigenvalue"] < -1e-10:
+                  "min_eigenvalue": float(eigvals.min()),
+                  "negative_eigenvalues": int((eigvals < -tolerance).sum()),
+                  "scale": scale, "tolerance": tolerance, "covariance": v.tolist()}
+    if asimetria or adjustment["min_eigenvalue"] < -tolerance:
         if covariance_adjustment == "none":
             raise ValueError("La covarianza no es simétrica semidefinida positiva.")
         adjustment = ajustar_covarianza_psd(v, method=covariance_adjustment)
@@ -4630,36 +4723,60 @@ def contraste_lineal(beta, covariance, weights, *, alternative="two_sided", cova
     estimate, variance = float(c @ b), float(c @ v @ c)
     if alternative not in ("two_sided", "less", "greater"):
         raise ValueError("Alternativa de contraste desconocida.")
-    if variance <= 0:
+    if not math.isfinite(estimate) or not math.isfinite(variance) or variance <= 0:
         return {"status": "blocked", "estimate": estimate, "variance": variance, "se": None, "statistic": None, "p": None,
                 "covariance_adjustment": adjustment}
     se = math.sqrt(variance)
     z = estimate / se
-    p = (math.erfc(abs(z) / math.sqrt(2)) if alternative == "two_sided" else
-         .5 * math.erfc((-z if alternative == "less" else z) / math.sqrt(2)))
-    # P(Z<=z) para less y P(Z>=z) para greater; referencia asintótica explícita.
+    if reference_distribution == "normal":
+        p = (math.erfc(abs(z) / math.sqrt(2)) if alternative == "two_sided" else
+             .5 * math.erfc((-z if alternative == "less" else z) / math.sqrt(2)))
+    elif reference_distribution == "t_clusters":
+        if not isinstance(df_clusters, int) or df_clusters < 1:
+            raise ValueError("La referencia t requiere grados de libertad de clúster positivos.")
+        p_two = _p_t_bilateral(z, df_clusters)
+        half = .5 * p_two
+        p = p_two if alternative == "two_sided" else (half if (alternative == "greater") == (z >= 0) else 1. - half)
+    else:
+        raise ValueError("Distribución de referencia no soportada.")
+    # P(Z<=z) para less y P(Z>=z) para greater; referencia declarada explícitamente.
     return {"status": "complete", "estimate": estimate, "variance": variance, "se": se,
-            "statistic": z, "p": p, "alternative": alternative, "reference_distribution": "normal",
+            "statistic": z, "p": p, "alternative": alternative, "reference_distribution": reference_distribution,
+            "df_clusters": df_clusters if reference_distribution == "t_clusters" else None,
             "covariance_adjustment": adjustment}
 
 
-def _estimar_ols(X, y, covariance, groups):
+def _codigos_grupo(keys):
+    import numpy as np
+    mapping = {}
+    codes = []
+    for key in keys:
+        if key not in mapping:
+            mapping[key] = len(mapping)
+        codes.append(mapping[key])
+    return np.asarray(codes, dtype=int)
+
+
+def _estimar_ols(X, y, covariance, groups, *, correction_k=None, hac_lags=5):
     import numpy as np
     X, y = np.asarray(X, dtype=float), np.asarray(y, dtype=float)
     if X.ndim != 2 or y.shape != (len(X),) or not np.isfinite(X).all() or not np.isfinite(y).all():
         raise ValueError("Matriz de análisis inválida.")
     n, k = X.shape
+    dof_k = k if correction_k is None else int(correction_k)
+    if dof_k < k or dof_k >= n:
+        raise ValueError("Corrección de muestra finita fuera de rango.")
     beta, _, rank, singular = np.linalg.lstsq(X, y, rcond=None)
-    if rank < k or n <= k:
+    if rank < k or n <= dof_k:
         raise StageError("E_MATRIX_SINGULAR", "Matriz sin rango o grados de libertad suficientes.", Status.BLOCKED)
     inverse_design = np.linalg.pinv(X)
     inv = inverse_design @ inverse_design.T
     residuals = y - X @ beta
     if covariance == "classic":
-        v = inv * float(residuals @ residuals) / (n - k)
+        v = inv * float(residuals @ residuals) / (n - dof_k)
     elif covariance == "hc1":
         scores = inverse_design * residuals[None, :]
-        v = scores @ scores.T * n / (n - k)
+        v = scores @ scores.T * n / (n - dof_k)
     elif covariance in ("cluster_company", "cluster_two_way"):
         if groups is None or len(groups) != n or len(set(groups)) < 2:
             raise StageError("E_CONFIG_PENDING", "La covarianza agrupada requiere al menos dos empresas.", Status.BLOCKED)
@@ -4673,17 +4790,38 @@ def _estimar_ols(X, y, covariance, groups):
                 sums.append(inverse_design[:, mask] @ residuals[mask])
             sums = np.asarray(sums)
             count = len(sums)
-            return (sums.T @ sums) * count / (count - 1) * (n - 1) / (n - k)
+            return (sums.T @ sums) * count / (count - 1) * (n - 1) / (n - dof_k)
         if covariance == "cluster_two_way":
             if any(not isinstance(key, tuple) or len(key) != 2 for key in groups):
                 raise ValueError("La agrupación bidimensional necesita claves empresa/fecha.")
             v = clustered([g[0] for g in groups]) + clustered([g[1] for g in groups]) - clustered(groups)
         else:
             v = clustered(groups)
+    elif covariance == "cluster_firm_hac":
+        if groups is None or len(groups) != n or any(not isinstance(key, tuple) or len(key) != 2 for key in groups):
+            raise ValueError("La sensibilidad HAC necesita claves empresa/fecha.")
+        firm_codes = _codigos_grupo([g[0] for g in groups])
+        date_codes = _codigos_grupo([g[1] for g in groups])
+        n_dates = int(date_codes.max()) + 1
+        if hac_lags < 0 or hac_lags >= n_dates:
+            raise ValueError("El número de rezagos HAC debe ser menor que el número de fechas.")
+        scores = inverse_design * residuals[None, :]
+        by_date = np.zeros((n_dates, k), dtype=float)
+        np.add.at(by_date, date_codes, scores.T)
+        v = by_date.T @ by_date
+        for lag in range(1, hac_lags + 1):
+            weight = 1 - lag / (hac_lags + 1)
+            cross = by_date[lag:].T @ by_date[:-lag]
+            v += weight * (cross + cross.T)
+        g_firms = int(firm_codes.max()) + 1
+        if g_firms < 2:
+            raise StageError("E_CONFIG_PENDING", "La sensibilidad HAC requiere al menos dos empresas.", Status.BLOCKED)
+        v = (v + v.T) / 2 * g_firms / (g_firms - 1) * (n - 1) / (n - dof_k)
     else:
         raise ValueError("Covarianza no soportada.")
     return {"beta": beta.tolist(), "covariance": ((v + v.T) / 2).tolist(), "n": n,
-            "rank": int(rank), "dof": n - k, "rss": float(residuals @ residuals),
+            "rank": int(rank), "dof": n - dof_k, "rss": float(residuals @ residuals),
+            "correction_k": dof_k, "hac_lags": hac_lags if covariance == "cluster_firm_hac" else None,
             "singular_values": singular.tolist(), "covariance_type": covariance}
 
 
@@ -4738,16 +4876,22 @@ def _validar_referencia_analisis(con, reference, mid, protocol_revision):
 def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionContext, *, config: dict | None = None) -> dict:
     import duckdb
     import math
+    import numpy as np
     cfg = _config_cientifica(config, "D10", ("estimator", "covariance", "fixed_effects", "controls", "benchmark", "targets",
         "delta_positive", "delta_negative", "alternative", "alpha", "multiplicity", "reference_distribution", "panel_decision_revision", "min_clusters",
         "sample_policy", "increment_policy", "coverage_policy"))
-    cfg = {**cfg, "covariance_adjustment": cfg.get("covariance_adjustment", "none")}
-    if cfg["estimator"] != "ols" or cfg["fixed_effects"] not in ("none", "company") or cfg["benchmark"] != "none" or cfg["reference_distribution"] != "normal":
+    cfg = {**cfg, "covariance_adjustment": cfg.get("covariance_adjustment", "none"),
+           "hac_lags": cfg.get("hac_lags", 5), "hac_lags_long": cfg.get("hac_lags_long", 20)}
+    if (cfg["estimator"] != "ols" or cfg["fixed_effects"] not in ("none", "company", "absorb_company") or
+            cfg["benchmark"] != "none" or cfg["reference_distribution"] not in ("normal", "t_clusters")):
         raise ValueError("Estimador/efectos/benchmark/distribución no implementados; no se sustituyen silenciosamente.")
-    if cfg["covariance"] not in ("classic", "hc1", "cluster_company", "cluster_two_way") or cfg["multiplicity"] not in ("none", "bonferroni"):
+    if cfg["covariance"] not in ("classic", "hc1", "cluster_company", "cluster_two_way", "cluster_firm_hac") or cfg["multiplicity"] not in ("none", "bonferroni"):
         raise ValueError("Covarianza o multiplicidad no implementada.")
     if cfg["covariance_adjustment"] not in ("none", "clip_eigenvalues_to_zero"):
         raise ValueError("Ajuste de covarianza no soportado.")
+    if (not isinstance(cfg["hac_lags"], int) or cfg["hac_lags"] < 0 or
+            not isinstance(cfg["hac_lags_long"], int) or cfg["hac_lags_long"] < 0):
+        raise ValueError("Los rezagos HAC deben ser enteros no negativos.")
     if cfg["sample_policy"] != "common" or cfg["increment_policy"] not in ("report_extrapolation", "require_feasible"):
         raise ValueError("Se requieren claves comunes y una política explícita para incrementos fuera de soporte.")
     targets = cfg["targets"]
@@ -4787,28 +4931,51 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
             if not rows:
                 raise StageError("E_DATA_PENDING", "No hay filas elegibles con cobertura y objetivo para " + target, Status.BLOCKED)
             companies = sorted({r[0] for r in rows})
-            if cfg["covariance"] in ("cluster_company", "cluster_two_way") and len(companies) < cfg["min_clusters"]:
+            if cfg["covariance"] in ("cluster_company", "cluster_two_way", "cluster_firm_hac") and len(companies) < cfg["min_clusters"]:
                 raise StageError("E_CONFIG_PENDING", "No hay suficientes grupos según D10.", Status.BLOCKED)
             if cfg["covariance"] == "cluster_two_way" and len({r[1] for r in rows}) < cfg["min_clusters"]:
                 raise StageError("E_CONFIG_PENDING", "No hay suficientes fechas para agrupación bidimensional.", Status.BLOCKED)
-            names = ["intercept", "positive", "negative"] + cfg["controls"]
+            names = (["positive", "negative"] + cfg["controls"] if cfg["fixed_effects"] == "absorb_company"
+                     else ["intercept", "positive", "negative"] + cfg["controls"])
             if cfg["fixed_effects"] == "company":
                 names += ["company:" + c for c in companies[1:]]
             X, y = [], []
             for row in rows:
-                values = [1., row[2], row[3]] + ([row[4]] if cfg["controls"] else [])
-                if cfg["fixed_effects"] == "company":
-                    values += [float(row[0] == c) for c in companies[1:]]
+                if cfg["fixed_effects"] == "absorb_company":
+                    values = [row[2], row[3]] + ([row[4]] if cfg["controls"] else [])
+                else:
+                    values = [1., row[2], row[3]] + ([row[4]] if cfg["controls"] else [])
+                    if cfg["fixed_effects"] == "company":
+                        values += [float(row[0] == c) for c in companies[1:]]
                 X.append(values)
                 y.append(row[5])
-            cluster_keys = [(r[0], str(r[1])) for r in rows] if cfg["covariance"] == "cluster_two_way" else [r[0] for r in rows]
-            fit = _estimar_ols(X, y, cfg["covariance"], cluster_keys)
+            if cfg["fixed_effects"] == "absorb_company":
+                per_company = {}
+                for index, row in enumerate(rows):
+                    per_company.setdefault(row[0], []).append(index)
+                for members in per_company.values():
+                    mean_x = [sum(X[i][j] for i in members) / len(members) for j in range(len(names))]
+                    mean_y = sum(y[i] for i in members) / len(members)
+                    for i in members:
+                        X[i] = [value - mean for value, mean in zip(X[i], mean_x)]
+                        y[i] -= mean_y
+            k_full = 3 + len(cfg["controls"]) + (len(companies) - 1 if cfg["fixed_effects"] != "none" else 0)
+            if cfg["covariance"] in ("cluster_two_way", "cluster_firm_hac"):
+                cluster_keys = [(r[0], str(r[1])) for r in rows]
+            else:
+                cluster_keys = [r[0] for r in rows]
+            df_clusters = min(len(companies), len({r[1] for r in rows})) - 1
+            hac_lags = cfg["hac_lags_long"] if target in ("r_20", "r_1_20") else cfg["hac_lags"]
+            fit = _estimar_ols(X, y, cfg["covariance"], cluster_keys,
+                               correction_k=k_full, hac_lags=hac_lags)
             weights = [0.] * len(names)
             weights[names.index("positive")] = cfg["delta_positive"]
             weights[names.index("negative")] = cfg["delta_negative"]
             try:
                 contrast = contraste_lineal(fit["beta"], fit["covariance"], weights, alternative=cfg["alternative"],
-                                            covariance_adjustment=cfg["covariance_adjustment"])
+                                            covariance_adjustment=cfg["covariance_adjustment"],
+                                            reference_distribution=cfg["reference_distribution"],
+                                            df_clusters=df_clusters)
             except ValueError as error:
                 if "no es simétrica semidefinida positiva" in str(error):
                     raise StageError("E_MATRIX_SINGULAR", str(error), Status.BLOCKED) from error
@@ -4824,10 +4991,31 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
             support["joint_increment_exceeds_simplex_rows"] = sum(r[2] + r[3] + cfg["delta_positive"] + cfg["delta_negative"] > 1 for r in rows)
             if cfg["increment_policy"] == "require_feasible" and (support["extrapolation"] or support["joint_increment_exceeds_simplex_rows"]):
                 raise StageError("E_CONFIG_PENDING", "Incrementos fuera del soporte factible observado.", Status.BLOCKED)
+            adjustment = contrast["covariance_adjustment"]
+            c_vector = np.asarray(weights, dtype=float)
+            diagnostics = {
+                "min_eigenvalue": adjustment["min_eigenvalue"],
+                "negative_eigenvalues": adjustment["negative_eigenvalues"],
+                "scale": adjustment.get("scale"),
+                "tolerance": adjustment.get("tolerance"),
+                "contrast_variance_original": float(c_vector @ np.asarray(fit["covariance"], dtype=float) @ c_vector),
+                "contrast_variance_effective": contrast["variance"],
+                "reference_distribution": contrast["reference_distribution"],
+                "df_clusters": contrast["df_clusters"],
+                "omitted_company": companies[0] if cfg["fixed_effects"] == "company" else None,
+                "design_sha256": sha256(json_bytes({"keys": keys, "X": X, "y": y})),
+            }
             result[target] = {**fit, "coefficient_names": names, "contrast": contrast,
-                              "covariance_adjustment": contrast.get("covariance_adjustment"),
+                              "covariance_adjustment": adjustment,
+                              "covariance_original": fit["covariance"],
+                              "covariance_effective": adjustment["covariance"],
+                              "covariance_contract": {
+                                  "original": "covariance_original: matriz agrupada sin ajustar (compatible con versiones anteriores).",
+                                  "effective": "covariance_effective: matriz usada por el contraste; reflejada en covariance_adjustment.covariance.",
+                                  "note": "La varianza, el error estándar y el p-valor publicados proceden de la matriz efectiva."},
+                              "psd_diagnostics": diagnostics,
                               "support_diagnostics": support,
-                              "expected_signs": fit["beta"][1] > 0 and fit["beta"][2] < 0}
+                              "expected_signs": fit["beta"][names.index("positive")] > 0 and fit["beta"][names.index("negative")] < 0}
             matrices[target] = {"keys": keys, "coefficient_names": names, "X": X, "y": y}
     check_unchanged(db_path, stamp)
     ctx.output_dir.mkdir(parents=True, exist_ok=True)
@@ -5113,14 +5301,19 @@ def entrenar_ridge(db_path: Path, measurement_id: str, ctx: ExecutionContext, *,
         model = _ridge_fit(final_x, final_y, chosen, cfg["fit_intercept"], cfg["scale"])
         xx, yy = xy(groups[2])
         predictions = _ridge_predict(model, xx)
+        hits = int(np.count_nonzero(np.sign(predictions) == np.sign(yy)))
         variants[name] = {"lambda": chosen, "validation_losses": losses, "selection_model": selection_model,
             "model": model, "feature_indices": indices, "mae_test": float(np.mean(np.abs(predictions - yy))),
+            "directional_accuracy_test": {"hits": hits, "n": len(yy),
+                                          "accuracy": hits / len(yy) if len(yy) else None,
+                                          "tie_policy": "signo exacto; cero cuenta como signo 0"},
             "predictions": [{"company_id": r[0], "session": str(r[1]), "actual": float(y), "prediction": float(p)} for r, y, p in zip(groups[2], yy, predictions)]}
     for name in ("reference_lm", "reference_finbert"):
         variants[name]["improvement"] = _ridge_improvement(variants["reference"]["mae_test"], variants[name]["mae_test"])
     result = {"status": "complete", "config": cfg, "panel_configs": states, "numpy_version": np.__version__,
         "target": cfg["target"], "lambda_tie_break": "smallest", "purged_dates": purged,
         "feature_available_at": "entry_open", "label_available_at": "target_end_close", "variants": variants,
+        "directional_accuracy_definition": "Aciertos de signo(predicción)=signo(real) en prueba; métrica complementaria del MAE (T159).",
         "keys": {name: [{"company_id": r[0], "session": str(r[1]), "feature_available_at": r[2].isoformat(), "label_available_at": r[3].isoformat()} for r in group] for name, group in zip(("train", "validation", "test"), groups)}}
     return _guardar_evaluacion(db_path, "ridge.json", result, ctx, expected_stamp=stamp)
 
@@ -5172,6 +5365,12 @@ def _verificar_ridge():
         assert set(first["variants"]) == {"reference", "reference_lm", "reference_finbert"}
         assert len(first["keys"]["test"]) == 3
         assert first["variants"]["reference"]["lambda"] == .1
+        sign = lambda value: (value > 0) - (value < 0)
+        reference_predictions = first["variants"]["reference"]["predictions"]
+        expected_hits = sum(sign(p["prediction"]) == sign(p["actual"]) for p in reference_predictions)
+        direction = first["variants"]["reference"]["directional_accuracy_test"]
+        assert direction["n"] == len(first["keys"]["test"]) and direction["hits"] == expected_hits
+        assert 0. <= direction["accuracy"] <= 1.
         with closing(duckdb.connect(str(db))) as con:
             # V22: solo cambia test, tanto objetivos como texto; se actualiza el snapshot.
             con.execute("UPDATE panel SET r_1=1000 WHERE entry_session>'2020-01-06'")
@@ -6538,6 +6737,104 @@ def _verificar_extremos_precio_t147():
     return 0
 
 
+def _verificar_covarianza_t163():
+    """Tolerancia relativa, efectos fijos absorbidos y sensibilidad HAC (T163)."""
+    import math
+    import numpy as np
+    from datetime import date, timedelta
+
+    # El contrato relativo detecta la indefinición incluso a escala 1e-12.
+    small = [[1e-12, 0.0], [0.0, -2e-12]]
+    try:
+        contraste_lineal([2.0, 1.0], small, [2.0, 1.0])
+    except ValueError as error:
+        assert "semidefinida positiva" in str(error)
+    else:
+        raise AssertionError("Se aceptó una matriz indefinida de escala pequeña")
+    clipped_small = contraste_lineal([2.0, 1.0], small, [2.0, 1.0],
+                                     covariance_adjustment="clip_eigenvalues_to_zero")
+    assert clipped_small["covariance_adjustment"]["negative_eigenvalues"] == 1
+    assert math.isclose(clipped_small["variance"], 4e-12, rel_tol=1e-9)
+    big = contraste_lineal([2.0, 1.0], [[1.0, 0.0], [0.0, -2.0]], [2.0, 1.0],
+                           covariance_adjustment="clip_eigenvalues_to_zero")
+    assert big["covariance_adjustment"]["negative_eigenvalues"] == 1
+    assert math.isclose(big["variance"] / clipped_small["variance"], 1e12, rel_tol=1e-9)
+
+    x = np.array([[1.0, i / 10] for i in range(12)])
+    y = np.array([0.1 + 0.2 * i for i in range(12)])
+    fit = _estimar_ols(x, y, "hc1", None, correction_k=4)
+    assert fit["dof"] == 8 and fit["correction_k"] == 4
+    groups = [(f"f{i % 3}", f"d{i // 3}") for i in range(12)]
+    hac_fit = _estimar_ols(x, y, "cluster_firm_hac", groups, hac_lags=2)
+    assert hac_fit["dof"] == 10 and hac_fit["hac_lags"] == 2
+    assert np.min(np.linalg.eigvalsh(hac_fit["covariance"])) >= -1e-10
+
+    import duckdb
+    with TemporaryDirectory(prefix="tfm-cov-t163-") as temporary:
+        root = Path(temporary)
+        db = root / "panel.duckdb"
+        with closing(duckdb.connect(str(db))) as con:
+            con.execute(BASE_DDL)
+            con.execute("CREATE TABLE scientific_panels (measurement_id VARCHAR,config_json JSON,data_sha256 VARCHAR)")
+            con.execute("INSERT INTO measurements VALUES ('lm','loughran_mcdonald','fixture','fixture','{}','fixture')")
+            for firm in ("a", "b"):
+                for i in range(24):
+                    day = date(2020, 1, 1) + timedelta(days=i)
+                    pos, neg = ((i % 5) + (1 if firm == "a" else 0)) / 20, (i % 7) / 25
+                    value = .01 + .2 * pos - .3 * neg + .002 * ((i % 3) - 1)
+                    con.execute("INSERT INTO aggregates VALUES ('a',?,?,'lm',?,?,0.,?,'complete','eligible')",
+                                [firm, day, pos, neg, 1 + i % 3])
+                    con.execute("INSERT INTO panel VALUES ('a',?,?,'lm',?,?,?,?,?)",
+                                [firm, day, day, day + timedelta(days=19), value, value * 1.2, None])
+            state = {"purpose": "synthetic", "decision_revision": "D08-t163",
+                     "coverage_policy": "require_complete", "start": "2020-01-01", "end": "2020-01-24"}
+            state["input_sha256"] = _huella_insumos_panel(con, "lm", state)
+            con.execute("INSERT INTO scientific_panels VALUES ('lm',?,?)", [json.dumps(state), _huella_panel(con, "lm")])
+        base_cfg = {"confirmed": True, "decision_revision": "D10-t163", "purpose": "synthetic", "estimator": "ols",
+                    "covariance": "cluster_two_way", "covariance_adjustment": "none", "fixed_effects": "absorb_company",
+                    "controls": ["news_count"], "benchmark": "none", "targets": ["r_1"], "delta_positive": .01,
+                    "delta_negative": .01, "alternative": "two_sided", "alpha": .05, "multiplicity": "bonferroni",
+                    "reference_distribution": "normal", "panel_decision_revision": "D08-t163", "min_clusters": 2,
+                    "sample_policy": "common", "increment_policy": "report_extrapolation",
+                    "coverage_policy": "require_complete", "hac_lags": 3}
+        ctx = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
+        absorbed = analizar_asociaciones(db, "lm", ctx("absorbed"), config=base_cfg)
+        result = absorbed["results"]["r_1"]
+        assert "intercept" not in result["coefficient_names"] and result["rank"] == 3
+        assert result["psd_diagnostics"]["omitted_company"] is None
+        assert result["psd_diagnostics"]["negative_eigenvalues"] == 0
+        assert math.isclose(result["psd_diagnostics"]["contrast_variance_original"],
+                            result["contrast"]["variance"], rel_tol=1e-12)
+        hac_result = analizar_asociaciones(db, "lm", ctx("hac"), config={**base_cfg, "covariance": "cluster_firm_hac"})
+        hac_entry = hac_result["results"]["r_1"]
+        assert hac_entry["hac_lags"] == 3 and hac_entry["psd_diagnostics"]["negative_eigenvalues"] == 0
+        assert hac_entry["contrast"]["variance"] > 0
+        dual = analizar_asociaciones(db, "lm", ctx("hac-largos"),
+                                     config={**base_cfg, "covariance": "cluster_firm_hac", "targets": ["r_1", "r_20"]})
+        assert dual["results"]["r_1"]["hac_lags"] == 3
+        assert dual["results"]["r_20"]["hac_lags"] == 20
+    return 0
+
+
+def _verificar_metodo_t165():
+    """Críticos t por clúster y congruencia del contraste (T165)."""
+    import math
+    assert math.isclose(_p_t_bilateral(2.04523, 29), .05, abs_tol=1e-4)
+    assert math.isclose(_p_t_bilateral(2.26216, 9), .05, abs_tol=1e-4)
+    assert math.isclose(_p_t_bilateral(0., 29), 1., abs_tol=1e-12)
+    covariance = [[.04, 0.], [0., .09]]
+    normal = contraste_lineal([.2, -.3], covariance, [1, 1])
+    student = contraste_lineal([.2, -.3], covariance, [1, 1],
+                               reference_distribution="t_clusters", df_clusters=29)
+    assert student["reference_distribution"] == "t_clusters" and student["df_clusters"] == 29
+    assert student["p"] > normal["p"] and student["p"] <= 1.
+    for alternative in ("greater", "less"):
+        one_sided = contraste_lineal([.2, -.3], covariance, [1, 1], alternative=alternative,
+                                     reference_distribution="t_clusters", df_clusters=29)
+        assert 0. <= one_sided["p"] <= 1.
+    return 0
+
+
 def verificar_sistema(suite: str) -> int:
     if suite == "e2e":
         for verifier in (_verificar_volumen_e2e, _verificar_importacion_sesiones,
@@ -6545,7 +6842,7 @@ def verificar_sistema(suite: str) -> int:
                          _verificar_catalogo_multiclase_t147, _verificar_referencia_obsoleta_t147,
                          _verificar_proyeccion_lexica_t147, _verificar_extremos_precio_t147):
             result = verifier()
-            assert result is None or result == 0 or (isinstance(result, dict) and result.get("status") == "passed")
+            assert result == 0 or (isinstance(result, dict) and result.get("status") == "passed")
         return 0
     if suite == "ridge":
         return _verificar_ridge()
@@ -6559,6 +6856,8 @@ def verificar_sistema(suite: str) -> int:
     if suite == "ciencia":
         import math
         import numpy as np
+        _verificar_covarianza_t163()
+        _verificar_metodo_t165()
         a = contraste_lineal([.2, -.3], [[.04, 0], [0, .09]], [1, 1])
         b = contraste_lineal([.2, -.3], [[.04, .03], [.03, .09]], [1, 1])
         assert math.isclose(a["estimate"], -.1) and math.isclose(a["variance"], .13)
@@ -6576,6 +6875,16 @@ def verificar_sistema(suite: str) -> int:
         assert clipped["covariance_adjustment"]["adjusted"] is True
         assert clipped["covariance_adjustment"]["negative_eigenvalues"] == 1
         assert clipped["status"] == "complete" and clipped["variance"] >= 0
+        # La varianza publicada debe reconstruirse con la matriz efectiva, no con la original.
+        c = np.asarray([1.0, 0.5])
+        raw = np.asarray([[1.0, 0.3], [0.3, -0.2]])
+        weighted = contraste_lineal([0.2, -0.3], raw, c, covariance_adjustment="clip_eigenvalues_to_zero")
+        effective = np.asarray(weighted["covariance_adjustment"]["covariance"])
+        assert math.isclose(float(c @ effective @ c), weighted["variance"], rel_tol=1e-12)
+        assert not math.isclose(float(c @ raw @ c), weighted["variance"], rel_tol=1e-6)
+        with np.errstate(over="ignore", invalid="ignore"):
+            overflow = contraste_lineal([1e200], [[1e200]], [1e200], covariance_adjustment="clip_eigenvalues_to_zero")
+        assert overflow["status"] == "blocked" and overflow["se"] is None
         x = np.column_stack((np.ones(5), np.arange(-2., 3.)))
         fit_known = _estimar_ols(x, np.array([-4., 0., 1., 4., 4.]), "classic", None)
         assert np.allclose(fit_known["beta"], [1, 2])
@@ -6963,7 +7272,9 @@ def verificar_sistema(suite: str) -> int:
     if suite == "integracion":
         # Integración de preprocesamiento y carga; P07-P12 científicos quedan fuera.
         for component in ("limpieza", "tratamientos", "duckdb"):
-            verificar_sistema(component)
+            component_result = verificar_sistema(component)
+            assert component_result == 0 or (isinstance(component_result, dict) and
+                                             component_result.get("status") == "passed")
         with TemporaryDirectory(prefix="tfm-ciencia-") as temporary:
             root = Path(temporary)
             flow = _flujo_tratamientos_sintetico(root)
