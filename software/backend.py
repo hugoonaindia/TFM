@@ -4283,7 +4283,8 @@ def guardar_plantillas_cientificas(output_dir: Path) -> dict:
             "start": "2010-01-01", "end": "2019-12-31", "calendar_id": "XNYS",
             "adjustment_policy": "total_return_adjusted_same_factor_ohlc", "return_kind": "simple"},
         "p10_config.json": {"confirmed": False, "decision_revision": "PROPUESTA-T144-D10", "purpose": "study",
-            "estimator": "ols", "covariance": "cluster_two_way", "fixed_effects": "company", "controls": ["news_count"],
+            "estimator": "ols", "covariance": "cluster_two_way", "covariance_adjustment": "clip_eigenvalues_to_zero",
+            "fixed_effects": "company", "controls": ["news_count"],
             "benchmark": "none", "targets": ["r_1", "r_20", "r_1_20"], "delta_positive": .01, "delta_negative": .01,
             "alternative": "two_sided", "alpha": .05, "multiplicity": "bonferroni", "reference_distribution": "normal",
             "panel_decision_revision": "PROPUESTA-T144-D04-D06-D08", "min_clusters": 30, "sample_policy": "common",
@@ -4588,26 +4589,58 @@ def construir_panel(db_path: Path, measurement_id: str, ctx: ExecutionContext, *
         "coverage_counts": coverage_counts, "without_entry_price": without_price}, ctx)
 
 
-def contraste_lineal(beta, covariance, weights, *, alternative="two_sided") -> dict:
+def ajustar_covarianza_psd(covariance, *, method="clip_eigenvalues_to_zero") -> dict:
+    """Ajusta una covarianza a PSD de forma explícita y auditable."""
+    import numpy as np
+    v = np.asarray(covariance, dtype=float)
+    if v.ndim != 2 or v.shape[0] != v.shape[1] or not np.isfinite(v).all():
+        raise ValueError("Dimensiones o valores del contraste inválidos.")
+    v = (v + v.T) / 2
+    eigvals, eigvecs = np.linalg.eigh(v)
+    info = {"method": method, "min_eigenvalue": float(eigvals.min()), "max_eigenvalue": float(eigvals.max()),
+            "negative_eigenvalues": int((eigvals < -1e-10).sum()), "adjusted": False}
+    if info["negative_eigenvalues"] == 0:
+        info["covariance"] = v.tolist()
+        return info
+    if method != "clip_eigenvalues_to_zero":
+        raise ValueError("Ajuste de covarianza no soportado.")
+    clipped = np.clip(eigvals, 0.0, None)
+    adjusted = eigvecs @ np.diag(clipped) @ eigvecs.T
+    adjusted = (adjusted + adjusted.T) / 2
+    info["adjusted"] = True
+    info["max_absolute_adjustment"] = float(np.max(np.abs(adjusted - v)))
+    info["covariance"] = adjusted.tolist()
+    return info
+
+
+def contraste_lineal(beta, covariance, weights, *, alternative="two_sided", covariance_adjustment="none") -> dict:
     import numpy as np
     import math
     b, v, c = np.asarray(beta, dtype=float), np.asarray(covariance, dtype=float), np.asarray(weights, dtype=float)
     if b.ndim != 1 or c.shape != b.shape or v.shape != (len(b), len(b)) or not all(np.isfinite(x).all() for x in (b, v, c)):
         raise ValueError("Dimensiones o valores del contraste inválidos.")
-    if not np.allclose(v, v.T) or np.linalg.eigvalsh(v).min() < -1e-10:
-        raise ValueError("La covarianza no es simétrica semidefinida positiva.")
+    adjustment = {"method": "none", "adjusted": False,
+                  "min_eigenvalue": float(np.linalg.eigvalsh((v + v.T) / 2).min()),
+                  "negative_eigenvalues": int((np.linalg.eigvalsh((v + v.T) / 2) < -1e-10).sum())}
+    if not np.allclose(v, v.T) or adjustment["min_eigenvalue"] < -1e-10:
+        if covariance_adjustment == "none":
+            raise ValueError("La covarianza no es simétrica semidefinida positiva.")
+        adjustment = ajustar_covarianza_psd(v, method=covariance_adjustment)
+        v = np.asarray(adjustment["covariance"], dtype=float)
     estimate, variance = float(c @ b), float(c @ v @ c)
     if alternative not in ("two_sided", "less", "greater"):
         raise ValueError("Alternativa de contraste desconocida.")
     if variance <= 0:
-        return {"status": "blocked", "estimate": estimate, "variance": variance, "se": None, "statistic": None, "p": None}
+        return {"status": "blocked", "estimate": estimate, "variance": variance, "se": None, "statistic": None, "p": None,
+                "covariance_adjustment": adjustment}
     se = math.sqrt(variance)
     z = estimate / se
     p = (math.erfc(abs(z) / math.sqrt(2)) if alternative == "two_sided" else
          .5 * math.erfc((-z if alternative == "less" else z) / math.sqrt(2)))
     # P(Z<=z) para less y P(Z>=z) para greater; referencia asintótica explícita.
     return {"status": "complete", "estimate": estimate, "variance": variance, "se": se,
-            "statistic": z, "p": p, "alternative": alternative, "reference_distribution": "normal"}
+            "statistic": z, "p": p, "alternative": alternative, "reference_distribution": "normal",
+            "covariance_adjustment": adjustment}
 
 
 def _estimar_ols(X, y, covariance, groups):
@@ -4708,10 +4741,13 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
     cfg = _config_cientifica(config, "D10", ("estimator", "covariance", "fixed_effects", "controls", "benchmark", "targets",
         "delta_positive", "delta_negative", "alternative", "alpha", "multiplicity", "reference_distribution", "panel_decision_revision", "min_clusters",
         "sample_policy", "increment_policy", "coverage_policy"))
+    cfg = {**cfg, "covariance_adjustment": cfg.get("covariance_adjustment", "none")}
     if cfg["estimator"] != "ols" or cfg["fixed_effects"] not in ("none", "company") or cfg["benchmark"] != "none" or cfg["reference_distribution"] != "normal":
         raise ValueError("Estimador/efectos/benchmark/distribución no implementados; no se sustituyen silenciosamente.")
     if cfg["covariance"] not in ("classic", "hc1", "cluster_company", "cluster_two_way") or cfg["multiplicity"] not in ("none", "bonferroni"):
         raise ValueError("Covarianza o multiplicidad no implementada.")
+    if cfg["covariance_adjustment"] not in ("none", "clip_eigenvalues_to_zero"):
+        raise ValueError("Ajuste de covarianza no soportado.")
     if cfg["sample_policy"] != "common" or cfg["increment_policy"] not in ("report_extrapolation", "require_feasible"):
         raise ValueError("Se requieren claves comunes y una política explícita para incrementos fuera de soporte.")
     targets = cfg["targets"]
@@ -4770,7 +4806,13 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
             weights = [0.] * len(names)
             weights[names.index("positive")] = cfg["delta_positive"]
             weights[names.index("negative")] = cfg["delta_negative"]
-            contrast = contraste_lineal(fit["beta"], fit["covariance"], weights, alternative=cfg["alternative"])
+            try:
+                contrast = contraste_lineal(fit["beta"], fit["covariance"], weights, alternative=cfg["alternative"],
+                                            covariance_adjustment=cfg["covariance_adjustment"])
+            except ValueError as error:
+                if "no es simétrica semidefinida positiva" in str(error):
+                    raise StageError("E_MATRIX_SINGULAR", str(error), Status.BLOCKED) from error
+                raise
             if contrast["status"] != "complete":
                 raise StageError("E_MATRIX_SINGULAR", "Contraste sin varianza positiva.", Status.BLOCKED)
             contrast["p_adjusted"] = min(1., contrast["p"] * (len(targets) if cfg["multiplicity"] == "bonferroni" else 1))
@@ -4783,6 +4825,7 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
             if cfg["increment_policy"] == "require_feasible" and (support["extrapolation"] or support["joint_increment_exceeds_simplex_rows"]):
                 raise StageError("E_CONFIG_PENDING", "Incrementos fuera del soporte factible observado.", Status.BLOCKED)
             result[target] = {**fit, "coefficient_names": names, "contrast": contrast,
+                              "covariance_adjustment": contrast.get("covariance_adjustment"),
                               "support_diagnostics": support,
                               "expected_signs": fit["beta"][1] > 0 and fit["beta"][2] < 0}
             matrices[target] = {"keys": keys, "coefficient_names": names, "X": X, "y": y}
@@ -6522,6 +6565,17 @@ def verificar_sistema(suite: str) -> int:
         assert math.isclose(b["variance"], .19)
         scaled = contraste_lineal([.4, -1.2], [[.16, .24], [.24, 1.44]], [.5, .25])
         assert math.isclose(scaled["estimate"], b["estimate"]) and math.isclose(scaled["variance"], .19)
+        non_psd = [[1.0, 0.0], [0.0, -0.2]]
+        try:
+            contraste_lineal([1.0, 1.0], non_psd, [1.0, 0.0])
+        except ValueError as error:
+            assert "semidefinida positiva" in str(error)
+        else:
+            raise AssertionError("Se aceptó covarianza no PSD sin ajuste")
+        clipped = contraste_lineal([1.0, 1.0], non_psd, [1.0, 0.0], covariance_adjustment="clip_eigenvalues_to_zero")
+        assert clipped["covariance_adjustment"]["adjusted"] is True
+        assert clipped["covariance_adjustment"]["negative_eigenvalues"] == 1
+        assert clipped["status"] == "complete" and clipped["variance"] >= 0
         x = np.column_stack((np.ones(5), np.arange(-2., 3.)))
         fit_known = _estimar_ols(x, np.array([-4., 0., 1., 4., 4.]), "classic", None)
         assert np.allclose(fit_known["beta"], [1, 2])

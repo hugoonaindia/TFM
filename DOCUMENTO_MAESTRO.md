@@ -1,8 +1,12 @@
 # Documento maestro del TFM
 
-Fecha de apertura: 9 de noviembre de 2026. Estado: auditoría FNSPID completa ejecutada (T088); análisis empírico no iniciado. Registro asociado: `DIARIO_IA.md`.
+Fecha de apertura: 9 de noviembre de 2026. Registro asociado: `DIARIO_IA.md`.
 
-### Resumen vigente (T098, 16 de noviembre de 2026)
+### Estado vigente (T158, 23 de noviembre de 2026)
+
+T088 auditó el FNSPID completo. T154 aprobó el protocolo de T144 para 50 empresas en 2010–2019, con FinBERT como método principal, LM como robustez, SPY descriptivo y referencia humana opcional. Estas decisiones prevalecen sobre los puntos que figuran pendientes en el resumen histórico y en la formulación inicial de las secciones 2–9. T156 y T157 verificaron el flujo y ejecutaron análisis exploratorios de la muestra de 20.000 registros. La población definitiva y sus insumos siguen pendientes. T158 reprodujo el bloqueo de D10 en tres horizontes y dos métodos y mantuvo la aceptación en 49/58. Ver 15.26.27 y `REVISION_ECC_T158.md`.
+
+### Resumen histórico (T098, 16 de noviembre de 2026)
 
 | Aspecto | Estado y referencia |
 |---|---|
@@ -1520,6 +1524,39 @@ Se importaron 7.734 precios previamente verificados de AAPL, MSFT y JNJ. Hubo 7.
 Las correlaciones de Pearson y Spearman se calcularon sobre las mismas 1491 filas empresa–sesión con noticias observadas y los tres retornos disponibles, en 1080 fechas. Pearson para polaridad neta, en orden r_1, r_20, r_1_20: finbert -0.0146, 0.0313, 0.0277. loughran_mcdonald -0.0263, -0.0133, -0.0191. Se mantuvieron los parámetros y el mínimo de D10. Resultado D10: finbert: La covarianza no es simétrica semidefinida positiva.. loughran_mcdonald: La covarianza no es simétrica semidefinida positiva..
 
 Ridge para r_1 con cortes aprobados y 809, 334 y 348 observaciones de entrenamiento, validación y prueba, respectivamente. MAE de prueba: referencia 1.3427 pp, +LM 1.3465 pp, +FinBERT 1.3425 pp. Los resultados son exploratorios y dependen de esta muestra inicial y de los vínculos y precios observados. Evidencia en `pruebas/T157/resultado.json` y selección en `pruebas/T157/seleccion_30.json`.
+
+#### 15.26.27 Revisión integral con ECC (T158)
+
+23 de noviembre de 2026. Se revisaron código, interfaz, pruebas, trazabilidad de datos y metodología de T144 sobre `main` `6dad7da`. T157 se reprodujo en modo lectura. La covarianza bidimensional de D10 es indefinida en los seis ajustes, con rango 33 en cada diseño y varianza positiva para el contraste específico. La reconstrucción independiente coincide con el backend. El bloqueo observado se mantiene según el protocolo aprobado. Los dos métodos tienen las mismas 1.491 claves elegibles. El recálculo de los 77.340 pares de precios y de los tres retornos de las dos rejillas de 75.480 filas cuadró. La diferencia de MAE de Ridge con FinBERT respecto a la referencia es de 0,000111 puntos porcentuales en las 348 observaciones de prueba.
+
+Tres reproducciones sintéticas verificaron que publicar una etapa `measurement` con metadatos y cero puntuaciones activa la revisión, que un CSV de solo cabecera vacía el mapeo o la revisión de precios, y que una fecha sin hora válida queda excluida antes de D05. En T088 figuran cero casos con reloj ausente. Quedan abiertos los defectos, la ejecución a escala de calendario, medición y panel, la población histórica y la definición de respuesta ante el bloqueo D10. La auditoría conserva las decisiones metodológicas aprobadas en T154.
+
+Doce suites y tres grupos de aceptación superados. La suite `fuente` dio `E_PUBLISH` con `WinError 5` al probar enlaces duros dentro del sandbox y pasó al repetirla fuera. Aceptación fresca 49/58, nueve parciales, salida 2. Sintaxis, Ruff con los selectores históricos y callbacks de interfaz correctos. Se verificaron el SHA256 del FNSPID original y las huellas de la revisión operativa en modo lectura. Informe en `REVISION_ECC_T158.md` y evidencia local en `pruebas/T158/`. La intervención se limitó a la revisión, el informe y su trazabilidad documental.
+
+#### 15.26.28 Capacidad predictiva: solución robusta y sencilla (T159)
+
+23 de noviembre de 2026. El usuario pidió explorar alternativas de estimadores para la relación precio-noticias, priorizó capacidad predictiva y confirmó: «adelante con esa solucion registra todo en diario y documento maestro». Se registra la siguiente especificación, alineada con D11 y sin ejecutar resultados empíricos.
+
+**Diseño**
+
+- **Objetivo**: `r_1` (retorno simple de apertura de entrada a cierre de la sesión de entrada). `r_20` y `r_1_20` quedan fuera de esta primera pasada por solapamiento temporal.
+- **Modelos**: (A) referencia sin sentimiento: `r_1 ~ intercepto + news_count` (+ efectos fijos de empresa si la configuración aprobada los incluye); (B) referencia + sentimiento: añade `P` y `N` del mismo método de medición. LM y FinBERT se evalúan por separado, con las mismas claves.
+- **Estimador**: Ridge. Grid pequeño de lambda predefinido; selección por MAE en validación. Escalado ajustado solo con entrenamiento; intercepto sin penalizar. Reajuste en entrenamiento+validación antes de prueba, con purga temporal según D11.
+- **Split temporal fijo**: entrenamiento 2010–2015, validación 2016–2017, prueba 2018–2019 (coherente con D11). Sin split aleatorio. La prueba queda intocable hasta el final.
+- **Métricas**: MAE en prueba (principal); acierto direccional en prueba (complementario); mejora absoluta y relativa frente a referencia. Mejora relativa `NULL` si MAE de referencia es cero. Misma muestra para todos los modelos.
+- **Reglas**: solo features disponibles antes de la apertura; sin leakage; sin normalización con datos de test/validación; sin selección de modelo por resultado de test; no comparar magnitudes LM/FinBERT como equivalentes; no interpretar como causalidad.
+
+**Estado**: especificación registrada, pendiente de ejecución sobre panel definitivo congelado y de aprobación/confirmación operativa de la configuración concreta cuando se disponga de los insumos T144. No se generan resultados ni se modifica la revisión activa.
+
+#### 15.26.29 D10: ajuste PSD documentado para covarianza two-way (T160)
+
+23 de noviembre de 2026. El usuario pidió «adelante con los cambios, resuelve d10» y confirmó la recomendación de aplicar la opción B: ajuste PSD documentado con diagnósticos, manteniendo bloqueo estricto cuando se configure `none`.
+
+**Diagnóstico (copia temporal de `pruebas/T157/analisis.duckdb`, solo lectura)**: en los 6 ajustes del piloto (FinBERT/LM × `r_1`,`r_20`,`r_1_20`, n=1491, k=33, rank 33, 30 empresas, 1080 fechas) los componentes `V_firm`, `V_time` y `V_firm_time` son PSD; `V_final = V_firm + V_time - V_firm_time` tiene 15–17 autovalores negativos (min entre -2.34e-5 y -1.98e-4). `clusters_both==n`, por lo que `V_firm_time` coincide numéricamente con HC1 (max abs diff 3.39e-21 en `r_1`). El contraste `c'Vc` fue positivo en los casos inspeccionados. La causa es la propiedad de muestra finita del estimador CGM (resta de matrices PSD), no un bug ni ruido de flotante.
+
+**Cambio implementado en `backend.py`**: nuevo `ajustar_covarianza_psd` (recorte de autovalores a 0 y resimetrización); `contraste_lineal` acepta `covariance_adjustment` (`none` por defecto, preserva el bloqueo; `clip_eigenvalues_to_zero` aplica ajuste); `analizar_asociaciones` valida el campo, lo registra por objetivo y convierte la no-PSD en `E_MATRIX_SINGULAR` solo cuando el ajuste está en `none`. La plantilla `p10_config.json` incluye `covariance_adjustment: clip_eigenvalues_to_zero` como borrador explícito. El informe guarda `covariance_adjustment` con min/max autovalores, negativos y `max_absolute_adjustment`.
+
+**Límites**: el ajuste PSD es una corrección numérica de muestra finita, no elimina la dependencia por ventanas solapadas ni sustituye una decisión metodológica sobre el estimador definitivo. Se recomienda sensibilidad con alternativas (p.ej. cluster empresa + HAC temporal) antes del panel definitivo. Sin ejecución sobre datos reales en esta intervención; 12 suites y Ruff en verde.
 
 ## Biblioteca local de artículos
 

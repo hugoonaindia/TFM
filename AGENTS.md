@@ -11,6 +11,12 @@ Estas instrucciones se aplican a toda la carpeta y sus subcarpetas. Al iniciar c
 
 ## Estado actual
 
+Actualización T160 (23 de noviembre de 2026). D10: implementado ajuste PSD documentado para covarianza two-way (opción B confirmada por el usuario). `covariance_adjustment=none` mantiene bloqueo; `clip_eigenvalues_to_zero` recorta autovalores negativos y registra diagnósticos. Causa CGM finita confirmada en piloto T157; no bug. 12 suites y Ruff en verde. Pendiente sensibilidad con estimador temporal/HAC y panel definitivo T144. Ver maestro 15.26.29 y diario T160.
+
+Actualización T159 (23 de noviembre de 2026). Registrada especificación de capacidad predictiva robusta y sencilla, confirmada por el usuario: `r_1`, Ridge, baseline vs sentimiento (`P`,`N`), split temporal fijo 2010–2015/2016–2017/2018–2019, MAE principal y acierto direccional complementario, sin leakage; LM y FinBERT por separado. Alineada con D11; sin ejecución empírica ni cambios de código. Ver maestro 15.26.28 y diario T159. Población/insumos T144 y ejecución definitiva pendientes.
+
+Actualización T158 (23 de noviembre de 2026). Auditoría integral con ECC. Reproducido el bloqueo de D10 para los tres horizontes con ambos métodos, y comprobados dos fallos de integridad en copias aisladas (importaciones vacías y publicación sin puntuaciones). Doce suites y tres grupos pasaron. Aceptación 49/58 con nueve parciales. Ver `REVISION_ECC_T158.md`, maestro 15.26.27 y `pruebas/T158/`. Población definitiva y recorrido científico a escala pendientes.
+
 Actualización T157 (22 de noviembre de 2026). Piloto de 30 empresas con cotizaciones verificadas sobre los 20.000 registros de T156. Correlaciones, comprobación D10 y Ridge documentados en maestro 15.26.26 y pruebas/T157. La población del estudio definida en T144 sigue pendiente.
 
 Actualización T156 (22 de noviembre de 2026). Prueba real de extremo a extremo con `20000.csv`: auditoría, mitigaciones, carga, calendario, LM, FinBERT en GPU y panel de tres empresas, con cuatro publicaciones aisladas. Ridge completado sobre ocho filas de prueba; D10 bloqueado por número de grupos. Ver maestro 15.26.25, diario T156 y `pruebas/T156/resultado.json`.
