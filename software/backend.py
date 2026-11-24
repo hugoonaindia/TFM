@@ -26,7 +26,7 @@ from html import unescape
 from itertools import chain
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack, closing
+from contextlib import ExitStack, closing, contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from enum import StrEnum
@@ -2077,8 +2077,8 @@ def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/fi
     with TemporaryDirectory(dir=ctx.output_dir) as temporary:
         staged = Path(temporary) / output.name
         stamp = fingerprint(db_path)
-        source_hash = hash_file(db_path, ctx)
-        shutil.copyfile(db_path, staged)
+        _copiar_duckdb_estable(db_path, staged)
+        source_hash = hash_file(staged, ctx)
         check_unchanged(db_path, stamp)
         result = _puntuar_copia_finbert(staged, model_name=model_name, scope=scope,
                                       batch_size=batch_size, forzar=forzar, ctx=ctx, model_revision=model_revision)
@@ -3783,6 +3783,29 @@ def _flujo_tratamientos_sintetico(root: Path, *, bad_rows=2, bad_dates=0):
 
 
 
+def _copiar_duckdb_estable(source: Path, destination: Path) -> None:
+    """El bloqueo compartido de DuckDB excluye escritores durante la copia física."""
+    import duckdb
+    wal = Path(str(source) + ".wal")
+    message = "Cierra el escritor y recupera el WAL con DuckDB antes de copiar la base."
+    if wal.exists():
+        raise StageError("E_DATABASE_LOCKED", message, Status.BLOCKED)
+    try:
+        reader = duckdb.connect(str(source), read_only=True)
+    except (duckdb.ConnectionException, duckdb.IOException) as error:
+        if "lock" in str(error).lower() or "different configuration" in str(error).lower():
+            raise StageError("E_DATABASE_LOCKED", message, Status.BLOCKED) from error
+        raise
+    with closing(reader):
+        if wal.exists():
+            raise StageError("E_DATABASE_LOCKED", message, Status.BLOCKED)
+        stamp = fingerprint(source)
+        shutil.copyfile(source, destination)
+        check_unchanged(source, stamp)
+        if wal.exists():
+            raise StageError("E_DATABASE_LOCKED", message, Status.BLOCKED)
+
+
 def _copiar_base_trabajo(db_path: Path, ctx: ExecutionContext, suffix: str) -> Path:
     """Copia una base publicada a un fichero de trabajo sin tocar la original."""
     db_path = Path(db_path).resolve(strict=True)
@@ -3793,7 +3816,7 @@ def _copiar_base_trabajo(db_path: Path, ctx: ExecutionContext, suffix: str) -> P
         raise FileExistsError(output)
     with TemporaryDirectory(dir=ctx.output_dir) as temporary:
         staged = Path(temporary) / output.name
-        shutil.copyfile(db_path, staged)
+        _copiar_duckdb_estable(db_path, staged)
         check_unchanged(db_path, stamp)
         check_cancelled(ctx)
         staged.rename(output)
@@ -3874,6 +3897,8 @@ def poblar_news_sessions(db_path: Path, csv_path: Path, ctx: ExecutionContext) -
                     if len(batch) >= 1000:
                         connection.executemany("INSERT INTO news_sessions VALUES (?,?,?,?,?,?,?)", batch)
                         batch.clear()
+                if not rows:
+                    raise ValueError("El CSV no aporta asignaciones aceptadas; se conserva la asignación previa.")
                 if batch:
                     connection.executemany("INSERT INTO news_sessions VALUES (?,?,?,?,?,?,?)", batch)
                 if sessions:
@@ -3917,7 +3942,7 @@ def importar_precios(db_path: Path, csv_path: Path, ctx: ExecutionContext,
                     check_cancelled(ctx)
                     instrument = (row.get("instrument_id") or "").strip()
                     session = (row.get("session") or "").strip()
-                    if not instrument or not session or None in row:
+                    if not instrument or not session or None in row or any(value is None for value in row.values()):
                         raise ValueError("Fila sin instrumento/sesión o con ancho inválido.")
                     def number(key, current=row):
                         value = (current.get(key) or "").strip()
@@ -3964,6 +3989,89 @@ def _huella_tabla_cientifica(con, table):
     return digest.hexdigest()
 
 
+_SQL_PUNTUACION_INVALIDA = """(label IN ('positive','negative','neutral')
+    AND p_positive BETWEEN 0 AND 1 AND p_negative BETWEEN 0 AND 1 AND p_neutral BETWEEN 0 AND 1
+    AND abs(p_positive+p_negative+p_neutral-1)<=0.00001) IS NOT TRUE"""
+
+
+def _errores_proyeccion(con, mid, system):
+    projection_errors = con.execute("""SELECT count(*) FROM sentiment s
+        LEFT JOIN sentiment_titles t ON s.news_id=t.news_id AND s.measurement_id=t.measurement_id
+        WHERE s.measurement_id=? AND s.status IN ('ok','scored') AND
+        (t.news_id IS NULL OR s.label IS DISTINCT FROM t.label OR
+         s.p_positive IS DISTINCT FROM t.p_positive OR s.p_negative IS DISTINCT FROM t.p_negative OR
+         s.p_neutral IS DISTINCT FROM t.p_neutral OR s.token_count IS DISTINCT FROM t.token_count OR
+         s.truncated IS DISTINCT FROM t.truncated OR NOT EXISTS
+         (SELECT 1 FROM assignments a WHERE a.news_id=s.news_id AND a.company_id=s.company_id AND a.validity_status='accepted'))""", [mid]).fetchone()[0]
+    missing_projection = con.execute("""SELECT count(*) FROM sentiment_titles t JOIN assignments a USING(news_id)
+        WHERE t.measurement_id=? AND a.validity_status='accepted' AND NOT EXISTS
+        (SELECT 1 FROM sentiment s WHERE s.news_id=a.news_id AND s.company_id=a.company_id AND s.measurement_id=t.measurement_id AND s.status IN ('ok','scored'))""", [mid]).fetchone()[0]
+    if system == "loughran_mcdonald":
+        projection_errors += con.execute("""SELECT count(*) FROM sentiment WHERE measurement_id=? AND status IN ('ok','scored') AND
+            (positive_count IS NULL OR negative_count IS NULL OR token_count IS NULL OR token_count<=0 OR
+             positive_count<0 OR negative_count<0 OR positive_count+negative_count>token_count OR
+             abs(p_positive-positive_count::DOUBLE/token_count)>1e-12 OR
+             abs(p_negative-negative_count::DOUBLE/token_count)>1e-12)""", [mid]).fetchone()[0]
+    return projection_errors + missing_projection
+
+
+def _validar_mediciones_publicables(con, tables):
+    """Comprueba las puntuaciones y su proyección a las empresas aceptadas."""
+    if con.execute(f"""SELECT 1 FROM sentiment s
+            LEFT JOIN measurements m USING(measurement_id)
+            LEFT JOIN news n USING(news_id)
+            LEFT JOIN companies c USING(company_id)
+            LEFT JOIN assignments a ON s.news_id=a.news_id AND s.company_id=a.company_id
+                AND a.validity_status='accepted'
+            WHERE m.measurement_id IS NULL OR n.news_id IS NULL OR c.company_id IS NULL
+                OR a.news_id IS NULL OR (s.status IN ('ok','scored') AND ({_SQL_PUNTUACION_INVALIDA})) LIMIT 1""").fetchone():
+        raise StageError("E_INVARIANT", "Puntuación sin medición, noticia o vínculo empresarial aceptado.", Status.BLOCKED)
+    if "sentiment_titles" in tables and con.execute(f"""SELECT 1 FROM sentiment_titles t
+            LEFT JOIN measurements m USING(measurement_id) LEFT JOIN news n USING(news_id)
+            WHERE n.news_id IS NULL OR m.measurement_id IS NULL
+               OR coalesce(m.rules_json->>'by_title','false') <> 'true' OR ({_SQL_PUNTUACION_INVALIDA})
+               OR (token_count > 0) IS NOT TRUE LIMIT 1""").fetchone():
+        raise StageError("E_INVARIANT", "Titular puntuado sin noticia o medición por titular.", Status.BLOCKED)
+    for mid, system, rules in con.execute("SELECT measurement_id,system,rules_json FROM measurements").fetchall():
+        by_title = json.loads(rules or "{}").get("by_title", False)
+        if by_title:
+            has_scores = "sentiment_titles" in tables and con.execute(
+                "SELECT 1 FROM sentiment_titles WHERE measurement_id=? LIMIT 1", [mid]).fetchone()
+        else:
+            has_scores = con.execute("SELECT 1 FROM sentiment WHERE measurement_id=? AND status IN ('ok','scored') LIMIT 1",
+                                     [mid]).fetchone()
+        if not has_scores:
+            raise StageError("E_DATA_PENDING", f"La medición {mid} carece de puntuaciones.", Status.BLOCKED)
+        if not by_title:
+            continue
+        # FinBERT puntúa texto no vacío. El tokenizador léxico de LM requiere
+        # al menos una letra [a-z] tras convertir el titular a minúsculas.
+        eligible = ("regexp_matches(lower(coalesce(title_clean,title_original)), '[a-z]')"
+                    if system == "loughran_mcdonald" else "trim(coalesce(title_clean,title_original,'')) <> ''")
+        if con.execute(f"""WITH eligible AS (SELECT news_id FROM news WHERE {eligible}),
+                scored AS (SELECT news_id FROM sentiment_titles WHERE measurement_id=?)
+                SELECT 1 FROM eligible e FULL JOIN scored s USING(news_id)
+                WHERE e.news_id IS NULL OR s.news_id IS NULL LIMIT 1""", [mid]).fetchone():
+            raise StageError("E_INVARIANT", f"Los titulares puntuados de {mid} difieren de los aptos.", Status.BLOCKED)
+        if _errores_proyeccion(con, mid, system):
+            raise StageError("E_INVARIANT", f"La proyección empresarial de {mid} no coincide con los titulares.", Status.BLOCKED)
+
+
+def _validar_paneles_publicables(con, tables):
+    if "scientific_panels" not in tables:
+        raise StageError("E_CONFIG_PENDING", "Falta el registro de paneles científicos.", Status.BLOCKED)
+    def ids(table):
+        return {row[0] for row in con.execute(f"SELECT DISTINCT measurement_id FROM {table}").fetchall()}
+    mids = ids("panel")
+    if (mids != ids("scientific_panels") or mids != ids("aggregates") or not mids <= ids("measurements")
+            or ("aggregate_membership" in tables and not ids("aggregate_membership") <= mids)):
+        raise StageError("E_INVARIANT", "Las mediciones del panel, sus agregados y su registro difieren.", Status.BLOCKED)
+    for mid in mids:
+        cfg = _estado_panel(con, mid)
+        if cfg.get("measurement_id", mid) != mid:
+            raise StageError("E_INVARIANT", "La configuración pertenece a otra medición.", Status.BLOCKED)
+
+
 def publicar_revision_cientifica(db_path, parent_revision_id, stage, ctx, *, work_root=None):
     """Publica una hija física; dataset_revision conserva la identidad de origen.
 
@@ -3971,7 +4079,6 @@ def publicar_revision_cientifica(db_path, parent_revision_id, stage, ctx, *, wor
     no revierte una revisión confirmada; base_duckdb_activa reconstruye su estado.
     """
     import duckdb
-    import shutil
     allowed = {
         "calendar": {"sessions", "prices", "news_sessions"},
         "measurement": {"measurements", "sentiment", "sentiment_titles", "annotations", "adjudications", "annotation_batch_items"},
@@ -4011,7 +4118,7 @@ def publicar_revision_cientifica(db_path, parent_revision_id, stage, ctx, *, wor
             staging = Path(temporary) / "revision"
             staging.mkdir()
             staged_db = staging / "datos.duckdb"
-            shutil.copyfile(source, staged_db)
+            _copiar_duckdb_estable(source, staged_db)
             check_unchanged(source, source_stamp)
             check_cancelled(ctx)
             with closing(duckdb.connect(str(parent), read_only=True)) as old, closing(duckdb.connect(str(staged_db), read_only=True)) as new:
@@ -4033,13 +4140,9 @@ def publicar_revision_cientifica(db_path, parent_revision_id, stage, ctx, *, wor
                         raise StageError("E_DATA_PENDING",
                                          f"La etapa no contiene productos científicos ({table}).", Status.BLOCKED)
                 if stage == "measurement":
-                    for (declared,) in new.execute("SELECT measurement_id FROM measurements").fetchall():
-                        scored = new.execute(
-                            "SELECT count(*) FROM sentiment WHERE measurement_id=? AND status IN ('ok','scored')",
-                            [declared]).fetchone()[0]
-                        if not scored:
-                            raise StageError("E_DATA_PENDING",
-                                             f"La medición {declared} no tiene puntuaciones registradas.", Status.BLOCKED)
+                    _validar_mediciones_publicables(new, child_tables)
+                if stage == "panel":
+                    _validar_paneles_publicables(new, child_tables)
                 counts = {table: new.execute('SELECT count(*) FROM "' + table.replace('"', '""') + '"').fetchone()[0] for table in sorted(child_tables)}
             source_sha = _hash_archivo(staged_db)
             manifest = {"schema_version": BASE_SCHEMA_VERSION, "revision_id": target.name, "status": "complete",
@@ -4090,6 +4193,8 @@ def publicar_revision_cientifica(db_path, parent_revision_id, stage, ctx, *, wor
 def _verificar_publicacion_cientifica():
     import duckdb
     import shutil
+    import sys
+    from unittest import TestCase
     from unittest.mock import patch
     with TemporaryDirectory(prefix="tfm-scientific-publication-") as temporary:
         root = Path(temporary)
@@ -4100,15 +4205,49 @@ def _verificar_publicacion_cientifica():
         parent_db = base_duckdb_activa(root)
         parent_id = parent_db.parent.name
         source = root / "working.duckdb"
+        def comprobar_bloqueo(copy, parent, stage, code):
+            with TestCase().assertRaises(StageError) as rejected:
+                publicar_revision_cientifica(copy, parent, stage, context("rejected"), work_root=root)
+            assert rejected.exception.code == code, rejected.exception
+            assert base_duckdb_activa(root).parent.name == parent
+
         shutil.copyfile(parent_db, source)
         with closing(duckdb.connect(str(source))) as con:
             original_population = _identidad_poblacion(con)
         exported = asignar_sesiones(source, context("calendar-export"))
         assert poblar_news_sessions(source, Path(exported["output"]["path"]), context("calendar-import"))["rows"] > 0
+        # Salida abrupta después de COMMIT: la cotización solo existe en el WAL.
+        crash = """import duckdb, os, sys
+con = duckdb.connect(sys.argv[1])
+con.execute("INSERT INTO prices VALUES ('manual','sec:1','2020-05-04','company',10,11,1,'unadjusted','fixture')")
+os._exit(0)
+"""
+        subprocess.run([sys.executable, "-c", crash, str(source)], check=True, timeout=30)
+        assert Path(str(source) + ".wal").is_file()
+        comprobar_bloqueo(source, parent_id, "calendar", "E_DATABASE_LOCKED")
+        lexicon = root / "lexicon.csv"
+        lexicon.write_text("word,sentiment\nbeats,positive\n", encoding="utf-8")
+        for copy_attempt in (
+                lambda: _copiar_base_trabajo(source, context("working"), "copy"),
+                lambda: aplicar_sentimiento_diccionario(source, lexicon, ctx=context("lm-wal")),
+                lambda: aplicar_sentimiento_finbert(source, ctx=context("finbert-wal"))):
+            with TestCase().assertRaises(StageError) as rejected:
+                copy_attempt()
+            assert rejected.exception.code == "E_DATABASE_LOCKED"
+        with closing(duckdb.connect(str(source))) as con:
+            assert con.execute("SELECT close FROM prices").fetchone() == (11.0,)
+        physical_copy = shutil.copyfile
+        def intentar_escribir(origen, destino):
+            with TestCase().assertRaises(duckdb.ConnectionException):
+                duckdb.connect(str(origen)).close()
+            return physical_copy(origen, destino)
+        with patch.object(shutil, "copyfile", side_effect=intentar_escribir):
+            _copiar_base_trabajo(source, context("locked-snapshot"), "copy")
         first = publicar_revision_cientifica(source, parent_id, "calendar", context("calendar"), work_root=root)
         first_db = Path(first["database_path"])
         assert first_db == base_duckdb_activa(root) and first_db != parent_db
         with closing(duckdb.connect(str(first_db), read_only=True)) as con:
+            assert con.execute("SELECT close FROM prices").fetchone() == (11.0,)
             assert _identidad_poblacion(con) == original_population
             assert con.execute("SELECT revision_id FROM dataset_revision").fetchone()[0] == parent_id
         wiped = root / "sin-mapeos.duckdb"
@@ -4136,6 +4275,12 @@ def _verificar_publicacion_cientifica():
         assert base_duckdb_activa(root) == first_db
         with closing(duckdb.connect(str(source))) as con:
             con.execute("INSERT INTO sentiment VALUES ('n1','c1','m','positive',0.9,0.1,0.0,1,0,10,'ok',false,NULL)")
+        comprobar_bloqueo(source, first["revision_id"], "measurement", "E_INVARIANT")
+        with closing(duckdb.connect(str(source))) as con:
+            # Medición histórica por empresa, sin tabla de puntuaciones por titular.
+            con.execute("DELETE FROM sentiment")
+            con.execute("""INSERT INTO sentiment SELECT news_id,company_id,'m','positive',.9,.1,0,1,0,10,'ok',false,NULL
+                         FROM assignments WHERE validity_status='accepted' LIMIT 1""")
         second = publicar_revision_cientifica(source, first["revision_id"], "measurement", context("measurement"), work_root=root)
         second_db = Path(second["database_path"])
         assert base_duckdb_activa(root) == second_db
@@ -4282,6 +4427,51 @@ def _verificar_publicacion_cientifica():
         assert base_duckdb_activa(root) == Path(second_result["database_path"])
         assert Path(first_result["database_path"]).parent.name == first_result["revision_id"]
         assert _hash_archivo(Path(first_result["database_path"])) == first_result["database_sha256"]
+        active = base_duckdb_activa(root)
+        parent = active.parent.name
+        measured = aplicar_sentimiento_diccionario(active, lexicon, ctx=context("lm"))
+        mid = measured["measurement_id"]
+        scored_db = Path(measured["database_path"])
+        shutil.copyfile(scored_db, source)
+        with closing(duckdb.connect(str(source))) as con:
+            con.execute("DELETE FROM sentiment WHERE measurement_id=?", [mid])
+        comprobar_bloqueo(source, parent, "measurement", "E_INVARIANT")
+        # El productor puede puntuar toda una población que carece de empresas.
+        shutil.copyfile(parent_db, source)
+        with closing(duckdb.connect(str(source))) as con:
+            con.execute("DELETE FROM assignments")
+        unlinked = aplicar_sentimiento_diccionario(source, lexicon, ctx=context("unlinked-lm"))
+        assert unlinked["scored_titles"] > 0 and unlinked["assignments"] == 0
+        with closing(duckdb.connect(unlinked["database_path"], read_only=True)) as con:
+            _validar_mediciones_publicables(con, {r[0] for r in con.execute("SHOW TABLES").fetchall()})
+        titles = publicar_revision_cientifica(scored_db, parent, "measurement", context("titles"), work_root=root)
+        parent = titles["revision_id"]
+        shutil.copyfile(scored_db, source)
+        with closing(duckdb.connect(str(source))) as con:
+            con.execute("UPDATE sentiment_titles SET measurement_id='orphan'")
+        comprobar_bloqueo(source, parent, "measurement", "E_INVARIANT")
+        shutil.copyfile(Path(titles["database_path"]), source)
+        cfg = {"confirmed": True, "decision_revision": "D08-test", "purpose": "synthetic",
+               "aggregation": "title_mean", "mapping_revision": "mapping_v1", "price_revision": "manual",
+               "coverage_revision": None, "company_ids": ["sec:1"], "start": "2020-05-04", "end": "2020-05-04",
+               "calendar_id": "XNYS", "adjustment_policy": "unadjusted", "return_kind": "simple",
+               "coverage_policy": "observed_news_only"}
+        construir_panel(source, mid, context("build-panel"), config=cfg)
+        fresh_panel = root / "fresh-panel.duckdb"
+        shutil.copyfile(source, fresh_panel)
+        with closing(duckdb.connect(str(source))) as con:
+            con.execute("DROP TABLE scientific_panels")
+        comprobar_bloqueo(source, parent, "panel", "E_CONFIG_PENDING")
+        shutil.copyfile(fresh_panel, source)
+        with closing(duckdb.connect(str(source))) as con:
+            con.execute("UPDATE sessions SET calendar_revision='modified' WHERE session='2020-05-04'")
+        comprobar_bloqueo(source, parent, "panel", "E_REVISION_STALE")
+        shutil.copyfile(fresh_panel, source)
+        with closing(duckdb.connect(str(source))) as con:
+            con.execute("UPDATE scientific_panels SET measurement_id='other'")
+        comprobar_bloqueo(source, parent, "panel", "E_INVARIANT")
+        result = publicar_revision_cientifica(fresh_panel, parent, "panel", context("fresh-panel"), work_root=root)
+        assert base_duckdb_activa(root).parent.name == result["revision_id"]
     return 0
 
 
@@ -4300,6 +4490,10 @@ def leer_config_cientifica(path: Path) -> dict:
     return value
 
 
+STUDY_PERIOD = ("2010-01-01", "2019-12-31")
+RIDGE_STUDY_CUTS = ("2015-12-31", "2017-12-31")
+
+
 def guardar_plantillas_cientificas(output_dir: Path) -> dict:
     output_dir = Path(output_dir)
     p10 = {"confirmed": False, "decision_revision": "PROPUESTA-T144-D10", "purpose": "study",
@@ -4315,15 +4509,16 @@ def guardar_plantillas_cientificas(output_dir: Path) -> dict:
         "p09_config.json": {"confirmed": False, "decision_revision": "PROPUESTA-T144-D04-D06-D08", "purpose": "study",
             "aggregation": "title_mean", "mapping_revision": "mapping_v1", "price_revision": "pendiente_adquisicion",
             "coverage_revision": None, "coverage_policy": "observed_news_only", "company_ids": [],
-            "start": "2010-01-01", "end": "2019-12-31", "calendar_id": "XNYS",
+            "start": STUDY_PERIOD[0], "end": STUDY_PERIOD[1], "calendar_id": "XNYS",
             "adjustment_policy": "total_return_adjusted_same_factor_ohlc", "return_kind": "simple"},
         "p10_config.json": p10,
         "p10_t_config.json": {**p10, "reference_distribution": "t_clusters",
                               "decision_revision": "PROPUESTA-T144-D10-T165"},
         "p11_config.json": {"confirmed": False, "decision_revision": "PROPUESTA-T144-D11", "purpose": "study",
             "dictionary_measurement_id": None, "finbert_measurement_id": None, "baseline_features": ["news_count"],
-            "target": "r_1", "lambda_grid": [.01, .1, 1., 10., 100.], "train_end": "2015-12-31",
-            "validation_end": "2017-12-31", "fit_intercept": True, "scale": True, "refit": True, "boundary_policy": "purge_equal"}}
+            "target": "r_1", "lambda_grid": [.01, .1, 1., 10., 100.], "train_end": RIDGE_STUDY_CUTS[0],
+            "validation_end": RIDGE_STUDY_CUTS[1], "panel_decision_revision": p10["panel_decision_revision"],
+            "fit_intercept": True, "scale": True, "refit": True, "boundary_policy": "purge_equal"}}
     if any((output_dir / name).exists() for name in drafts):
         raise FileExistsError("Ya hay plantillas en el destino; no se sobrescriben decisiones.")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -4359,6 +4554,9 @@ def importar_cobertura(db_path: Path, csv_path: Path, coverage_revision: str, ct
     import duckdb
     if not coverage_revision.strip():
         raise ValueError("Revisión de cobertura vacía.")
+    report_name = "cobertura_importada.json"
+    if (ctx.output_dir / report_name).exists():
+        raise FileExistsError(ctx.output_dir / report_name)
     db_path = _exigir_copia_trabajo(db_path)
     csv_path = Path(csv_path).resolve(strict=True)
     source_stamp = fingerprint(csv_path)
@@ -4367,31 +4565,41 @@ def importar_cobertura(db_path: Path, csv_path: Path, coverage_revision: str, ct
     rows = []
     with csv_path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream, strict=True)
-        if not {"company_id", "session", "status", "source_ref"}.issubset(reader.fieldnames or ()):
-            raise ValueError("Cobertura requiere company_id, session, status y source_ref.")
+        fields = reader.fieldnames or ()
+        if not {"company_id", "session", "status", "source_ref"}.issubset(fields) or len(set(fields)) != len(fields):
+            raise ValueError("Cobertura requiere cabeceras únicas company_id, session, status y source_ref.")
         for row in reader:
             check_cancelled(ctx)
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError("Fila de cobertura con ancho inválido.")
             if row["status"] not in ("complete", "gap", "unknown") or not row["source_ref"].strip() or not row["company_id"].strip():
                 raise ValueError("Estado o evidencia de cobertura inválidos.")
             rows.append((coverage_revision, row["company_id"], date.fromisoformat(row["session"]), row["status"], row["source_ref"]))
+    if not rows:
+        raise ValueError("El CSV de cobertura no contiene filas de datos; se conserva la revisión previa.")
     with closing(duckdb.connect(str(db_path))) as con:
-        con.execute("CREATE TABLE IF NOT EXISTS coverage_evidence (coverage_revision VARCHAR,company_id VARCHAR,session DATE,status VARCHAR,source_ref VARCHAR,PRIMARY KEY(coverage_revision,company_id,session))")
         con.execute("BEGIN TRANSACTION")
         try:
+            con.execute("CREATE TABLE IF NOT EXISTS coverage_evidence (coverage_revision VARCHAR,company_id VARCHAR,session DATE,status VARCHAR,source_ref VARCHAR,PRIMARY KEY(coverage_revision,company_id,session))")
             for row in rows:
                 if not con.execute("SELECT 1 FROM companies WHERE company_id=?", [row[1]]).fetchone():
                     raise ValueError("Empresa de cobertura ajena a la base.")
             con.execute("DELETE FROM coverage_evidence WHERE coverage_revision=?", [coverage_revision])
-            if rows:
-                con.executemany("INSERT INTO coverage_evidence VALUES (?,?,?,?,?)", rows)
+            con.executemany("INSERT INTO coverage_evidence VALUES (?,?,?,?,?)", rows)
             check_cancelled(ctx)
             check_unchanged(csv_path, source_stamp)
-            con.execute("COMMIT")
+            coverage_sha = _huella_tabla_cientifica(con, "coverage_evidence")
+            with _informe_cambio_cientifico(report_name, {"status": "complete",
+                    "source": {"path": str(csv_path), "sha256": source_sha}, "database_path": str(db_path),
+                    "coverage_revision": coverage_revision, "rows": len(rows),
+                    "evidence_csv_sha256": source_sha, "coverage_data_sha256": coverage_sha}, ctx) as report:
+                check_cancelled(ctx)
+                check_unchanged(csv_path, source_stamp)
+                con.execute("COMMIT")
         except BaseException:
             con.execute("ROLLBACK")
             raise
-    return _guardar_evaluacion(db_path, "cobertura_importada.json", {"status": "complete", "coverage_revision": coverage_revision,
-                               "rows": len(rows), "evidence_csv_sha256": source_sha}, ctx)
+    return report
 
 
 def _huella_panel(con, mid):
@@ -4479,6 +4687,8 @@ def construir_panel(db_path: Path, measurement_id: str, ctx: ExecutionContext, *
     cfg = {**cfg, "measurement_id": measurement_id, "calendar_version": calendar_version}
     coverage_counts, without_price, inserted = {}, 0, 0
     with closing(duckdb.connect(str(db_path))) as con:
+        # Las lecturas y la huella deben pertenecer al mismo snapshot de DuckDB.
+        con.execute("BEGIN TRANSACTION")
         meta = con.execute("SELECT system FROM measurements WHERE measurement_id=?", [measurement_id]).fetchone()
         if not meta:
             raise ValueError("Medición inexistente.")
@@ -4537,7 +4747,6 @@ def construir_panel(db_path: Path, measurement_id: str, ctx: ExecutionContext, *
             if (c, day) in prices:
                 raise StageError("E_INVARIANT", "Precios duplicados.", Status.BLOCKED)
             prices[(c, day)] = (op, close, policy)
-        con.execute("BEGIN TRANSACTION")
         try:
             con.execute("CREATE TABLE IF NOT EXISTS scientific_panels (measurement_id VARCHAR PRIMARY KEY,config_json JSON NOT NULL,data_sha256 VARCHAR NOT NULL)")
             con.execute("CREATE TABLE IF NOT EXISTS aggregate_membership (aggregate_revision VARCHAR,measurement_id VARCHAR,company_id VARCHAR,entry_session DATE,news_id VARCHAR,PRIMARY KEY(aggregate_revision,measurement_id,company_id,entry_session,news_id))")
@@ -4608,15 +4817,19 @@ def construir_panel(db_path: Path, measurement_id: str, ctx: ExecutionContext, *
                     con.execute("INSERT INTO panel VALUES (?,?,?,?,?,?,?,?,?)", [revision, company, day, measurement_id, day, end20, r1, r20, segment])
                     coverage_counts[status] = coverage_counts.get(status, 0) + 1
                     inserted += 1
-            con.execute("INSERT OR REPLACE INTO scientific_panels VALUES (?,?,?)", [measurement_id, json.dumps(cfg), _huella_panel(con, measurement_id)])
-            check_cancelled(ctx)
-            con.execute("COMMIT")
+            panel_sha = _huella_panel(con, measurement_id)
+            con.execute("INSERT OR REPLACE INTO scientific_panels VALUES (?,?,?)", [measurement_id, json.dumps(cfg), panel_sha])
+            with _informe_cambio_cientifico("panel_manifest.json", {"status": "complete", "rows": inserted,
+                    "source": {"path": str(db_path), "sha256": cfg["input_sha256"], "sha256_scope": "panel_inputs"},
+                    "measurement_id": measurement_id, "aggregate_revision": revision, "config": cfg,
+                    "coverage_counts": coverage_counts, "without_entry_price": without_price,
+                    "panel_data_sha256": panel_sha}, ctx) as report:
+                check_cancelled(ctx)
+                con.execute("COMMIT")
         except BaseException:
             con.execute("ROLLBACK")
             raise
-    return _guardar_evaluacion(db_path, "panel_manifest.json", {"status": "complete", "rows": inserted,
-        "measurement_id": measurement_id, "aggregate_revision": revision, "config": cfg,
-        "coverage_counts": coverage_counts, "without_entry_price": without_price}, ctx)
+    return report
 
 
 def ajustar_covarianza_psd(covariance, *, method="clip_eigenvalues_to_zero") -> dict:
@@ -4629,7 +4842,8 @@ def ajustar_covarianza_psd(covariance, *, method="clip_eigenvalues_to_zero") -> 
     eigvals, eigvecs = np.linalg.eigh(v)
     scale = float(np.max(np.abs(eigvals)))
     tolerance = 1e-10 * scale
-    info = {"method": method, "min_eigenvalue": float(eigvals.min()), "max_eigenvalue": float(eigvals.max()),
+    info = {"method": method, "eigenvalues": eigvals.tolist(),
+            "min_eigenvalue": float(eigvals.min()), "max_eigenvalue": float(eigvals.max()),
             "scale": scale, "tolerance": tolerance,
             "negative_eigenvalues": int((eigvals < -tolerance).sum()), "adjusted": False}
     if info["negative_eigenvalues"] == 0:
@@ -4700,6 +4914,12 @@ def _p_t_bilateral(t: float, df: int) -> float:
     return float(_beta_incompleta_regularizada(df / 2, .5, df / (df + t * t)))
 
 
+class _CovarianzaNoPSD(ValueError):
+    def __init__(self, adjustment):
+        super().__init__("La covarianza no es simétrica semidefinida positiva.")
+        self.adjustment = adjustment
+
+
 def contraste_lineal(beta, covariance, weights, *, alternative="two_sided",
                      covariance_adjustment="none", reference_distribution="normal", df_clusters=None) -> dict:
     import numpy as np
@@ -4711,23 +4931,27 @@ def contraste_lineal(beta, covariance, weights, *, alternative="two_sided",
     scale = float(np.max(np.abs(eigvals)))
     tolerance = 1e-10 * scale
     asimetria = float(np.max(np.abs(v - v.T))) > 1e-10 * float(np.max(np.abs(v)))
-    adjustment = {"method": "none", "adjusted": False,
+    adjustment = {"method": "none", "adjusted": False, "eigenvalues": eigvals.tolist(),
                   "min_eigenvalue": float(eigvals.min()),
                   "negative_eigenvalues": int((eigvals < -tolerance).sum()),
                   "scale": scale, "tolerance": tolerance, "covariance": v.tolist()}
     if asimetria or adjustment["min_eigenvalue"] < -tolerance:
         if covariance_adjustment == "none":
-            raise ValueError("La covarianza no es simétrica semidefinida positiva.")
+            raise _CovarianzaNoPSD({**adjustment, "covariance": None})
         adjustment = ajustar_covarianza_psd(v, method=covariance_adjustment)
         v = np.asarray(adjustment["covariance"], dtype=float)
-    estimate, variance = float(c @ b), float(c @ v @ c)
+    with np.errstate(over="ignore", invalid="ignore"):
+        estimate, variance = float(c @ b), float(c @ v @ c)
     if alternative not in ("two_sided", "less", "greater"):
         raise ValueError("Alternativa de contraste desconocida.")
-    if not math.isfinite(estimate) or not math.isfinite(variance) or variance <= 0:
-        return {"status": "blocked", "estimate": estimate, "variance": variance, "se": None, "statistic": None, "p": None,
+    finite = math.isfinite(estimate) and math.isfinite(variance)
+    se = math.sqrt(variance) if finite and variance > 0 else None
+    z = estimate / se if se is not None else None
+    if z is None or not math.isfinite(z):
+        reason = "Contraste con un resultado no finito." if not finite or z is not None else "Contraste sin varianza positiva."
+        return {"status": "blocked", "reason": reason, "estimate": estimate if math.isfinite(estimate) else None,
+                "variance": variance if math.isfinite(variance) else None, "se": None, "statistic": None, "p": None,
                 "covariance_adjustment": adjustment}
-    se = math.sqrt(variance)
-    z = estimate / se
     if reference_distribution == "normal":
         p = (math.erfc(abs(z) / math.sqrt(2)) if alternative == "two_sided" else
              .5 * math.erfc((-z if alternative == "less" else z) / math.sqrt(2)))
@@ -4746,18 +4970,7 @@ def contraste_lineal(beta, covariance, weights, *, alternative="two_sided",
             "covariance_adjustment": adjustment}
 
 
-def _codigos_grupo(keys):
-    import numpy as np
-    mapping = {}
-    codes = []
-    for key in keys:
-        if key not in mapping:
-            mapping[key] = len(mapping)
-        codes.append(mapping[key])
-    return np.asarray(codes, dtype=int)
-
-
-def _estimar_ols(X, y, covariance, groups, *, correction_k=None, hac_lags=5):
+def _estimar_ols(X, y, covariance, groups, *, correction_k=None, hac_lags=5, hac_sessions=None):
     import numpy as np
     X, y = np.asarray(X, dtype=float), np.asarray(y, dtype=float)
     if X.ndim != 2 or y.shape != (len(X),) or not np.isfinite(X).all() or not np.isfinite(y).all():
@@ -4772,6 +4985,7 @@ def _estimar_ols(X, y, covariance, groups, *, correction_k=None, hac_lags=5):
     inverse_design = np.linalg.pinv(X)
     inv = inverse_design @ inverse_design.T
     residuals = y - X @ beta
+    hac_time_index = None
     if covariance == "classic":
         v = inv * float(residuals @ residuals) / (n - dof_k)
     elif covariance == "hc1":
@@ -4800,9 +5014,15 @@ def _estimar_ols(X, y, covariance, groups, *, correction_k=None, hac_lags=5):
     elif covariance == "cluster_firm_hac":
         if groups is None or len(groups) != n or any(not isinstance(key, tuple) or len(key) != 2 for key in groups):
             raise ValueError("La sensibilidad HAC necesita claves empresa/fecha.")
-        firm_codes = _codigos_grupo([g[0] for g in groups])
-        date_codes = _codigos_grupo([g[1] for g in groups])
-        n_dates = int(date_codes.max()) + 1
+        observed = {day for _, day in groups}
+        periods = sorted(observed if hac_sessions is None else hac_sessions)
+        positions = {day: i for i, day in enumerate(periods)}
+        if len(positions) != len(periods) or not observed.issubset(positions):
+            raise StageError("E_INVARIANT", "El calendario HAC contiene duplicados o no cubre la muestra.", Status.BLOCKED)
+        date_codes = [positions[day] for _, day in groups]
+        n_dates = len(periods)
+        hac_time_index = {"unit": "observed_date" if hac_sessions is None else "XNYS_session",
+                          "periods": n_dates, "observed_periods": len(observed)}
         if hac_lags < 0 or hac_lags >= n_dates:
             raise ValueError("El número de rezagos HAC debe ser menor que el número de fechas.")
         scores = inverse_design * residuals[None, :]
@@ -4813,7 +5033,7 @@ def _estimar_ols(X, y, covariance, groups, *, correction_k=None, hac_lags=5):
             weight = 1 - lag / (hac_lags + 1)
             cross = by_date[lag:].T @ by_date[:-lag]
             v += weight * (cross + cross.T)
-        g_firms = int(firm_codes.max()) + 1
+        g_firms = len({firm for firm, _ in groups})
         if g_firms < 2:
             raise StageError("E_CONFIG_PENDING", "La sensibilidad HAC requiere al menos dos empresas.", Status.BLOCKED)
         v = (v + v.T) / 2 * g_firms / (g_firms - 1) * (n - 1) / (n - dof_k)
@@ -4822,6 +5042,7 @@ def _estimar_ols(X, y, covariance, groups, *, correction_k=None, hac_lags=5):
     return {"beta": beta.tolist(), "covariance": ((v + v.T) / 2).tolist(), "n": n,
             "rank": int(rank), "dof": n - dof_k, "rss": float(residuals @ residuals),
             "correction_k": dof_k, "hac_lags": hac_lags if covariance == "cluster_firm_hac" else None,
+            "hac_time_index": hac_time_index,
             "singular_values": singular.tolist(), "covariance_type": covariance}
 
 
@@ -4907,6 +5128,7 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
     db_path = Path(db_path).resolve(strict=True)
     stamp = fingerprint(db_path)
     result, matrices = {}, {}
+    blocked_reason = None
     with closing(duckdb.connect(str(db_path), read_only=True)) as con:
         panel_cfg = _estado_panel(con, measurement_id)
         reference = cfg.get("reference_evaluation_ref")
@@ -4918,6 +5140,11 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
             raise StageError("E_CONFIG_PENDING", "D10 no corresponde a la configuración/población del panel.", Status.BLOCKED)
         if panel_cfg.get("coverage_policy") != cfg["coverage_policy"]:
             raise StageError("E_CONFIG_PENDING", "La política de cobertura no coincide con el panel.", Status.BLOCKED)
+        hac_sessions = None
+        if cfg["covariance"] == "cluster_firm_hac" and panel_cfg.get("calendar_id") == "XNYS":
+            hac_sessions = [str(day) for (day,) in con.execute(
+                "SELECT session FROM sessions WHERE calendar_id='XNYS' AND session BETWEEN ? AND ? ORDER BY session",
+                [panel_cfg["start"], panel_cfg["end"]]).fetchall()]
         for target in targets:
             common_filter = " AND ".join("p." + t + " IS NOT NULL" for t in targets)
             rows = con.execute(f"""SELECT p.company_id,p.entry_session,a.positive_indicator,a.negative_indicator,a.news_count,p.{target}
@@ -4967,7 +5194,7 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
             df_clusters = min(len(companies), len({r[1] for r in rows})) - 1
             hac_lags = cfg["hac_lags_long"] if target in ("r_20", "r_1_20") else cfg["hac_lags"]
             fit = _estimar_ols(X, y, cfg["covariance"], cluster_keys,
-                               correction_k=k_full, hac_lags=hac_lags)
+                               correction_k=k_full, hac_lags=hac_lags, hac_sessions=hac_sessions)
             weights = [0.] * len(names)
             weights[names.index("positive")] = cfg["delta_positive"]
             weights[names.index("negative")] = cfg["delta_negative"]
@@ -4976,32 +5203,36 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
                                             covariance_adjustment=cfg["covariance_adjustment"],
                                             reference_distribution=cfg["reference_distribution"],
                                             df_clusters=df_clusters)
-            except ValueError as error:
-                if "no es simétrica semidefinida positiva" in str(error):
-                    raise StageError("E_MATRIX_SINGULAR", str(error), Status.BLOCKED) from error
-                raise
+            except _CovarianzaNoPSD as error:
+                contrast = {"status": "blocked", "variance": None, "covariance_adjustment": error.adjustment}
+                blocked_reason = str(error)
             if contrast["status"] != "complete":
-                raise StageError("E_MATRIX_SINGULAR", "Contraste sin varianza positiva.", Status.BLOCKED)
-            contrast["p_adjusted"] = min(1., contrast["p"] * (len(targets) if cfg["multiplicity"] == "bonferroni" else 1))
-            contrast["reject"] = contrast["p_adjusted"] < cfg["alpha"]
+                blocked_reason = blocked_reason or contrast["reason"]
+                contrast.update(code="E_MATRIX_SINGULAR", reason=blocked_reason)
+            else:
+                contrast["p_adjusted"] = min(1., contrast["p"] * (len(targets) if cfg["multiplicity"] == "bonferroni" else 1))
+                contrast["reject"] = contrast["p_adjusted"] < cfg["alpha"]
             support = {"positive_min": min(r[2] for r in rows), "positive_max": max(r[2] for r in rows),
                        "negative_min": min(r[3] for r in rows), "negative_max": max(r[3] for r in rows)}
             support["extrapolation"] = (cfg["delta_positive"] > support["positive_max"] - support["positive_min"] or
                                         cfg["delta_negative"] > support["negative_max"] - support["negative_min"])
             support["joint_increment_exceeds_simplex_rows"] = sum(r[2] + r[3] + cfg["delta_positive"] + cfg["delta_negative"] > 1 for r in rows)
-            if cfg["increment_policy"] == "require_feasible" and (support["extrapolation"] or support["joint_increment_exceeds_simplex_rows"]):
+            if not blocked_reason and cfg["increment_policy"] == "require_feasible" and (support["extrapolation"] or support["joint_increment_exceeds_simplex_rows"]):
                 raise StageError("E_CONFIG_PENDING", "Incrementos fuera del soporte factible observado.", Status.BLOCKED)
             adjustment = contrast["covariance_adjustment"]
             c_vector = np.asarray(weights, dtype=float)
+            with np.errstate(over="ignore", invalid="ignore"):
+                original_variance = float(c_vector @ np.asarray(fit["covariance"], dtype=float) @ c_vector)
             diagnostics = {
+                "eigenvalues": adjustment["eigenvalues"],
                 "min_eigenvalue": adjustment["min_eigenvalue"],
                 "negative_eigenvalues": adjustment["negative_eigenvalues"],
                 "scale": adjustment.get("scale"),
                 "tolerance": adjustment.get("tolerance"),
-                "contrast_variance_original": float(c_vector @ np.asarray(fit["covariance"], dtype=float) @ c_vector),
+                "contrast_variance_original": original_variance if math.isfinite(original_variance) else None,
                 "contrast_variance_effective": contrast["variance"],
-                "reference_distribution": contrast["reference_distribution"],
-                "df_clusters": contrast["df_clusters"],
+                "reference_distribution": cfg["reference_distribution"],
+                "df_clusters": df_clusters if cfg["reference_distribution"] == "t_clusters" else None,
                 "omitted_company": companies[0] if cfg["fixed_effects"] == "company" else None,
                 "design_sha256": sha256(json_bytes({"keys": keys, "X": X, "y": y})),
             }
@@ -5012,23 +5243,32 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
                               "covariance_contract": {
                                   "original": "covariance_original: matriz agrupada sin ajustar (compatible con versiones anteriores).",
                                   "effective": "covariance_effective: matriz usada por el contraste; reflejada en covariance_adjustment.covariance.",
-                                  "note": "La varianza, el error estándar y el p-valor publicados proceden de la matriz efectiva."},
+                                  "note": "En un contraste completo, la varianza, el error estándar y el p-valor proceden de la matriz efectiva."},
                               "psd_diagnostics": diagnostics,
                               "support_diagnostics": support,
                               "expected_signs": fit["beta"][names.index("positive")] > 0 and fit["beta"][names.index("negative")] < 0}
             matrices[target] = {"keys": keys, "coefficient_names": names, "X": X, "y": y}
+            if blocked_reason:
+                break
     check_unchanged(db_path, stamp)
     ctx.output_dir.mkdir(parents=True, exist_ok=True)
     matrix_path = ctx.output_dir / "matriz_analisis.json"
     if matrix_path.exists():
         raise FileExistsError(matrix_path)
     matrix_hash = write_json(matrix_path, matrices)
-    return _guardar_evaluacion(db_path, "analisis_asociaciones.json", {"status": "complete", "measurement_id": measurement_id,
+    reference_note = ("Referencia t de Student con min(G_empresa, G_fecha) − 1 grados de libertad."
+                      if cfg["reference_distribution"] == "t_clusters" else
+                      "Referencia normal asintótica. La inferencia puede ser imprecisa con pocos grupos.")
+    report = _guardar_evaluacion(db_path, "analisis_asociaciones.json", {
+        "status": "blocked" if blocked_reason else "complete", "measurement_id": measurement_id,
+        "targets_not_run": [target for target in targets if target not in result],
         "n": {target: data["n"] for target, data in result.items()}, "config": cfg, "results": result,
         "reference_evaluation_ref": reference,
         "matrix_ref": {"path": str(matrix_path), "sha256": matrix_hash},
-        "limitations": ["Referencia normal asintótica elegida explícitamente; no garantiza validez con pocos grupos.",
-                        "Asociación observacional; no acredita causalidad."]}, ctx, expected_stamp=stamp)
+        "limitations": [reference_note, "El diseño observacional limita la interpretación causal."]}, ctx, expected_stamp=stamp)
+    if blocked_reason:
+        raise StageError("E_MATRIX_SINGULAR", f"{blocked_reason} Informe: {report['report_path']}", Status.BLOCKED)
+    return report
 
 
 def aplicar_sentimiento_diccionario(db_path: Path, dict_path: Path,
@@ -5096,10 +5336,10 @@ def aplicar_sentimiento_diccionario(db_path: Path, dict_path: Path,
     import hashlib as _h
     code_sha = _h.sha256(Path(__file__).read_bytes()).hexdigest()
     measurement_id = sha256(json_bytes(["loughran_mcdonald", code_sha, dictionary_sha, "dict_v2"]))
-    source_hash = hash_file(db_path, ctx)
     with TemporaryDirectory(dir=ctx.output_dir) as temporary:
         staged = Path(temporary) / "diccionario.duckdb"
-        shutil.copyfile(db_path, staged)
+        _copiar_duckdb_estable(db_path, staged)
+        source_hash = hash_file(staged, ctx)
         with closing(duckdb.connect(str(staged))) as connection:
             connection.execute("""CREATE TABLE IF NOT EXISTS sentiment_titles (
                 news_id VARCHAR NOT NULL, measurement_id VARCHAR NOT NULL,
@@ -5209,7 +5449,7 @@ def _ridge_predict(model, x):
     return z @ np.asarray(model["beta"])
 
 
-def _ridge_partition(rows, train_end, validation_end):
+def _ridge_partition(rows, train_end, validation_end, next_openings):
     """La fecha entera se purga si alguna etiqueta alcanza el siguiente conjunto."""
     groups = [[r for r in rows if r[1] <= train_end],
               [r for r in rows if train_end < r[1] <= validation_end],
@@ -5217,8 +5457,7 @@ def _ridge_partition(rows, train_end, validation_end):
     if any(not g for g in groups):
         raise ValueError("Se requieren tres conjuntos temporales no vacíos.")
     purged = []
-    for i in (0, 1):
-        boundary = min(r[2] for r in groups[i + 1])
+    for i, boundary in enumerate(next_openings):
         bad = {r[1] for r in groups[i] if r[3] >= boundary}
         purged.append(sorted(str(d) for d in bad))
         groups[i] = [r for r in groups[i] if r[1] not in bad]
@@ -5241,6 +5480,11 @@ def entrenar_ridge(db_path: Path, measurement_id: str, ctx: ExecutionContext, *,
     if not isinstance(grid, list) or not grid or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 for v in grid):
         raise ValueError("lambda_grid requiere números positivos finitos.")
     grid = sorted(set(grid))
+    if cfg["purpose"] == "study":
+        if cfg["target"] != "r_1" or (cfg["train_end"], cfg["validation_end"]) != RIDGE_STUDY_CUTS:
+            raise StageError("E_CONFIG_PENDING", "D11/T159 requiere r_1 y los cortes 2015-12-31 y 2017-12-31.", Status.BLOCKED)
+        if cfg["baseline_features"] != ["news_count"] or not all(cfg[key] for key in ("fit_intercept", "scale", "refit")):
+            raise StageError("E_CONFIG_PENDING", "D11/T159 requiere news_count, intercepto, escalado y reajuste.", Status.BLOCKED)
     train_end, val_end = date.fromisoformat(cfg["train_end"]), date.fromisoformat(cfg["validation_end"])
     if train_end >= val_end:
         raise ValueError("Cortes Ridge invertidos.")
@@ -5253,12 +5497,30 @@ def entrenar_ridge(db_path: Path, measurement_id: str, ctx: ExecutionContext, *,
         states = [_estado_panel(con, mid) for mid in mids]
         if any(s["purpose"] != cfg["purpose"] for s in states):
             raise ValueError("Propósitos de panel y Ridge incompatibles.")
-        comparable = ("mapping_revision", "price_revision", "coverage_revision", "coverage_policy", "calendar_id", "adjustment_policy", "return_kind", "company_ids", "start", "end")
+        if cfg["purpose"] == "study":
+            for state, mid in zip(states, mids):
+                if ((state.get("start"), state.get("end")) != STUDY_PERIOD or state.get("calendar_id") != "XNYS"):
+                    raise StageError("E_CONFIG_PENDING", "D11/T159 requiere paneles XNYS del 2010-01-01 al 2019-12-31.", Status.BLOCKED)
+                if (state.get("measurement_id") != mid or not state.get("decision_revision") or
+                        state["decision_revision"] != cfg.get("panel_decision_revision", states[0].get("decision_revision"))):
+                    raise StageError("E_CONFIG_PENDING", "D11 requiere las dos mediciones seleccionadas y la misma revisión de decisión del panel.", Status.BLOCKED)
+            outside = con.execute("""SELECT 1 FROM panel WHERE measurement_id IN (?,?)
+                AND entry_session NOT BETWEEN ? AND ? LIMIT 1""", [*mids, *STUDY_PERIOD]).fetchone()
+            if outside:
+                raise StageError("E_CONFIG_PENDING", "D11/T159 encontró fechas de entrada fuera de 2010–2019. Reconstruye los paneles.", Status.BLOCKED)
+        comparable = ("mapping_revision", "price_revision", "coverage_revision", "coverage_policy", "calendar_id", "calendar_version", "adjustment_policy", "return_kind", "company_ids", "start", "end")
         if any(states[0].get(k) != states[1].get(k) for k in comparable):
             raise ValueError("Paneles Ridge proceden de insumos o poblaciones incompatibles.")
         systems = [con.execute("SELECT system FROM measurements WHERE measurement_id=?", [mid]).fetchone() for mid in mids]
         if systems != [("loughran_mcdonald",), ("finbert",)]:
             raise ValueError("Las variantes requieren LM y FinBERT identificados.")
+        next_openings = []
+        for cutoff in (train_end, val_end):
+            session = con.execute("""SELECT open_at FROM sessions WHERE calendar_id='XNYS' AND session>?
+                ORDER BY session LIMIT 1""", [cutoff]).fetchone()
+            if session is None or session[0] is None:
+                raise StageError("E_DATA_PENDING", f"D11 requiere la apertura de la primera sesión XNYS posterior a {cutoff}.", Status.BLOCKED)
+            next_openings.append(session[0])
         data = []
         end = "end_1" if cfg["target"] == "r_1" else "end_20"
         for mid in mids:
@@ -5282,7 +5544,7 @@ def entrenar_ridge(db_path: Path, measurement_id: str, ctx: ExecutionContext, *,
         if a[2:6] != b[2:6]:
             raise ValueError("Objetivos, tiempos o referencia distintos entre variantes.")
         rows.append((*a[:5], a[5], a[6], a[7], b[6], b[7]))
-    groups, purged = _ridge_partition(rows, train_end, val_end)
+    groups, purged = _ridge_partition(rows, train_end, val_end, next_openings)
     variants = {}
     for name, indices in (("reference", []), ("reference_lm", [6, 7]), ("reference_finbert", [8, 9])):
         indices = ([5] if cfg["baseline_features"] else []) + indices
@@ -5312,6 +5574,7 @@ def entrenar_ridge(db_path: Path, measurement_id: str, ctx: ExecutionContext, *,
         variants[name]["improvement"] = _ridge_improvement(variants["reference"]["mae_test"], variants[name]["mae_test"])
     result = {"status": "complete", "config": cfg, "panel_configs": states, "numpy_version": np.__version__,
         "target": cfg["target"], "lambda_tie_break": "smallest", "purged_dates": purged,
+        "partition_openings": dict(zip(("validation", "test"), (t.isoformat() for t in next_openings))),
         "feature_available_at": "entry_open", "label_available_at": "target_end_close", "variants": variants,
         "directional_accuracy_definition": "Aciertos de signo(predicción)=signo(real) en prueba; métrica complementaria del MAE (T159).",
         "keys": {name: [{"company_id": r[0], "session": str(r[1]), "feature_available_at": r[2].isoformat(), "label_available_at": r[3].isoformat()} for r in group] for name, group in zip(("train", "validation", "test"), groups)}}
@@ -5325,7 +5588,7 @@ def _verificar_ridge():
     rows = [("a", date(2020, 1, d), stamp(d, 14), stamp(d, 21), .01) for d in range(1, 10)]
     # V21/V31: una empresa cruza la frontera; se purga su fecha completa.
     rows.append(("b", date(2020, 1, 3), stamp(3, 14), stamp(4, 14), .02))
-    groups, purged = _ridge_partition(rows, date(2020, 1, 3), date(2020, 1, 6))
+    groups, purged = _ridge_partition(rows, date(2020, 1, 3), date(2020, 1, 6), (stamp(4, 14), stamp(7, 14)))
     assert purged[0] == ["2020-01-03"] and all(r[1].day != 3 for r in groups[0])
     # V22: perturbación de test no entra en selección ni escalado.
     x, y = [[0.], [1.], [2.]], [0., 1., 2.]
@@ -5342,23 +5605,30 @@ def _verificar_ridge():
     with TemporaryDirectory(prefix="tfm-ridge-") as temporary:
         root = Path(temporary)
         db = root / "ridge.duckdb"
+        days = [date.fromisoformat(d) for d in ("2015-12-29", "2015-12-30", "2015-12-31",
+                "2016-01-04", "2016-01-05", "2017-12-29", "2018-01-02", "2018-01-03", "2018-01-04")]
+        def save_state(con, mid, **overrides):
+            state = {"purpose": "synthetic", "decision_revision": "fixture-panel", "measurement_id": mid,
+                     "calendar_id": "XNYS", "start": "2010-01-01", "end": "2019-12-31", **overrides}
+            state["input_sha256"] = _huella_insumos_panel(con, mid, state)
+            con.execute("DELETE FROM scientific_panels WHERE measurement_id=?", [mid])
+            con.execute("INSERT INTO scientific_panels VALUES (?,?,?)", [mid, json.dumps(state), _huella_panel(con, mid)])
         with closing(duckdb.connect(str(db))) as con:
             con.execute(BASE_DDL)
             con.execute("CREATE TABLE scientific_panels (measurement_id VARCHAR,config_json JSON,data_sha256 VARCHAR)")
-            for d in range(1, 10):
-                con.execute("INSERT INTO sessions VALUES ('XNYS',?,?,?,'synthetic')", [date(2020, 1, d), stamp(d, 14), stamp(d, 21)])
+            for day in days:
+                opening = datetime(day.year, day.month, day.day, 14, 30, tzinfo=timezone.utc)
+                con.execute("INSERT INTO sessions VALUES ('XNYS',?,?,?,'synthetic')", [day, opening, opening.replace(hour=21, minute=0)])
             for mid, system in (("lm", "loughran_mcdonald"), ("fb", "finbert")):
                 con.execute("INSERT INTO measurements VALUES (?,?,'fixture','fixture','{}','fixture')", [mid, system])
-                for d in range(1, 10):
-                    day = date(2020, 1, d)
-                    con.execute("INSERT INTO panel VALUES ('p','a',?,?,?,NULL,?,NULL,NULL)", [day, mid, day, d / 100])
+                for d, day in enumerate(days, 1):
+                    label_day = days[6] if day == days[5] else day
+                    con.execute("INSERT INTO panel VALUES ('p','a',?,?,?,?,?,?,NULL)", [day, mid, day, label_day, d / 100, d / 100])
                     con.execute("INSERT INTO aggregates VALUES ('a','a',?,?,?,?,?,1,'complete','eligible')", [day, mid, d / 10, (10 - d) / 10, 0.])
-                state = {"purpose": "synthetic"}
-                state["input_sha256"] = _huella_insumos_panel(con, mid, state)
-                con.execute("INSERT INTO scientific_panels VALUES (?,?,?)", [mid, json.dumps(state), _huella_panel(con, mid)])
+                save_state(con, mid)
         cfg = {"confirmed": True, "decision_revision": "fixture-v1", "purpose": "synthetic",
             "dictionary_measurement_id": "lm", "finbert_measurement_id": "fb", "baseline_features": [],
-            "target": "r_1", "lambda_grid": [.1, 1.], "train_end": "2020-01-03", "validation_end": "2020-01-06",
+            "target": "r_1", "lambda_grid": [.1, 1.], "train_end": "2015-12-31", "validation_end": "2017-12-31",
             "fit_intercept": True, "scale": True, "refit": True, "boundary_policy": "purge_equal"}
         context = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
         first = entrenar_ridge(db, "lm", context("first"), config=cfg)
@@ -5371,16 +5641,59 @@ def _verificar_ridge():
         direction = first["variants"]["reference"]["directional_accuracy_test"]
         assert direction["n"] == len(first["keys"]["test"]) and direction["hits"] == expected_hits
         assert 0. <= direction["accuracy"] <= 1.
+        long_cfg = {**cfg, "target": "r_20"}
+        long_full = entrenar_ridge(db, "lm", context("long-full"), config=long_cfg)
         with closing(duckdb.connect(str(db))) as con:
             # V22: solo cambia test, tanto objetivos como texto; se actualiza el snapshot.
-            con.execute("UPDATE panel SET r_1=1000 WHERE entry_session>'2020-01-06'")
-            con.execute("UPDATE aggregates SET positive_indicator=1000 WHERE entry_session>'2020-01-06'")
+            con.execute("UPDATE panel SET r_1=1000 WHERE entry_session>?", [days[5]])
+            con.execute("UPDATE aggregates SET positive_indicator=1000 WHERE entry_session>?", [days[5]])
+            con.execute("UPDATE panel SET r_20=NULL WHERE entry_session=?", [days[6]])
             for mid in ("lm", "fb"):
                 con.execute("UPDATE scientific_panels SET data_sha256=? WHERE measurement_id=?", [_huella_panel(con, mid), mid])
         second = entrenar_ridge(db, "lm", context("second"), config=cfg)
         for name in first["variants"]:
             for field in ("lambda", "selection_model", "model", "validation_losses"):
                 assert first["variants"][name][field] == second["variants"][name][field]
+        long_missing = entrenar_ridge(db, "lm", context("long-missing"), config=long_cfg)
+        assert long_full["purged_dates"] == long_missing["purged_dates"] == [[], ["2017-12-29"]]
+        assert len(long_missing["keys"]["test"]) == len(long_full["keys"]["test"]) - 1
+        for name in long_full["variants"]:
+            for field in ("lambda", "selection_model", "model", "validation_losses"):
+                assert long_missing["variants"][name][field] == long_full["variants"][name][field]
+        with closing(duckdb.connect(str(db))) as con:
+            for mid in ("lm", "fb"):
+                save_state(con, mid, purpose="study")
+        study = {**cfg, "purpose": "study", "baseline_features": ["news_count"],
+                 "lambda_grid": [.01, .1, 1., 10., 100.], "panel_decision_revision": "fixture-panel"}
+        assert entrenar_ridge(db, "lm", context("study"), config=study)["status"] == "complete"
+        def blocked(label, **changes):
+            try:
+                entrenar_ridge(db, "lm", context(label), config={**study, **changes})
+            except StageError as error:
+                assert error.code == "E_CONFIG_PENDING" and "D11" in str(error), str(error)
+            else:
+                raise AssertionError(f"D11 aceptó {label}")
+        blocked("objetivo largo", target="r_20")
+        blocked("corte entrenamiento", train_end="2015-12-30")
+        blocked("corte validación", validation_end="2017-12-28")
+        blocked("referencia sin news_count", baseline_features=[])
+        blocked("referencia sin intercepto", fit_intercept=False)
+        blocked("escalado desactivado", scale=False)
+        blocked("reajuste desactivado", refit=False)
+        blocked("revisión de panel ajena", panel_decision_revision="otro-panel")
+        for field, value in (("start", "2009-12-31"), ("end", "2020-01-02")):
+            with closing(duckdb.connect(str(db))) as con:
+                for mid in ("lm", "fb"):
+                    save_state(con, mid, purpose="study", **{field: value})
+            blocked(f"periodo {field}")
+        with closing(duckdb.connect(str(db))) as con:
+            save_state(con, "lm", purpose="study")
+            save_state(con, "fb", purpose="study", measurement_id="lm")
+        blocked("medición ajena")
+        with closing(duckdb.connect(str(db))) as con:
+            con.execute("INSERT INTO panel VALUES ('p','a','2020-01-02','fb','2020-01-02',NULL,0.1,NULL,NULL)")
+            save_state(con, "fb", purpose="study")
+        blocked("fila fuera de periodo")
         with closing(duckdb.connect(str(db))) as con:
             con.execute("UPDATE sessions SET close_at=open_at")
             try:
@@ -5449,6 +5762,34 @@ def _identidad_poblacion(connection) -> str:
     return digest.hexdigest()
 
 
+@contextmanager
+def _informe_cambio_cientifico(name: str, result: dict, ctx: ExecutionContext):
+    """Prepara el informe y solo lo publica después del commit del llamador."""
+    ctx.output_dir.mkdir(parents=True, exist_ok=True)
+    output = ctx.output_dir / name
+    pending = output.with_name(f".{output.name}.pending")
+    check_cancelled(ctx)
+    report = {**result, "run_id": ctx.run_id, "code_sha256": _hash_archivo(Path(__file__))}
+    with pending.open("xb"):
+        pass
+    try:
+        if output.exists():
+            raise FileExistsError(output)
+        digest = write_json(pending, report)
+        saved = {**report, "report_path": str(output), "report_sha256": digest}
+        yield saved
+    except BaseException:
+        pending.unlink(missing_ok=True)
+        raise
+    try:
+        if output.exists():
+            raise FileExistsError(output)
+        pending.replace(output)
+    except OSError as error:
+        saved["report_path"] = str(pending)
+        saved["report_warning"] = f"El cambio se confirmó en DuckDB. El informe quedó en la ruta provisional: {error}"
+
+
 def _guardar_evaluacion(db_path: Path, name: str, result: dict, ctx: ExecutionContext, *, expected_stamp=None) -> dict:
     ctx.output_dir.mkdir(parents=True, exist_ok=True)
     output = ctx.output_dir / name
@@ -5482,12 +5823,8 @@ def evaluar_mediciones(db_path: Path, measurement_ids, ctx: ExecutionContext) ->
             if not measurement:
                 raise ValueError("Medición inexistente: " + mid)
             rules = json.loads(measurement[3] or "{}")
-            total, invalid, orphan, truncated = con.execute("""
-                SELECT count(*), count(*) FILTER (WHERE label NOT IN ('positive','negative','neutral') OR
-                    p_positive IS NULL OR p_negative IS NULL OR p_neutral IS NULL OR
-                    NOT isfinite(p_positive) OR NOT isfinite(p_negative) OR NOT isfinite(p_neutral) OR
-                    p_positive NOT BETWEEN 0 AND 1 OR p_negative NOT BETWEEN 0 AND 1 OR
-                    p_neutral NOT BETWEEN 0 AND 1 OR abs(p_positive+p_negative+p_neutral-1)>.00001 OR token_count<=0),
+            total, invalid, orphan, truncated = con.execute(f"""
+                SELECT count(*), count(*) FILTER (WHERE ({_SQL_PUNTUACION_INVALIDA}) OR (token_count > 0) IS NOT TRUE),
                     count(*) FILTER (WHERE news_id NOT IN (SELECT news_id FROM news)),
                     count(*) FILTER (WHERE truncated)
                 FROM sentiment_titles WHERE measurement_id=?""", [mid]).fetchone()
@@ -5495,28 +5832,12 @@ def evaluar_mediciones(db_path: Path, measurement_ids, ctx: ExecutionContext) ->
                 WHERE t.measurement_id=? AND trim(coalesce(n.title_clean,n.title_original,''))<>''""", [mid]).fetchone()[0]
             labels = dict(con.execute("SELECT label,count(*) FROM sentiment_titles WHERE measurement_id=? GROUP BY label", [mid]).fetchall())
             language = dict(con.execute("SELECT language_signal,count(*) FROM sentiment_titles WHERE measurement_id=? GROUP BY 1", [mid]).fetchall())
-            projection_errors = con.execute("""SELECT count(*) FROM sentiment s
-                LEFT JOIN sentiment_titles t ON s.news_id=t.news_id AND s.measurement_id=t.measurement_id
-                WHERE s.measurement_id=? AND s.status IN ('ok','scored') AND
-                (t.news_id IS NULL OR s.label IS DISTINCT FROM t.label OR
-                 s.p_positive IS DISTINCT FROM t.p_positive OR s.p_negative IS DISTINCT FROM t.p_negative OR
-                 s.p_neutral IS DISTINCT FROM t.p_neutral OR s.token_count IS DISTINCT FROM t.token_count OR
-                 s.truncated IS DISTINCT FROM t.truncated OR NOT EXISTS
-                 (SELECT 1 FROM assignments a WHERE a.news_id=s.news_id AND a.company_id=s.company_id AND a.validity_status='accepted'))""", [mid]).fetchone()[0]
-            missing_projection = con.execute("""SELECT count(*) FROM sentiment_titles t JOIN assignments a USING(news_id)
-                WHERE t.measurement_id=? AND a.validity_status='accepted' AND NOT EXISTS
-                (SELECT 1 FROM sentiment s WHERE s.news_id=a.news_id AND s.company_id=a.company_id AND s.measurement_id=t.measurement_id AND s.status IN ('ok','scored'))""", [mid]).fetchone()[0]
-            if measurement[0] == "loughran_mcdonald":
-                projection_errors += con.execute("""SELECT count(*) FROM sentiment WHERE measurement_id=? AND status IN ('ok','scored') AND
-                    (positive_count IS NULL OR negative_count IS NULL OR token_count IS NULL OR token_count<=0 OR
-                     positive_count<0 OR negative_count<0 OR positive_count+negative_count>token_count OR
-                     abs(p_positive-positive_count::DOUBLE/token_count)>1e-12 OR
-                     abs(p_negative-negative_count::DOUBLE/token_count)>1e-12)""", [mid]).fetchone()[0]
+            projection_errors = _errores_proyeccion(con, mid, measurement[0])
             results.append({"measurement_id": mid, "system": measurement[0], "model_revision": measurement[1],
                             "tokenizer_revision": measurement[2], "rules": rules, "code_sha256": measurement[4],
                             "scale": "lexical_frequency" if measurement[0] == "loughran_mcdonald" else "class_probability",
                             "scored_titles": total, "unscored_eligible_titles": coverage["news_eligible"] - eligible_scored,
-                            "invalid_rows": invalid + orphan, "projection_errors": projection_errors + missing_projection,
+                            "invalid_rows": invalid + orphan, "projection_errors": projection_errors,
                             "labels": labels, "language_signals": language, "truncated_titles": truncated})
         for i, left in enumerate(ids):
             for right in ids[i + 1:]:
@@ -6453,6 +6774,7 @@ def _verificar_importacion_sesiones():
 
         valid = "news_id,entry_session\n" + "".join(f"n{i},2020-05-05\n" for i in range(1001))
         for invalid in (valid + "n1001,INVALID\n", "missing,2020-05-05\n",
+                        "news_id,entry_session\nn1001,2020-05-05\n",
                         "news_id,entry_session,company_id\nn0,2020-05-05,wrong\n",
                         "news_id,entry_session\nghost,2020-05-05\n",
                         "news_id,entry_session,availability_utc\nn0,2020-05-05,2020-05-04T12:00:00+00:00\n",
@@ -6492,6 +6814,7 @@ def _verificar_importacion_sesiones():
 
 def _verificar_importacion_cobertura():
     import duckdb
+    import sys
     from unittest.mock import patch
     with TemporaryDirectory(prefix="tfm-coverage-import-") as temporary:
         root = Path(temporary)
@@ -6506,7 +6829,26 @@ def _verificar_importacion_cobertura():
         assert first["evidence_csv_sha256"] == _hash_archivo(source)
         with closing(duckdb.connect(str(db), read_only=True)) as con:
             prior = con.execute("SELECT * FROM coverage_evidence ORDER BY ALL").fetchall()
+        header = "company_id,session,status,source_ref\n"
+        source.write_text(header, encoding="utf-8")
+        try:
+            importar_cobertura(db, source, "fixture", context("empty"))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Una cabecera sola sustituyó la cobertura")
         source.write_text("company_id,session,status,source_ref\nc,2020-01-02,gap,replacement-fixture-B\n", encoding="utf-8")
+        report = Path(first["report_path"])
+        previous_report = report.read_bytes()
+        try:
+            importar_cobertura(db, source, "fixture", context("first"))
+        except FileExistsError:
+            pass
+        else:
+            raise AssertionError("Se sobrescribió el informe de cobertura anterior")
+        with closing(duckdb.connect(str(db), read_only=True)) as con:
+            assert con.execute("SELECT * FROM coverage_evidence ORDER BY ALL").fetchall() == prior
+        assert report.read_bytes() == previous_report
         checks = 0
         original_check = check_cancelled
         def change_before_commit(ctx):
@@ -6526,6 +6868,38 @@ def _verificar_importacion_cobertura():
         assert not (root / "changed" / "cobertura_importada.json").exists()
         with closing(duckdb.connect(str(db), read_only=True)) as con:
             assert con.execute("SELECT * FROM coverage_evidence ORDER BY ALL").fetchall() == prior
+        abort_before_commit = """import os, sys, duckdb
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import backend as b
+con = duckdb.connect(sys.argv[2])
+con.execute("BEGIN TRANSACTION")
+con.execute("DELETE FROM coverage_evidence")
+ctx = b.ExecutionContext("aborted", Path(sys.argv[3]), b.Event(), lambda _: None)
+with b._informe_cambio_cientifico("cobertura_importada.json", {"status": "complete"}, ctx):
+    os._exit(0)
+"""
+        aborted = root / "aborted"
+        subprocess.run([sys.executable, "-B", "-c", abort_before_commit, str(Path(__file__).parent),
+                        str(db), str(aborted)], check=True, timeout=30)
+        assert not (aborted / "cobertura_importada.json").exists(), "Se publicó un informe antes de confirmar DuckDB"
+        assert (aborted / ".cobertura_importada.json.pending").is_file()
+        with closing(duckdb.connect(str(db))) as con:
+            assert con.execute("SELECT * FROM coverage_evidence ORDER BY ALL").fetchall() == prior
+        fallback = context("publish-failed")
+        replace_file = Path.replace
+
+        def fail_final_rename(path, destination):
+            if Path(destination).name == "cobertura_importada.json":
+                raise PermissionError("fallo simulado al publicar el informe")
+            return replace_file(path, destination)
+
+        with patch.object(Path, "replace", fail_final_rename):
+            report = importar_cobertura(db, source, "fixture", fallback)
+        assert report["status"] == "complete" and report["report_warning"]
+        assert Path(report["report_path"]).is_file()
+        with closing(duckdb.connect(str(db), read_only=True)) as con:
+            assert con.execute("SELECT status FROM coverage_evidence").fetchone() == ("unknown",)
     return 0
 
 
@@ -6697,6 +7071,7 @@ def _verificar_extremos_precio_t147():
     """Cada retorno usa solo sus extremos, conservando la política de ajuste."""
     import duckdb
     import math
+    from unittest.mock import Mock, patch
     with TemporaryDirectory(prefix="tfm-price-endpoints-") as temporary:
         root = Path(temporary)
         db = root / "synthetic.duckdb"
@@ -6734,6 +7109,62 @@ def _verificar_extremos_precio_t147():
             assert all((got is None if want is None else got is not None and math.isclose(got, want))
                        for got, want in zip(actual, expected)), (name, actual, expected)
             assert result["without_entry_price"] == missing, (name, result["without_entry_price"], missing)
+        with closing(duckdb.connect(str(db), read_only=True)) as con:
+            original_prices = con.execute("SELECT * FROM prices ORDER BY ALL").fetchall()
+            original_panel = con.execute("SELECT * FROM panel ORDER BY ALL").fetchall()
+        source.write_text("instrument_id,session,open,close\nc,2020-01-02,100\n", encoding="utf-8")
+        try:
+            importar_precios(db, source, context("truncated-import"), price_revision="synthetic")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Una fila de cotizaciones truncada sustituyó la revisión")
+        with closing(duckdb.connect(str(db), read_only=True)) as con:
+            assert con.execute("SELECT * FROM prices ORDER BY ALL").fetchall() == original_prices
+
+        cancelled = context("cancelled-panel")
+        save = write_json
+
+        def cancel_after_report(path, result):
+            digest = save(path, result)
+            cancelled.cancel_event.set()
+            return digest
+
+        with patch(f"{__name__}.write_json", side_effect=cancel_after_report):
+            try:
+                construir_panel(db, "fb", cancelled, config={**config, "decision_revision": "cancelled"})
+            except StageError as error:
+                assert error.code == "E_CANCELLED"
+            else:
+                raise AssertionError("El panel confirmó un cambio tras cancelar al preparar el informe")
+        with closing(duckdb.connect(str(db), read_only=True)) as con:
+            assert con.execute("SELECT * FROM panel ORDER BY ALL").fetchall() == original_panel
+        assert not (cancelled.output_dir / "panel_manifest.json").exists()
+
+        # Otra conexión modifica el precio después de la lectura, antes de la huella.
+        real_connect = duckdb.connect
+        with closing(real_connect(str(db))) as reader, closing(real_connect(str(db))) as writer:
+            wrapped = Mock(wraps=reader)
+            wrapped.close = reader.close
+
+            def read_then_update(query, *parameters):
+                cursor = reader.execute(query, *parameters)
+                if query.startswith("SELECT instrument_id,session,open,close,adjustment_policy"):
+                    rows = cursor.fetchall()
+                    writer.execute("UPDATE prices SET close=120 WHERE instrument_id='c' AND session='2020-01-02'")
+                    return Mock(fetchall=lambda: rows)
+                return cursor
+
+            wrapped.execute.side_effect = read_then_update
+            with patch("duckdb.connect", return_value=wrapped):
+                construir_panel(db, "fb", context("concurrent-price"), config=config)
+            assert math.isclose(writer.execute("SELECT r_1 FROM panel").fetchone()[0], .02)
+            try:
+                _estado_panel(writer, "fb")
+            except StageError as error:
+                assert error.code == "E_REVISION_STALE"
+            else:
+                raise AssertionError("El panel identificó como insumo un precio que no utilizó")
     return 0
 
 
@@ -6741,6 +7172,7 @@ def _verificar_covarianza_t163():
     """Tolerancia relativa, efectos fijos absorbidos y sensibilidad HAC (T163)."""
     import math
     import numpy as np
+    import sys
     from datetime import date, timedelta
 
     # El contrato relativo detecta la indefinición incluso a escala 1e-12.
@@ -6777,9 +7209,11 @@ def _verificar_covarianza_t163():
             con.execute(BASE_DDL)
             con.execute("CREATE TABLE scientific_panels (measurement_id VARCHAR,config_json JSON,data_sha256 VARCHAR)")
             con.execute("INSERT INTO measurements VALUES ('lm','loughran_mcdonald','fixture','fixture','{}','fixture')")
+            sessions = [day for day, _, _ in _calendario_xnys(date(2020, 1, 1), date(2020, 3, 1))[0]][:25]
+            observed = sessions[:10] + sessions[11:]
             for firm in ("a", "b"):
                 for i in range(24):
-                    day = date(2020, 1, 1) + timedelta(days=i)
+                    day = observed[i]
                     pos, neg = ((i % 5) + (1 if firm == "a" else 0)) / 20, (i % 7) / 25
                     value = .01 + .2 * pos - .3 * neg + .002 * ((i % 3) - 1)
                     con.execute("INSERT INTO aggregates VALUES ('a',?,?,'lm',?,?,0.,?,'complete','eligible')",
@@ -6787,7 +7221,7 @@ def _verificar_covarianza_t163():
                     con.execute("INSERT INTO panel VALUES ('a',?,?,'lm',?,?,?,?,?)",
                                 [firm, day, day, day + timedelta(days=19), value, value * 1.2, None])
             state = {"purpose": "synthetic", "decision_revision": "D08-t163",
-                     "coverage_policy": "require_complete", "start": "2020-01-01", "end": "2020-01-24"}
+                     "coverage_policy": "require_complete", "start": str(sessions[0]), "end": str(sessions[-1])}
             state["input_sha256"] = _huella_insumos_panel(con, "lm", state)
             con.execute("INSERT INTO scientific_panels VALUES ('lm',?,?)", [json.dumps(state), _huella_panel(con, "lm")])
         base_cfg = {"confirmed": True, "decision_revision": "D10-t163", "purpose": "synthetic", "estimator": "ols",
@@ -6813,7 +7247,72 @@ def _verificar_covarianza_t163():
                                      config={**base_cfg, "covariance": "cluster_firm_hac", "targets": ["r_1", "r_20"]})
         assert dual["results"]["r_1"]["hac_lags"] == 3
         assert dual["results"]["r_20"]["hac_lags"] == 20
+        assert hac_entry["hac_time_index"] == {"unit": "observed_date", "periods": 24, "observed_periods": 24}
+        rng = np.random.default_rng(0)
+        with closing(duckdb.connect(str(db))) as con:
+            con.executemany("UPDATE panel SET r_1=? WHERE company_id=? AND entry_session=?",
+                            [(float(rng.normal()), firm, day) for firm in ("a", "b") for day in observed])
+            con.execute("UPDATE scientific_panels SET data_sha256=? WHERE measurement_id='lm'", [_huella_panel(con, "lm")])
+        observed_fit = analizar_asociaciones(db, "lm", ctx("observed"), config={**base_cfg, "covariance": "cluster_firm_hac"})
+        with closing(duckdb.connect(str(db))) as con:
+            con.executemany("INSERT INTO sessions VALUES ('XNYS',?,NULL,NULL,'fixture')", [(day,) for day in sessions])
+            state["calendar_id"] = "XNYS"
+            state["input_sha256"] = _huella_insumos_panel(con, "lm", state)
+            con.execute("UPDATE scientific_panels SET config_json=? WHERE measurement_id='lm'", [json.dumps(state)])
+        calendar_fit = analizar_asociaciones(db, "lm", ctx("xnys"), config={**base_cfg,
+            "covariance": "cluster_firm_hac", "reference_distribution": "t_clusters"})
+        assert calendar_fit["results"]["r_1"]["hac_time_index"] == {"unit": "XNYS_session", "periods": 25, "observed_periods": 24}
+        assert not np.allclose(calendar_fit["results"]["r_1"]["covariance"], observed_fit["results"]["r_1"]["covariance"])
+        assert "t de Student" in calendar_fit["limitations"][0]
+        decision = root / "d10.json"
+        write_json(decision, base_cfg)
+        output = root / "blocked"
+        run = subprocess.run([sys.executable, __file__, "asociaciones", str(db), "lm", "--config", str(decision),
+                              "--salida", str(output)], capture_output=True)
+        assert run.returncode == 2 and b"E_MATRIX_SINGULAR" in run.stderr, run.stderr
+        report = json.loads((output / "analisis_asociaciones.json").read_bytes())
+        entry = report["results"]["r_1"]
+        assert report["status"] == entry["contrast"]["status"] == "blocked"
+        assert report["measurement_id"] == "lm" and report["config"]["decision_revision"] == "D10-t163"
+        assert entry["contrast"].get("p") is None and "p_adjusted" not in entry["contrast"] and "reject" not in entry["contrast"]
+        diagnostic = entry["psd_diagnostics"]
+        covariance = np.asarray(entry["covariance_original"])
+        assert np.allclose(diagnostic["eigenvalues"], np.linalg.eigvalsh(covariance))
+        assert diagnostic["negative_eigenvalues"] > 0 and diagnostic["min_eigenvalue"] < -diagnostic["tolerance"]
+        assert math.isclose(diagnostic["contrast_variance_original"], .01**2 * covariance[:2, :2].sum())
+        assert entry["covariance_effective"] is None and diagnostic["contrast_variance_effective"] is None
+        write_json(decision, {**base_cfg, "covariance_adjustment": "clip_eigenvalues_to_zero", "delta_positive": 1e200})
+        overflow_output = root / "overflow"
+        overflow_run = subprocess.run([sys.executable, __file__, "asociaciones", str(db), "lm", "--config", str(decision),
+                                       "--salida", str(overflow_output)], capture_output=True)
+        assert overflow_run.returncode == 2 and b"E_MATRIX_SINGULAR" in overflow_run.stderr, overflow_run.stderr
+        overflow_entry = json.loads((overflow_output / "analisis_asociaciones.json").read_bytes())["results"]["r_1"]
+        assert overflow_entry["contrast"]["variance"] is None and overflow_entry["contrast"]["p"] is None
+        assert overflow_entry["psd_diagnostics"]["contrast_variance_original"] is None
+        matrix_path = Path(report["matrix_ref"]["path"])
+        assert _hash_archivo(matrix_path) == report["matrix_ref"]["sha256"]
+        snapshot = json.loads(matrix_path.read_bytes())["r_1"]
+        assert diagnostic["design_sha256"] == sha256(json_bytes({key: snapshot[key] for key in ("keys", "X", "y")}))
     return 0
+
+
+def _verificar_orden_hac_t167():
+    import numpy as np
+    # Una fecha intermedia falta en la primera empresa y otra falta en todo el panel.
+    days = ["2020-01-02", "2020-01-03", "2020-01-06", "2020-01-07", "2020-01-08"]
+    keys = [(firm, days[i]) for firm, observed in (("a", (0, 3, 4)), ("b", (0, 1, 3, 4))) for i in observed]
+    x = np.column_stack([np.ones(7), [0., 2., 1., 3., 1., 4., 2.]])
+    y = np.array([1., 4., 2., 5., 2., 4., 3.])
+    scores = np.linalg.pinv(x).T * (y - x @ np.linalg.lstsq(x, y, rcond=None)[0])[:, None]
+    for calendar in (None, days):
+        periods = calendar or sorted({day for _, day in keys})
+        index = np.array([periods.index(day) for _, day in keys])
+        kernel = np.maximum(1 - np.abs(index[:, None] - index[None, :]) / 3, 0)
+        expected = scores.T @ kernel @ scores * 2 * (7 - 1) / (7 - 2)
+        for order in (np.arange(7), np.arange(6, -1, -1), np.argsort(index)):
+            fit = _estimar_ols(x[order], y[order], "cluster_firm_hac", [keys[i] for i in order],
+                               hac_lags=2, hac_sessions=calendar)
+            np.testing.assert_allclose(fit["covariance"], expected, rtol=1e-12, atol=1e-14)
 
 
 def _verificar_metodo_t165():
@@ -6856,6 +7355,7 @@ def verificar_sistema(suite: str) -> int:
     if suite == "ciencia":
         import math
         import numpy as np
+        _verificar_orden_hac_t167()
         _verificar_covarianza_t163()
         _verificar_metodo_t165()
         a = contraste_lineal([.2, -.3], [[.04, 0], [0, .09]], [1, 1])

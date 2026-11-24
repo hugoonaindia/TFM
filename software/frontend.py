@@ -1367,7 +1367,7 @@ class TfmWindow(ctk.CTk):
         return None
 
     def export_sentiment(self):
-        source = self.existing_file("Base con resultados FinBERT", initial_db_dir(), [("DuckDB", "*.duckdb")])
+        source = self.existing_file("Base con resultados de sentimiento para exportar", initial_db_dir(), [("DuckDB", "*.duckdb")])
         if source is None:
             return
         mid = self.choose_measurement(source)
@@ -1382,7 +1382,7 @@ class TfmWindow(ctk.CTk):
                            f"{result['rows']:,} resultados guardados en {result['path']}", parent=self))
 
     def open_sentiment(self):
-        path = self.existing_file("Abrir resultados FinBERT", initial_db_dir(), [("DuckDB", "*.duckdb")])
+        path = self.existing_file("Abrir resultados de sentimiento", initial_db_dir(), [("DuckDB", "*.duckdb")])
         if path is None:
             return
         mid = self.choose_measurement(path)
@@ -1609,6 +1609,11 @@ def verificar_interfaz():
             assert import_prices.call_args.kwargs["price_revision"] == "yahoo-T154"
         scientific.finished = None
         scientific.show_sentiment = lambda result: None
+        for action in (TfmWindow.open_sentiment, TfmWindow.export_sentiment):
+            with patch.object(scientific, "existing_file", return_value=None) as choose_database:
+                action(scientific)
+                title = choose_database.call_args.args[0]
+                assert "sentimiento" in title.lower() and "FinBERT" not in title
         pinned_revision = "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
         with (patch.object(messagebox, "askyesnocancel", return_value=False),
               patch.object(simpledialog, "askstring", return_value=pinned_revision) as revision_dialog,
