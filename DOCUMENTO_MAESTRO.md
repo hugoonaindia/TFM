@@ -2,7 +2,9 @@
 
 Fecha de apertura: 9 de noviembre de 2026. Registro asociado: `DIARIO_IA.md`.
 
-### Estado vigente (T168–T175, 26 de noviembre de 2026)
+### Estado vigente (T168–T176, 26 de noviembre de 2026)
+
+T176 preespecificó el criterio de cierre: resolver cada pendiente por orden de rango como elegible o descarte documentado, conservando 50 empresas y la política `archived_passages_v1`. Se añadió la guía de expedientes y el prevalidador `verificar-expedientes`, que no sustituye al cierre con cobertura XNYS. También se dejaron en verde las comprobaciones locales disponibles: 13 suites y matriz 49/58 con 9 parciales. La población definitiva sigue bloqueada y sin análisis. Véanse 15.26.45–46.
 
 T175 implementa controles de originales históricos y corrige protección tras traslado, cobertura SPY y muestra común D10. El cierre documental real sigue bloqueado y su investigación/integración está incompleta; los originales y avances están guardados. No hay análisis definitivo. Véase 15.26.44.
 
@@ -1693,6 +1695,22 @@ En la continuación se corrigió la protección de inmutabilidad tras traslado: 
 Comprobaciones ejecutadas: regresiones de fichas propias, citas inventadas, periodos actuales insuficientes, página PDF incorrecta y originales alterados; suite población, comparación LM/FinBERT en memoria (11 claves comunes frente al caso anterior 11/12), bloqueo de SPY 1/20 y protección de una revisión trasladada. Suite ciencia superada tras el cambio D10; integración y callbacks superados durante T175 antes de las correcciones posteriores de traslado/SPY/D10. La revisión independiente final, la validación global final y la integración documental completa siguen pendientes. Sin cambios de datos reales, commit ni push.
 
 Nota posterior del 26 de noviembre, T175. La revisión independiente de las correcciones confirmó las reproducciones de traslado y muestra común; detectó una discrepancia menor entre cierre y lector con SHA256 en mayúsculas. Se corrigió la comparación y la referencia devuelta, y la suite población pasó con una nueva regresión de cierre/lectura en ese caso. Publicación y e2e pasaron tras las correcciones principales; los expedientes históricos siguen en integración. Los agentes de investigación pudieron reanudarse al estar nuevamente disponibles, sin tratar como completas sus entregas interrumpidas.
+
+#### 15.26.45 Criterio de cierre preespecificado y prevalidador (T176)
+
+26 de noviembre de 2026. El usuario aceptó la opción A: mantener la regla vigente sin rebajar la evidencia. Cada candidata pendiente se resuelve por orden de clasificación como elegible —identidad, instrumento, domicilio y continuidad acreditados con originales y pasajes— o como descarte documentado —identidad y causa—. No se omiten pendientes, no se reduce el número de 50 empresas y no se aceptan fichas propias ni fotografías actuales como prueba del periodo. La regla queda fijada antes de examinar asociaciones bursátiles; la decisión de incluir o excluir no puede apoyarse en resultados del análisis.
+
+Se creó `GUIA_EXPEDIENTES_T176.md` con el esquema exacto del JSON de expedientes, plantillas de inclusión y descarte, reglas de lectura, códigos de error y tabla de seguimiento. Se añadió además el subcomando `verificar-expedientes` en `software/backend.py`, que reutiliza `_validar_expediente_historico` y comprueba expedientes, originales, huellas, evidencia de identidad, domicilio, clase de instrumento, ticker histórico y continuidad sin abrir DuckDB ni consultar precios. Su informe distingue `ready_to_include`, `ready_to_exclude` y `pending` por candidata, con los motivos exactos de cada caso. No comprueba cobertura XNYS, suficiencia de 50 empresas, SPY ni compatibilidad de paneles: esos controles continúan en `cerrar-poblacion`.
+
+Comprobaciones: desarrollo con TDD; suite `poblacion` en verde, incluidas regresiones de pasaje inventado, SHA256 en mayúsculas, ausencia de evidencia de identidad, domicilio vacío y expediente no objeto; smoke real de la CLI con un expediente sintético; `py_compile` de los dos archivos y `ruff check --select E9,F63,F7,F82` sin hallazgos. Las once suites ejecutables con `duckdb` siguen en verde. `medicion` no pudo ejecutarse en la primera pasada por falta de `transformers` y `publicacion` reproducía en macOS una divergencia de rutas `/var/folders` frente a `/private/var/folders` en el propio verificador; ambos puntos se trataron en 15.26.46. No se han resuelto las 53 pendientes reales ni se ha ejecutado el estudio; T173 sigue como antecedente no reacreditado. Sin commit ni push.
+
+#### 15.26.46 Verificación local completa de las comprobaciones disponibles (T176)
+
+26 de noviembre de 2026. Se corrigió el verificador de `publicacion`: `TemporaryDirectory` se resuelve ahora a `Path(temporary).resolve()` antes de comparar rutas, porque en macOS `/var/folders` es un enlace a `/private/var/folders` y el parche que simula la cancelación entre `move` y `commit` no disparaba. El cambio afecta solo a la prueba; `publicar_revision_cientifica` no se modificó. La suite pasó.
+
+Para `medicion` se instaló `transformers==4.57.6` únicamente en el entorno aislado temporal, sin cambiar los metadatos PEP 723 ni instalar dependencias en el proyecto. La importación arrastraba TensorFlow del sistema, compilado contra NumPy 1.x, por lo que la suite se ejecutó con `USE_TF=0 TRANSFORMERS_NO_TF=1`; el modelo diminuto es local y con semilla 42, sin descarga ni pretensión de calidad predictiva. La suite pasó.
+
+Resultado final en esta copia: trece suites en verde —`contratos`, `fuente`, `auditoria`, `tratamientos`, `duckdb`, `limpieza`, `medicion`, `ciencia`, `ridge`, `publicacion`, `e2e`, `integracion` y `poblacion`—. La ejecución fresca de `aceptacion` generó la matriz `output/runs/a7dc6ace…/aceptacion_V01_V58.json` con 49 `passed`, 9 `partial` y 0 `not_verified`; el código de salida 2 es el comportamiento previsto mientras queden parciales. Los nueve parciales son limitaciones ya documentadas de verificación visual/manual, trazabilidad completa de procedencias, idempotencia entre identificadores de ejecución distintos y normalización de fecha sin hora desde el origen. `py_compile` y `ruff check --select E9,F63,F7,F82` siguen sin hallazgos. No existen expedientes reales en esta copia, por lo que la población y el análisis científico siguen pendientes. Sin commit ni push.
 
 ## Biblioteca local de artículos
 

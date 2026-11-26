@@ -1,23 +1,33 @@
 {
   "metadatos": {
     "nombre": "Especificaciones técnicas del TFM",
-    "version_documento": "0.1.139",
+    "version_documento": "0.1.141",
     "fecha_actualizacion": "2026-11-26",
     "idioma": "es",
-    "registro_intervencion": "T175",
+    "registro_intervencion": "T176",
     "fuente_principal": "DOCUMENTO_MAESTRO.md",
     "seccion_principal": "15",
-    "estado": "acreditacion_historica_en_curso_cierre_parcial_bloqueado",
+    "estado": "criterio_cierre_A_prefijado_prevalidador_implementado_cierre_pendiente",
     "naturaleza": "Documento de especificación; no es configuración ejecutable ni JSON Schema.",
     "convencion_null": "Valor desconocido o pendiente, nunca aprobación implícita.",
     "mantenimiento": "Actualizar este archivo y el maestro en la misma intervención cuando cambien las especificaciones. Ante discrepancias, revisar el maestro, fuente principal, y registrar la corrección en el diario.",
     "integridad_seccion_15": {
       "algoritmo": "SHA256",
       "normalizacion": "UTF-8; saltos LF; sin espacios iniciales ni finales en la sección completa",
-      "valor": "80bfc7f386f7c639e464867bd034efe55970d00356217b8472423b8788b128ee"
+      "valor": "a49319c0e0f82a45daefdcfb4c1aa5535887c8657916f822578576f6445e2aa3"
     },
     "nota_integridad": "La huella corresponde exclusivamente a la sección 15, no al documento maestro completo.",
     "historial_versiones": [
+      {
+        "version": "0.1.141",
+        "intervencion": "T176",
+        "descripcion": "Verificación local completa: corrección del verificador publicacion en macOS y ejecucion de medicion con transformers en entorno aislado. Trece suites verdes y matriz 49/58 con nueve parciales; población y análisis pendientes."
+      },
+      {
+        "version": "0.1.140",
+        "intervencion": "T176",
+        "descripcion": "Criterio de cierre A preespecificado por el usuario: resolver cada pendiente por rango como elegible o descarte documentado, sin omisiones ni reducción de 50. Guía de expedientes y prevalidador verificar-expedientes con regresiones; población definitiva y análisis pendientes."
+      },
       {
         "version": "0.1.139",
         "intervencion": "T175",

@@ -4114,7 +4114,9 @@ def _verificar_publicacion_cientifica():
     from unittest import TestCase
     from unittest.mock import patch
     with TemporaryDirectory(prefix="tfm-scientific-publication-") as temporary:
-        root = Path(temporary)
+        # En macOS /var/folders es un enlace a /private/var/folders; el parche
+        # de cancelación compara rutas, así que hay que resolver antes de usarlo.
+        root = Path(temporary).resolve()
         context = lambda name: ExecutionContext(name, root / name, Event(), lambda _: None)
         flow = _flujo_tratamientos_sintetico(root)
         initial = cargar_datos_validados(flow["manifest"], flow["normalizacion"], context("initial"), work_root=root)
@@ -4678,6 +4680,142 @@ def leer_poblacion_definitiva(path: Path) -> dict:
     for original, (stamp, _) in original_stamps.items():
         check_unchanged(original, stamp)
     return frozen
+
+
+def verificar_expedientes(evidence_path: Path, salida: Path, ranking: Path | None = None,
+                          ctx: ExecutionContext | None = None) -> dict:
+    """Precomprueba expedientes y originales sin abrir DuckDB ni consultar precios.
+
+    No sustituye a ``cerrar_poblacion_estudio``: solo determina qué candidatas
+    tienen la documentación lista, cuáles están listas para descarte y cuáles
+    siguen pendientes. La cobertura XNYS y la compatibilidad de paneles se
+    comprueban en el cierre definitivo.
+    """
+    evidence_path = evidence_path.resolve(strict=True)
+    salida = salida.resolve()
+    evidence = leer_config_cientifica(evidence_path).get("companies")
+    if not isinstance(evidence, dict) or not evidence:
+        raise ValueError("El fichero de expedientes debe contener un objeto companies no vacío.")
+
+    ranked_ids = symbols = None
+    if ranking is not None:
+        ranking = ranking.resolve(strict=True)
+        manifest = leer_config_cientifica(ranking)
+        if (manifest.get("start"), manifest.get("end")) != STUDY_PERIOD or manifest.get("mapping_revision") != "mapping_v1":
+            raise ValueError("La clasificación no corresponde al periodo y mapeo del estudio.")
+        rank_csv = ranking.parent / "noticias_por_empresa.csv"
+        pair_csv = ranking.parent / "noticias_por_empresa_e_instrumento.csv"
+        for path in (rank_csv, pair_csv):
+            if _hash_archivo(path) != manifest["rankings"][path.name]:
+                raise ValueError(f"Huella incorrecta en la clasificación: {path.name}.")
+        with rank_csv.open(encoding="utf-8-sig", newline="") as stream:
+            ranked_ids = [row["empresa"] for row in csv.DictReader(stream, strict=True)]
+        if not ranked_ids or len(set(ranked_ids)) != len(ranked_ids):
+            raise ValueError("Identificadores duplicados o ausentes en la clasificación.")
+        symbols = {}
+        with pair_csv.open(encoding="utf-8-sig", newline="") as stream:
+            for row in csv.DictReader(stream, strict=True):
+                symbols.setdefault(row["empresa"], set()).add(row["ticker_historico_propuesto"])
+        if set(symbols) != set(ranked_ids):
+            raise ValueError("La clasificación por instrumento no concuerda con las empresas.")
+
+    def archived(item):
+        if (not isinstance(item, dict) or not isinstance(item.get("path"), str)
+                or not re.fullmatch(r"[a-fA-F0-9]{64}", str(item.get("sha256", "")))):
+            raise ValueError("Se requiere una ruta de evidencia y su SHA-256.")
+        path = (evidence_path.parent / item["path"]).resolve(strict=True)
+        digest = _hash_archivo(path)
+        if digest != str(item["sha256"]).lower():
+            raise ValueError(f"Huella incorrecta en el original: {path.name}.")
+        return {**item, "path": str(path), "sha256": digest}
+
+    def check_refs(key, *, required=False):
+        refs = dossier.get(key)
+        if refs is None:
+            return not required
+        if not isinstance(refs, list) or not refs:
+            return False
+        try:
+            for ref in refs:
+                archived(ref)
+        except (OSError, ValueError):
+            return False
+        return True
+
+    candidates, counts = {}, {"ready_to_include": 0, "ready_to_exclude": 0, "pending": 0}
+    texts = {}
+    for company, dossier in evidence.items():
+        if ranked_ids is not None and company not in ranked_ids:
+            raise ValueError(f"Identificador fuera de la clasificación: {company}.")
+        missing, errors = [], []
+        if not isinstance(dossier, dict):
+            candidates[company] = {"status": "pending", "missing": ["dossier_invalid"],
+                                   "historical_validation": None, "errors": []}
+            counts["pending"] += 1
+            continue
+        identity = dossier.get("identity_status", "pending")
+        if identity not in ("verified", "rejected", "pending"):
+            missing.append("identity_status_invalid")
+            identity = "pending"
+        try:
+            historical = _validar_expediente_historico(dossier, archived, text_cache=texts)
+        except (OSError, ValueError) as error:
+            historical = {"status": "pending", "policy": "archived_passages_v1",
+                          "missing": ["archived_reference_invalid"]}
+            errors.append(str(error))
+        missing.extend(historical.get("missing", []))
+        status = "pending"
+        if identity == "pending":
+            missing.append("identity_pending")
+        elif historical["status"] != "complete":
+            pass
+        else:
+            if not check_refs("identity_evidence", required=True):
+                missing.append("identity_evidence_missing_or_invalid")
+            if not check_refs("continuity_evidence"):
+                missing.append("continuity_evidence_invalid")
+            if not check_refs("price_evidence"):
+                missing.append("price_evidence_invalid")
+            if dossier.get("price_status") == "pending":
+                missing.append("price_verification_pending")
+            if not missing:
+                if identity == "rejected":
+                    reason = dossier.get("reason")
+                    if not (isinstance(reason, str) and reason.strip()):
+                        missing.append("reason_missing")
+                    else:
+                        status = "ready_to_exclude"
+                elif company.startswith("orig:"):
+                    missing.append("historical_identity_not_reconciled")
+                elif not isinstance(dossier.get("domicile"), str) or not dossier["domicile"].strip():
+                    missing.append("domicile_missing")
+                elif not isinstance(dossier.get("instrument_kind"), str) or not dossier["instrument_kind"].strip():
+                    missing.append("instrument_kind_missing")
+                elif dossier["domicile"] != "US" or dossier["instrument_kind"] != "common_stock":
+                    status = "ready_to_exclude"
+                elif symbols is not None and dossier.get("ticker") not in symbols[company]:
+                    missing.append("historical_ticker_not_reconciled")
+                elif (symbols is not None and len(symbols[company]) > 1
+                      and not dossier.get("continuity_evidence")):
+                    missing.append("instrument_continuity_pending")
+                else:
+                    status = "ready_to_include"
+        entry = {"status": status, "missing": sorted(set(missing)),
+                 "historical_validation": historical, "errors": errors}
+        candidates[company] = entry
+        counts[status] += 1
+
+    report = {"status": "blocked" if counts["pending"] else "complete",
+              "policy": "archived_passages_v1", "code_sha256": _hash_archivo(Path(__file__)),
+              "evidence": {"path": str(evidence_path), "sha256": _hash_archivo(evidence_path)},
+              "ranking": {"path": str(ranking), "sha256": _hash_archivo(ranking)} if ranking else None,
+              "counts": counts, "candidates": candidates,
+              "note": "Estado documental únicamente: no verifica precios, cobertura XNYS, 50 empresas, SPY ni paneles; comprobar con cerrar-poblacion."}
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    write_json(salida, report)
+    if ctx is not None:
+        ctx.emit(f"Verificación de expedientes: {counts}.")
+    return report
 
 
 def cerrar_poblacion_estudio(ranking_path: Path, evidence_path: Path, prices_path: Path,
@@ -7851,6 +7989,33 @@ def _verificar_cierre_poblacion():
                 ranking, evidence, prices, inputs, ExecutionContext(name, root / name, Event(), lambda _: None))
         with patch(f"{__name__}._calendario_xnys", return_value=([(day, None, None) for day in dates], "fixture")):
             write_json(evidence, {"companies": dossiers})
+            preflight_ctx = ExecutionContext("preflight", root, Event(), lambda _: None)
+            preflight = verificar_expedientes(evidence, root / "preflight.json", ranking, preflight_ctx)
+            assert preflight["status"] == "complete" and preflight["counts"] == {
+                "ready_to_include": 51, "ready_to_exclude": 1, "pending": 0}
+            assert preflight["candidates"][identifiers[0]]["status"] == "ready_to_exclude"
+            assert preflight["candidates"][identifiers[0]]["missing"] == []
+            assert preflight["candidates"][identifiers[2]]["status"] == "ready_to_include"
+            assert identifiers[1] not in preflight["candidates"]
+            del dossiers[identifiers[3]]["identity_evidence"]
+            write_json(evidence, {"companies": dossiers})
+            no_identity = verificar_expedientes(evidence, root / "preflight_no_identity.json", ranking, preflight_ctx)
+            assert no_identity["counts"] == {"ready_to_include": 50, "ready_to_exclude": 1, "pending": 1}
+            assert "identity_evidence_missing_or_invalid" in no_identity["candidates"][identifiers[3]]["missing"]
+            dossiers[identifiers[3]]["identity_evidence"] = [historical_ref]
+            dossiers[identifiers[4]]["domicile"] = ""
+            write_json(evidence, {"companies": dossiers})
+            no_domicile = verificar_expedientes(evidence, root / "preflight_no_domicile.json", ranking, preflight_ctx)
+            assert "domicile_missing" in no_domicile["candidates"][identifiers[4]]["missing"]
+            assert no_domicile["candidates"][identifiers[4]]["status"] == "pending"
+            dossiers[identifiers[4]]["domicile"] = "US"
+            dossiers[identifiers[5]] = None
+            write_json(evidence, {"companies": dossiers})
+            invalid_dossier = verificar_expedientes(evidence, root / "preflight_invalid.json", ranking, preflight_ctx)
+            assert invalid_dossier["counts"]["pending"] >= 1
+            assert invalid_dossier["candidates"][identifiers[5]]["status"] == "pending"
+            dossiers[identifiers[5]] = json.loads(json.dumps(first_pending))
+            write_json(evidence, {"companies": dossiers})
             blocked = execute("blocked")
             assert blocked["status"] == "blocked" and blocked["eligible_count"] == 50
             assert blocked["blockers"] == ["unresolved_higher_ranked_candidates"]
@@ -7900,6 +8065,10 @@ def _verificar_cierre_poblacion():
             accepted_review["claims"][0]["passages"][0]["quote"] = "Invented historical sentence absent from the archived source."
             write_json(evidence, {"companies": dossiers})
             assert execute("invented-passage")["status"] == "blocked"
+            invented = verificar_expedientes(evidence, root / "preflight_invented.json", ranking, preflight_ctx)
+            invented_case = invented["candidates"][identifiers[1]]
+            assert invented["status"] == "blocked" and invented_case["status"] == "pending"
+            assert "identity:passage_not_found_in_original" in invented_case["missing"]
             accepted_review["claims"][0]["passages"][0]["quote"] = quote
             write_json(evidence, {"companies": dossiers})
             original_bytes = historical.read_bytes()
@@ -7956,6 +8125,9 @@ def _verificar_cierre_poblacion():
             uppercase = cerrar_poblacion_estudio(ranking, evidence, original_manifest, inputs,
                 ExecutionContext("uppercase-digest", root / "uppercase-digest", Event(), lambda _: None))
             assert leer_poblacion_definitiva(Path(uppercase["population"]))["companies"]
+            upper_preflight = verificar_expedientes(evidence, root / "preflight_upper.json", ranking, preflight_ctx)
+            assert upper_preflight["status"] == "complete"
+            assert upper_preflight["candidates"][identifiers[1]]["status"] == "ready_to_include"
             ranks.write_text("empresa,noticias_canonicas\n", encoding="utf-8")
             try:
                 execute("manipulated")
@@ -9251,6 +9423,10 @@ def main() -> int:
     population.add_argument("--precios", type=Path, required=True, help="CSV de cotizaciones o manifiesto JSON de originales Yahoo")
     population.add_argument("--insumos", type=Path, required=True, help="JSON con referencias a LM y FinBERT")
     population.add_argument("--salida", type=Path, required=True, help="Directorio nuevo para esta revisión")
+    preflight = commands.add_parser("verificar-expedientes", help="Validar expedientes y originales sin DuckDB ni precios")
+    preflight.add_argument("expedientes", type=Path)
+    preflight.add_argument("--salida", type=Path, required=True)
+    preflight.add_argument("--ranking", type=Path, help="Clasificación para verificar identificadores y tickers")
     drafts = commands.add_parser("plantillas-ciencia", help="Guardar propuesta de configuración sin confirmar")
     drafts.add_argument("--salida", type=Path, required=True)
     resolve = commands.add_parser("resolver-ticker", help="Consultar ticker histórico por nombre y fecha, sin Qwen")
@@ -9287,6 +9463,12 @@ def main() -> int:
                 result = cerrar_poblacion_estudio(args.clasificacion, args.evidencia, args.precios, args.insumos, ctx)
             except (csv.Error, KeyError, TypeError) as error:
                 raise ValueError(f"Archivo de población con estructura inválida: {error}.") from error
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            if result["status"] == "blocked":
+                return 2
+        elif args.command == "verificar-expedientes":
+            ctx = ExecutionContext(uuid4().hex, args.salida.parent, Event(), print)
+            result = verificar_expedientes(args.expedientes, args.salida, args.ranking, ctx)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             if result["status"] == "blocked":
                 return 2
