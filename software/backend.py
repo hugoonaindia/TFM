@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.14.7"
-# dependencies = ["duckdb==2.0.0", "pytz==2026.6", "torch==2.11.0", "transformers==4.57.6", "exchange-calendars==4.11.3", "numpy==2.5.5"]
+# dependencies = ["duckdb==2.0.0", "pytz==2026.6", "torch==2.11.0", "transformers==4.57.6", "exchange-calendars==4.11.3", "numpy==2.5.5", "pypdf==7.1.0", "cryptography==50.0.2"]
 # ///
 """Contratos y ejecución del TFM."""
 
@@ -886,15 +886,22 @@ def preview_company_assignments(db, report, ctx, runtime=None):
     digest = hashlib.sha256()
     temporary = None
     try:
-        # El impacto consulta estas propuestas por fila: las resueltas por catálogo
-        # dejan de contar como revisión y las demás conservan su pendencia.
-        db.execute("CREATE TEMP TABLE IF NOT EXISTS company_proposals ("
-                   "ordinal INTEGER PRIMARY KEY, company_id TEXT, ticker TEXT, method TEXT)")
-        # El cursor se cierra aunque el recorrido se interrumpa: sin ello, Windows
-        # mantiene el bloqueo del fichero tras cerrar la conexión y enmascara el error.
-        qwen_tasks = []
-        qwen_path = None  # Fase C lo consulta aunque no haya consultas a Qwen.
-        fallidas = []
+        def proponer_item(ordinal, row_id, company, evidence, ticker, market, method,
+                          original_ticker, year, source, day, reason, candidates):
+            return {"ordinal": ordinal, "source_row_id": row_id, "company_id": company,
+                    "ticker": ticker, "market": market, "evidence": evidence, "method": method,
+                    "reference_tickers": sorted(reference_tickers.get(company, ())) if company else [],
+                    "ticker_original": original_ticker, "year": year, "source": source,
+                    "date": day, "reason": reason, "candidate_company_ids": sorted(candidates)}
+
+        def consultar(tarea):
+            check_cancelled(ctx)
+            try:
+                return infer_company_llama(runtime, tarea[2], tarea[7]), False
+            except (OSError, ValueError):
+                return (None, None), True
+
+        # Cada lote conserva el orden de la auditoría y acota las consultas en memoria.
         with closing(db.execute("""
                 SELECT w.ordinal, r.source_row_id, json_extract(w.payload,'$.values.title'), d.day,
                        r.ticker, r.year, r.source
@@ -902,24 +909,55 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                 LEFT JOIN observed_dates d USING(ordinal)
                 WHERE w.duplicate=0 AND json_array_length(json_extract(w.payload,'$.exclusion_reasons'))=0
                 ORDER BY w.ordinal
-            """)) as rows, \
-                NamedTemporaryFile(dir=output.parent, delete=False) as direct_stream:
-            direct_path = Path(direct_stream.name)
-            proposals_buffer = []
+            """)) as rows, NamedTemporaryFile(dir=output.parent, delete=False) as stream, \
+                ThreadPoolExecutor(max_workers=QWEN_PARALLEL) as pool:
+            temporary = Path(stream.name)
+            batch, tasks = [], []
+            server_started = False
 
-            def vaciar_proposals():
-                if proposals_buffer:
-                    db.executemany("INSERT OR REPLACE INTO company_proposals VALUES (?, ?, ?, ?)",
-                                   proposals_buffer)
-                    proposals_buffer.clear()
-
-            def proponer_item(ordinal, row_id, company, evidence, ticker, market, method,
-                              original_ticker, year, source, day, reason, candidates):
-                return {"ordinal": ordinal, "source_row_id": row_id, "company_id": company,
-                        "ticker": ticker, "market": market, "evidence": evidence, "method": method,
-                        "reference_tickers": sorted(reference_tickers.get(company, ())) if company else [],
-                        "ticker_original": original_ticker, "year": year, "source": source,
-                        "date": day, "reason": reason, "candidate_company_ids": sorted(candidates)}
+            def write_batch():
+                nonlocal server_started
+                if tasks and not server_started:
+                    runtime.start(ctx)
+                    ctx.emit(f"Etapa 3/5 · Consultando Qwen con {QWEN_PARALLEL} hilos por lotes")
+                    server_started = True
+                results = list(pool.map(consultar, tasks))
+                check_cancelled(ctx)
+                if any(failed for _, failed in results):
+                    ctx.emit("Reintentando consultas fallidas del lote en serie…")
+                    runtime.close()
+                    runtime.start(ctx)
+                resolved = {}
+                for task, (response, failed) in zip(tasks, results, strict=True):
+                    ordinal, row_id, title, day, original_ticker, year, source, candidates = task
+                    check_cancelled(ctx)
+                    if failed:
+                        try:
+                            response = _inferir_con_recuperacion(runtime, title, candidates, ctx)
+                        except ValueError:
+                            response = None, None
+                    company, evidence, ticker, market, method = resolver_respuesta(
+                        response, title, candidates, original_ticker, day)
+                    reason = None if ticker else ("role_unresolved" if not company else
+                                                  "date_unresolved" if not day else None)
+                    resolved[ordinal] = proponer_item(
+                        ordinal, row_id, company, evidence, ticker, market, method,
+                        original_ticker, year, source, day, reason, candidates)
+                for ordinal, item in batch:
+                    if item is None:
+                        item = resolved[ordinal]
+                    counts["examined"] += 1
+                    counts["proposed" if item["ticker"] else "pending"] += 1
+                    counts["proposed_by_model"] += bool(item["ticker"] and item["method"] == "llama_cpp")
+                    if item["company_id"] and len(samples[item["method"]]) < 10:
+                        samples[item["method"]].append(item)
+                    data = json_bytes(item) + b"\n"
+                    stream.write(data)
+                    digest.update(data)
+                batch.clear()
+                tasks.clear()
+                done = counts["examined"]
+                _informar(ctx, done, total_rows, f"Vínculo empresarial · {done:,}/{total_rows:,}")
 
             for ordinal, row_id, title, day, original_ticker, year, source in rows:
                 check_cancelled(ctx)
@@ -940,22 +978,23 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                             source_company = coincide[0]
                         elif not coincide:
                             source_company = f"orig:{original_ticker}"
+                candidate_counts["none" if not candidates else "one" if len(candidates) == 1 else "multiple"] += 1
                 if len(candidates) == 1:
                     company, evidence, method = next(iter(candidates)), title, "catalog_rule"
                 elif not candidates and source_company is not None:
                     company, evidence, method = source_company, f"ticker {original_ticker}", "source_ticker"
                 elif 2 <= len(candidates) <= 16 and len(title) <= 2000:
-                    # La consulta a Qwen va por lotes en paralelo (fase B); la propuesta
-                    # se escribe ordenada por ordinal en la fase de fusión.
                     counts["queried"] += 1
                     if source_company is not None and source_company not in candidates:
                         market_ticker = next((m for comp, s, e, m in por_ticker.get(original_ticker, ())
                                               if comp == source_company), None)
                         candidates[source_company] = {"aliases": {(original_ticker.lower(),)},
                                                       "listings": {(original_ticker, market_ticker)}}
-                    qwen_tasks.append((ordinal, row_id, title, day, original_ticker, year, source, candidates))
+                    tasks.append((ordinal, row_id, title, day, original_ticker, year, source, candidates))
+                    batch.append((ordinal, None))
+                    if len(tasks) >= 256 or len(batch) >= 2000:
+                        write_batch()
                     continue
-                candidate_counts["none" if not candidates else "one" if len(candidates) == 1 else "multiple"] += 1
                 if company:
                     if company.startswith("orig:"):
                         ticker, market = original_ticker, None
@@ -964,16 +1003,12 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                     else:
                         ticker, market = original_ticker, next(
                             (m for comp, s, e, m in por_ticker.get(original_ticker, ()) if comp == company), None)
-                    if ticker and method == "llama_cpp":
-                        counts["proposed_by_model"] += 1
                 if not ticker and original_ticker:
                     # T119 también ampara la anotación si hay varias clases o
                     # el titular excede los límites de consulta al modelo.
                     fallback = resolver_respuesta((None, None), title, candidates, original_ticker, day)
                     if fallback[2]:
                         company, evidence, ticker, market, method = fallback
-                counts["examined"] += 1
-                counts["proposed" if ticker else "pending"] += 1
                 if company and not ticker:
                     listings_for_reason = (candidates[company]["listings"] if company in candidates
                                            else {(original_ticker, None)})
@@ -986,133 +1021,14 @@ def preview_company_assignments(db, report, ctx, runtime=None):
                     reason = "date_unresolved"
                 else:
                     reason = "role_unresolved" if candidates else "no_candidate"
-                item = {"ordinal": ordinal, "source_row_id": row_id, "company_id": company,
-                        "ticker": ticker, "market": market, "evidence": evidence, "method": method,
-                        "reference_tickers": sorted(reference_tickers.get(company, ())) if company else [],
-                        "ticker_original": original_ticker, "year": year, "source": source,
-                        "date": day, "reason": reason,
-                        "candidate_company_ids": sorted(candidates)}
-                data = json_bytes(item) + b"\n"
-                direct_stream.write(data)
-                proposals_buffer.append((ordinal, company, ticker, method))
-                if len(proposals_buffer) >= 20000:
-                    vaciar_proposals()
-                if company and len(samples[method]) < 10:
-                    samples[method].append(item)
-                if counts["examined"] % 100 == 0:
-                    ctx.emit(f"Vínculo empresarial · {counts['examined']:,} filas examinadas")
-            vaciar_proposals()
-        # Fase B: consultas a Qwen en paralelo con QWEN_PARALLEL hilos; el servidor
-        # se arranca con --parallel para que los slots procesen en concurrencia.
-        if qwen_tasks:
-            runtime.start(ctx)
-            ctx.emit(f"Etapa 3/5 · Consultando Qwen con {QWEN_PARALLEL} hilos: {len(qwen_tasks):,} titulares")
-
-            def consultar(tarea):
-                ordinal, title, candidatos = tarea[0], tarea[2], tarea[7]
-                check_cancelled(ctx)
-                try:
-                    return ordinal, infer_company_llama(runtime, title, candidatos), False
-                except (OSError, ValueError):
-                    # Solo fallo de transporte: los errores de configuración o de
-                    # programación deben propagarse y no disparar reintentos ciegos.
-                    return ordinal, (None, None), True
-
-            with NamedTemporaryFile(dir=output.parent, delete=False) as qwen_stream:
-                qwen_path = Path(qwen_stream.name)
-                tareas_por_ordinal = {t[0]: t for t in qwen_tasks}
-                with ThreadPoolExecutor(max_workers=QWEN_PARALLEL) as pool:
-                    futuros = {tarea[0]: pool.submit(consultar, tarea) for tarea in qwen_tasks}
-                hechas = 0
-                fallidas = []
-                resultados = {}
-                for ordinal in tareas_por_ordinal:
-                    check_cancelled(ctx)
-                    _, respuesta, fallo = futuros[ordinal].result()
-                    hechas += 1
-                    _, row_id, title, day, original_ticker, year, source, candidates = tareas_por_ordinal[ordinal]
-                    company, evidence, ticker, market, method = resolver_respuesta(
-                        (None, None) if fallo else respuesta, title, candidates, original_ticker, day)
-                    if ticker and method == "llama_cpp":
-                        counts["proposed_by_model"] += 1
-                    counts["examined"] += 1
-                    counts["proposed" if ticker else "pending"] += 1
-                    reason = None if ticker else ("role_unresolved" if not company else "date_unresolved" if not day else None)
-                    item = proponer_item(ordinal, row_id, company, evidence, ticker, market, method,
-                                         original_ticker, year, source, day, reason, candidates)
-                    resultados[ordinal] = (item, fallo)
-                    if company and len(samples[method]) < 10:
-                        samples[method].append(item)
-                    _informar(ctx, hechas, len(qwen_tasks), f"Consultas a Qwen · {hechas:,}/{len(qwen_tasks):,}")
-                    if fallo:
-                        fallidas.append(ordinal)
-                for ordinal in sorted(resultados):
-                    qwen_stream.write(json_bytes(resultados[ordinal][0]) + b"\n")
-            # Reintentos en serie de las consultas con error de transporte.
-            if fallidas:
-                ctx.emit(f"Reintentando {len(fallidas):,} consultas fallidas en serie…")
-                runtime.close()
-                runtime.start(ctx)
-            for ordinal in sorted(fallidas) if fallidas else []:
-                check_cancelled(ctx)
-                tarea = tareas_por_ordinal[ordinal]
-                _, row_id, title, day, original_ticker, year, source, candidates = tarea
-                try:
-                    company, evidence = _inferir_con_recuperacion(runtime, title, candidates, ctx)
-                except ValueError:
-                    company, evidence = None, None
-                company, evidence, ticker, market, method = resolver_respuesta(
-                    (company, evidence), title, candidates, original_ticker, day)
-                # El primer intento ya contabilizó esta fila: ajustar antes de
-                # volver a contarla para que proposed_by_model nunca supere proposed.
-                anterior = resultados[ordinal][0]
-                counts["proposed" if anterior["ticker"] else "pending"] -= 1
-                if anterior["method"] == "llama_cpp" and anterior["ticker"]:
-                    counts["proposed_by_model"] -= 1
-                counts["proposed" if ticker else "pending"] += 1
-                if method == "llama_cpp" and ticker:
-                    counts["proposed_by_model"] += 1
-                reason = None if ticker else ("role_unresolved" if not company else "date_unresolved" if not day else None)
                 item = proponer_item(ordinal, row_id, company, evidence, ticker, market, method,
                                      original_ticker, year, source, day, reason, candidates)
-                resultados[ordinal] = (item, False)
-                # Reescritura atómica: un corte al reintentar no debe dejar el fichero truncado.
-                actualizada = {}
-                with open(qwen_path, "rb") as lectura:
-                    for line in lectura:
-                        previo = json.loads(line)
-                        actualizada[previo["ordinal"]] = item if previo["ordinal"] == ordinal else previo
-                with NamedTemporaryFile(dir=qwen_path.parent, delete=False) as reemplazo:
-                    reemplazo_path = Path(reemplazo.name)
-                    for clave in sorted(actualizada):
-                        reemplazo.write(json_bytes(actualizada[clave]) + b"\n")
-                reemplazo_path.replace(qwen_path)
+                batch.append((ordinal, item))
+                if len(batch) >= 2000:
+                    write_batch()
+            if batch:
+                write_batch()
         check_cancelled(ctx)
-        # Fase C: fusión ordenada por ordinal de las corrientes de propuestas.
-        with NamedTemporaryFile(dir=output.parent, delete=False) as final_stream:
-            temporary = Path(final_stream.name)
-
-            def leer_propuestas(path):
-                with open(path, "rb") as f:
-                    for line in f:
-                        yield json.loads(line)
-
-            import heapq
-            fuentes = [leer_propuestas(direct_path)]
-            if qwen_path is not None:
-                fuentes.append(leer_propuestas(qwen_path))
-            for item in heapq.merge(*fuentes, key=lambda x: x["ordinal"]):
-                data = json_bytes(item) + b"\n"
-                final_stream.write(data)
-                digest.update(data)
-                proposals_buffer.append((item["ordinal"], item["company_id"], item["ticker"], item["method"]))
-                if len(proposals_buffer) >= 20000:
-                    vaciar_proposals()
-            vaciar_proposals()
-        check_cancelled(ctx)
-        Path(direct_path).unlink(missing_ok=True)
-        if qwen_path is not None:
-            Path(qwen_path).unlink(missing_ok=True)
         temporary.replace(output)
         _informar(ctx, counts["examined"], total_rows, "Etapa 3/5 · Identificación terminada")
     finally:
@@ -1370,6 +1286,7 @@ def simular_impacto(index: ArtifactRef, report_ref: ArtifactRef, report: dict, c
     if (ctx.output_dir / "impacto_tratamientos.json").exists():
         raise FileExistsError("El impacto es inmutable. Usa una ejecución nueva.")
     with closing(sqlite3.connect(index.path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        db.execute("PRAGMA temp_store=FILE")
         db.set_progress_handler(lambda: int(ctx.cancel_event.is_set()), 10000)
         try:
             manifest = json.loads((report_ref.path.parent.parent / "manifest.json").read_bytes())
@@ -4544,6 +4461,499 @@ def _calendario_xnys(start, end):
     return rows, calendars.__version__
 
 
+POBLACION_PRECIO_FIELDS = ("instrument_id", "session", "open", "close", "instrument_kind",
+                          "adjustment_policy", "source_ref")
+POBLACION_PRECIO_POLICY = "total_return_adjusted_same_factor_ohlc"
+
+
+def _precios_yahoo_poblacion(company: str, symbol: str, source: dict, ctx: ExecutionContext):
+    """Proyecta un original Yahoo diario sin alterar su identidad ni fechas."""
+    from zoneinfo import ZoneInfo
+
+    chart = leer_config_cientifica(Path(source["path"]))["chart"]
+    if chart.get("error") is not None or not isinstance(chart.get("result"), list) or len(chart["result"]) != 1:
+        raise ValueError(f"{symbol}: respuesta Yahoo sin una serie utilizable.")
+    series = chart["result"][0]
+    meta = series["meta"]
+    kind = "benchmark" if company == "SPY" else "equity"
+    provider_kind = "ETF" if kind == "benchmark" else "EQUITY"
+    if (meta.get("symbol"), meta.get("currency"), meta.get("instrumentType"), meta.get("dataGranularity")) != (
+            symbol, "USD", provider_kind, "1d"):
+        raise ValueError(f"{symbol}: símbolo, moneda, clase o frecuencia incompatibles.")
+    dates = series["timestamp"]
+    if not dates:
+        raise ValueError(f"{symbol}: serie diaria vacía.")
+    exchange_zone = ZoneInfo(meta["exchangeTimezoneName"])
+    indicators = series["indicators"]
+    quote = indicators["quote"][0]
+    for timestamp, opening, close, adjusted in zip(
+            dates, quote["open"], quote["close"], indicators["adjclose"][0]["adjclose"], strict=True):
+        check_cancelled(ctx)
+        day = datetime.fromtimestamp(timestamp, exchange_zone).date().isoformat()
+        adjusted_open = opening * (adjusted / close) if all(
+            isinstance(value, (float, int)) and not isinstance(value, bool) and value > 0
+            for value in (opening, close, adjusted)) else None
+        yield dict(zip(POBLACION_PRECIO_FIELDS, (
+            company, day, "" if adjusted_open is None else str(adjusted_open),
+            "" if adjusted_open is None else str(adjusted), kind, POBLACION_PRECIO_POLICY, source["sha256"]
+        ), strict=True))
+
+
+def _validar_expediente_historico(dossier, archived, *, text_cache=None):
+    """Verifica originales y pasajes; no sustituye el juicio histórico del expediente.
+
+    La evaluación explícita distingue hechos documentados e interpretación. Ni
+    una ficha JSON propia ni un snapshot actual bastan para cerrar el periodo.
+    """
+    from html.parser import HTMLParser
+
+    review = dossier.get("historical_review")
+    pending = {"status": "pending", "policy": "archived_passages_v1", "missing": []}
+    if (not isinstance(review, dict) or review.get("schema_version") != 1
+            or review.get("study_period") != list(STUDY_PERIOD)
+            or not all(isinstance(review.get(key), str) and review[key].strip()
+                       for key in ("assessed_by", "assessed_at"))):
+        return {**pending, "missing": ["historical_review_missing_or_invalid"]}
+    try:
+        date.fromisoformat(review["assessed_at"])
+    except ValueError:
+        return {**pending, "missing": ["historical_assessment_date_invalid"]}
+    required = ({"identity", "exclusion"} if dossier.get("identity_status") == "rejected"
+                else {"identity", "instrument", "domicile", "continuity"})
+    claims = review.get("claims")
+    if not isinstance(claims, list) or not claims:
+        return {**pending, "missing": ["historical_claims_missing"]}
+    cache = {} if text_cache is None else text_cache
+    checked, problems, supported = [], [], set()
+    normalize = lambda value: " ".join(unicodedata.normalize("NFKC", value).split())
+
+    class VisibleHTML(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.parts, self.hidden = [], 0
+
+        def handle_starttag(self, tag, attrs):
+            if tag in ("script", "style"):
+                self.hidden += 1
+
+        def handle_endtag(self, tag):
+            if tag in ("script", "style"):
+                self.hidden = max(0, self.hidden - 1)
+
+        def handle_data(self, data):
+            if not self.hidden:
+                self.parts.append(data)
+
+    for claim in claims:
+        if not isinstance(claim, dict) or claim.get("attribute") not in required:
+            problems.append("historical_claim_invalid")
+            continue
+        attribute = claim["attribute"]
+        try:
+            first, last = (date.fromisoformat(value) for value in claim.get("period", ()))
+            period_valid = first <= last and first <= date.fromisoformat(STUDY_PERIOD[1]) and last >= date.fromisoformat(STUDY_PERIOD[0])
+            if dossier.get("identity_status") != "rejected":
+                period_valid = period_valid and first <= date.fromisoformat(STUDY_PERIOD[0]) and last >= date.fromisoformat(STUDY_PERIOD[1])
+        except (ValueError, TypeError):
+            period_valid = False
+        if not period_valid or not isinstance(claim.get("finding"), str) or len(claim["finding"].strip()) < 20:
+            problems.append(attribute + ":historical_period_or_finding_incomplete")
+            continue
+        passages = claim.get("passages")
+        if not isinstance(passages, list) or not passages:
+            problems.append(attribute + ":archived_passages_missing")
+            continue
+        valid = True
+        saved = []
+        for passage in passages:
+            if not isinstance(passage, dict):
+                problems.append(attribute + ":passage_invalid")
+                valid = False
+                continue
+            document, locator, quote = passage.get("document"), passage.get("locator"), passage.get("quote")
+            if (not isinstance(document, dict) or document.get("format") not in ("pdf", "html")
+                    or document.get("document_type") not in ("annual_report", "regulatory_filing", "issuer_release", "exchange_notice", "fund_prospectus")
+                    or not isinstance(document.get("source_url"), str)
+                    or not re.match(r"https?://[^/]+/", document["source_url"])
+                    or not isinstance(locator, dict) or not isinstance(quote, str) or len(normalize(quote)) < 20):
+                problems.append(attribute + ":primary_document_or_locator_missing")
+                valid = False
+                continue
+            try:
+                date.fromisoformat(document["document_date"])
+            except (KeyError, ValueError, TypeError):
+                problems.append(attribute + ":document_date_missing")
+                valid = False
+                continue
+            try:
+                ref = archived(document)
+            except FileNotFoundError:
+                problems.append(attribute + ":primary_document_not_archived")
+                valid = False
+                continue
+            page = locator.get("pdf_page", locator.get("page"))
+            if page is not None and type(page) is not int:
+                problems.append(attribute + ":page_invalid")
+                valid = False
+                continue
+            key = (ref["path"], ref["sha256"], document["format"], page)
+            if key not in cache:
+                raw = Path(ref["path"]).read_bytes()
+                if document["format"] == "pdf":
+                    if not raw.startswith(b"%PDF-") or type(page) is not int or page < 1:
+                        text = None
+                    else:
+                        try:
+                            from pypdf import PdfReader
+                        except ImportError:
+                            problems.append(attribute + ":pdf_reader_unavailable")
+                            valid = False
+                            continue
+                        reader = PdfReader(io.BytesIO(raw))
+                        text = reader.pages[page - 1].extract_text() if page <= len(reader.pages) else None
+                else:
+                    if not re.search(br"<(?:!doctype\s+html|html|body|div|p|head)\b", raw[:8192], re.I):
+                        text = None
+                    else:
+                        encoding = document.get("encoding", "utf-8")
+                        parser = VisibleHTML()
+                        parser.feed(raw.decode(encoding))
+                        text = " ".join(parser.parts)
+                cache[key] = normalize(text) if text else None
+            text = cache[key]
+            section = locator.get("section")
+            if (text is None or normalize(quote) not in text
+                    or (document["format"] == "html" and (not isinstance(section, str) or not section.strip()
+                                                          or normalize(section) not in text))):
+                problems.append(attribute + ":passage_not_found_in_original")
+                valid = False
+            else:
+                saved.append({**passage, "document": ref})
+        if valid:
+            supported.add(attribute)
+            checked.append({**claim, "passages": saved})
+    problems.extend(attribute + ":historical_claim_missing" for attribute in sorted(required - supported))
+    return {"status": "pending" if problems else "complete", "policy": "archived_passages_v1",
+            "missing": sorted(set(problems)), "claims": checked,
+            "assessed_by": review["assessed_by"], "assessed_at": review["assessed_at"],
+            "assessment_scope": "Documentary assessment with locally reproducible passages; not external certification."}
+
+
+def leer_poblacion_definitiva(path: Path) -> dict:
+    """Acepta únicamente el cierre completo generado por el selector."""
+    payload = path.read_bytes()
+    frozen = json.loads(payload)
+    report = leer_config_cientifica(path.with_name("revision_poblacion.json"))
+    if (not isinstance(frozen, dict) or report.get("status") != "complete" or report.get("blockers")
+            or report.get("frozen_sha256") != sha256(payload)):
+        raise ValueError("La población requiere un informe de cierre completo que coincida con su huella.")
+    companies = frozen["companies"]
+    eligible = [item for item in report["reviews"] if item["status"] == "eligible"]
+    if companies != eligible or len(eligible) != 50:
+        raise ValueError("El manifiesto no conserva las 50 empresas elegibles del informe.")
+    if (report.get("historical_evidence_policy") != "archived_passages_v1"
+            or any(item.get("historical_validation", {}).get("status") != "complete"
+                   for item in report["reviews"])):
+        raise ValueError("La población requiere reacreditar los dictámenes con originales y pasajes históricos.")
+    evidence_path = Path(report["evidence"]["path"])
+    if _hash_archivo(evidence_path) != report["evidence"]["sha256"]:
+        raise ValueError("La huella del expediente histórico cambió desde el cierre.")
+    dossiers = leer_config_cientifica(evidence_path)["companies"]
+    texts = {}
+    original_stamps = {}
+    def historical_reference(ref):
+        original = (evidence_path.parent / ref["path"]).resolve(strict=True)
+        if original not in original_stamps:
+            stamp = fingerprint(original)
+            digest = _hash_archivo(original)
+            check_unchanged(original, stamp)
+            original_stamps[original] = (stamp, digest)
+        if original_stamps[original][1] != str(ref["sha256"]).lower():
+            raise ValueError("La huella de un original histórico cambió desde el cierre.")
+        return {**ref, "path": str(original), "sha256": original_stamps[original][1]}
+    for item in report["reviews"]:
+        verified = _validar_expediente_historico(dossiers[item["company_id"]], historical_reference, text_cache=texts)
+        if verified != item["historical_validation"] or verified["status"] != "complete":
+            raise ValueError("La evidencia histórica no reproduce el dictamen archivado del cierre.")
+    for original, (stamp, _) in original_stamps.items():
+        check_unchanged(original, stamp)
+    return frozen
+
+
+def cerrar_poblacion_estudio(ranking_path: Path, evidence_path: Path, prices_path: Path,
+                            inputs_path: Path, ctx: ExecutionContext) -> dict:
+    """Cierra D04/D06 con un expediente por candidata y cobertura XNYS recalculada."""
+    import math
+
+    target = ctx.output_dir.resolve()
+    if target.exists():
+        raise FileExistsError(target)
+    ranking_path, evidence_path, prices_path, inputs_path = (
+        path.resolve(strict=True) for path in (ranking_path, evidence_path, prices_path, inputs_path))
+    stamps = {}
+
+    def reference(path, expected=None):
+        path = path.resolve(strict=True)
+        if path not in stamps:
+            stamp = fingerprint(path)
+            digest = hash_file(path, ctx)
+            check_unchanged(path, stamp)
+            stamps[path] = stamp, digest
+        digest = stamps[path][1]
+        if expected is not None and digest != expected:
+            raise ValueError(f"Huella incorrecta: {path}.")
+        return {"path": str(path), "sha256": digest}
+
+    def archived(item, parent):
+        if not isinstance(item, dict) or not isinstance(item.get("path"), str) or not re.fullmatch(
+                r"[a-fA-F0-9]{64}", str(item.get("sha256", ""))):
+            raise ValueError("Se requiere una ruta de evidencia y su SHA-256.")
+        return {**item, **reference(parent / item["path"], item["sha256"].lower())}
+
+    ranking_ref = reference(ranking_path)
+    ranking = leer_config_cientifica(ranking_path)
+    if (ranking.get("start"), ranking.get("end")) != STUDY_PERIOD or ranking.get("mapping_revision") != "mapping_v1":
+        raise ValueError("La clasificación no corresponde al periodo y mapeo del estudio.")
+    csv_rank = ranking_path.parent / "noticias_por_empresa.csv"
+    rank_csv_ref = archived({"path": str(csv_rank), "sha256": ranking["rankings"][csv_rank.name]},
+                            ranking_path.parent)
+    pair_path = ranking_path.parent / "noticias_por_empresa_e_instrumento.csv"
+    pair_ref = archived({"path": str(pair_path), "sha256": ranking["rankings"][pair_path.name]},
+                        ranking_path.parent)
+    database_path = (ranking_path.parent / ranking["database"]).resolve(strict=True)
+    database_wal = database_path.with_name(database_path.name + ".wal")
+    if database_wal.exists():
+        raise ValueError("La base con calendario tiene un WAL pendiente.")
+    database = archived({"path": str(database_path), "sha256": ranking["database_sha256"]}, ranking_path.parent)
+    with csv_rank.open(encoding="utf-8-sig", newline="") as stream:
+        ranks = [(row["empresa"], int(row["noticias_canonicas"])) for row in csv.DictReader(stream, strict=True)]
+    ranked_ids = {company for company, _ in ranks}
+    if (len(ranks) != ranking["ranked_companies"] or len(ranked_ids) != len(ranks)
+            or any(not company or count <= 0 for company, count in ranks)
+            or ranks != sorted(ranks, key=lambda row: (-row[1], row[0]))):
+        raise ValueError("Identidades duplicadas, recuentos inválidos u orden incorrecto en la clasificación.")
+    with pair_path.open(encoding="utf-8-sig", newline="") as stream:
+        pairs = [(row["empresa"], row["ticker_historico_propuesto"]) for row in csv.DictReader(stream, strict=True)]
+    symbols = {}
+    for company, symbol in pairs:
+        symbols.setdefault(company, set()).add(symbol)
+    if (len(set(pairs)) != len(pairs) or len(pairs) != ranking["ranked_pairs"] or set(symbols) != ranked_ids
+            or any(not symbol for _, symbol in pairs)):
+        raise ValueError("La clasificación por instrumento no concuerda con las empresas.")
+
+    evidence_ref = reference(evidence_path)
+    evidence = leer_config_cientifica(evidence_path).get("companies")
+    if not isinstance(evidence, dict) or not evidence.keys() <= ranked_ids:
+        raise ValueError("El expediente debe contener un objeto companies con identificadores de la clasificación.")
+    price_input = reference(prices_path)
+    calendar, version = _calendario_xnys(date(2009, 12, 1), date(2020, 2, 28))
+    expected = {day for day, _, _ in calendar}
+    if not expected:
+        raise ValueError("El calendario XNYS no devolvió sesiones.")
+    prices, invalid, seen = {}, {}, set()
+    originals = {}
+    with ExitStack() as stack:
+        if prices_path.suffix.lower() == ".json":
+            source_manifest = leer_config_cientifica(prices_path)
+            if source_manifest.get("window") != ["2009-12-01", "2020-02-28"]:
+                raise ValueError("La adquisición declarada debe cubrir diciembre de 2009 a febrero de 2020.")
+            series = source_manifest.get("series")
+            if not isinstance(series, dict) or not series.keys() <= ranked_ids | {"SPY"}:
+                raise ValueError("El manifiesto de originales requiere un objeto series por ID de la clasificación o SPY.")
+            for company, item in series.items():
+                ref = archived(item, prices_path.parent)
+                symbol = item.get("symbol")
+                if not isinstance(symbol, str) or not symbol.strip():
+                    raise ValueError(f"Falta el símbolo de Yahoo para {company}.")
+                if company == "SPY" and symbol != "SPY":
+                    raise ValueError("El símbolo de referencia debe ser SPY.")
+                if company != "SPY" and symbol not in symbols[company]:
+                    relation = item.get("symbol_evidence")
+                    if not isinstance(relation, list) or not relation:
+                        raise ValueError(f"Falta evidencia para enlazar el símbolo de Yahoo {symbol} con {company}.")
+                    ref["symbol_evidence"] = [archived(entry, prices_path.parent) for entry in relation]
+                originals[company] = ref
+            fields = POBLACION_PRECIO_FIELDS
+            reader = chain.from_iterable(_precios_yahoo_poblacion(company, ref["symbol"], ref, ctx)
+                                         for company, ref in originals.items())
+        else:
+            stream = stack.enter_context(prices_path.open(encoding="utf-8-sig", newline=""))
+            reader = csv.DictReader(stream, strict=True)
+            fields = reader.fieldnames or []
+            if not set(POBLACION_PRECIO_FIELDS).issubset(fields) or len(fields) != len(set(fields)):
+                raise ValueError("El CSV de precios requiere cabeceras únicas y procedencia y ajuste explícitos.")
+        for row in reader:
+            check_cancelled(ctx)
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError("Fila de precios con ancho inválido.")
+            company, day = row["instrument_id"], date.fromisoformat(row["session"])
+            if not company or company != company.strip():
+                raise ValueError("Instrumento vacío o no canónico en el CSV de precios.")
+            if (company not in ranked_ids and company != "SPY") or day not in expected:
+                continue
+            key = company, day
+            if key in seen:
+                raise ValueError(f"Precio duplicado para {company} en {day}.")
+            seen.add(key)
+            kind = "benchmark" if company == "SPY" else "equity"
+            try:
+                valid_prices = all(math.isfinite(value) and value > 0
+                                   for value in (float(row["open"]), float(row["close"])))
+                volume = row.get("volume", "").strip()
+                valid_volume = not volume or 0 <= int(volume) < 2**63
+            except ValueError:
+                valid_prices = valid_volume = False
+            if not (valid_prices and valid_volume and row["instrument_kind"] == kind
+                    and row["adjustment_policy"] == POBLACION_PRECIO_POLICY and row["source_ref"].strip()):
+                invalid[company] = invalid.get(company, 0) + 1
+                continue
+            prices.setdefault(company, {})[day] = row
+
+    reviews, selected, pending = [], [], []
+    historical_texts = {}
+    for order, (company, news) in enumerate(ranks, 1):
+        check_cancelled(ctx)
+        dossier = evidence.get(company, {})
+        if not isinstance(dossier, dict):
+            raise ValueError(f"Expediente inválido para {company}.")
+        days = prices.get(company, {})
+        item = {"rank": order, "company_id": company, "canonical_news": news,
+                "ranked_tickers": sorted(symbols[company]), "status": "pending",
+                "usable_sessions": len(days), "invalid_price_rows": invalid.get(company, 0),
+                "coverage": len(days) / len(expected)}
+        reviews.append(item)
+        identity = dossier.get("identity_status", "pending")
+        market = dossier.get("price_status", "complete" if company in originals else "pending")
+        if company in originals and market == "unavailable":
+            raise ValueError(f"{company} tiene un original archivado y figura sin serie.")
+        if identity not in ("verified", "rejected", "pending") or market not in ("complete", "unavailable", "pending"):
+            raise ValueError(f"Estado no admitido en el expediente de {company}.")
+        historical = _validar_expediente_historico(
+            dossier, lambda ref: archived(ref, evidence_path.parent), text_cache=historical_texts)
+        item["historical_validation"] = historical
+        if identity != "pending" and historical["status"] != "complete":
+            identity = "pending"
+            item["reason"] = "historical_evidence_pending"
+        if identity == "pending":
+            item.setdefault("reason", "identity_pending")
+        else:
+            identity_refs = dossier.get("identity_evidence")
+            if not isinstance(identity_refs, list) or not identity_refs:
+                raise ValueError(f"Falta evidencia archivada de identidad para {company}.")
+            item["identity_evidence"] = [archived(ref, evidence_path.parent) for ref in identity_refs]
+            if identity == "rejected":
+                reason = dossier.get("reason")
+                if not isinstance(reason, str) or not reason.strip():
+                    raise ValueError(f"Falta el motivo del descarte de {company}.")
+                item.update(status="excluded", reason=reason)
+            elif company.startswith("orig:"):
+                item["reason"] = "historical_identity_not_reconciled"
+            elif dossier.get("domicile") != "US" or dossier.get("instrument_kind") != "common_stock":
+                if not dossier.get("domicile") or not dossier.get("instrument_kind"):
+                    raise ValueError(f"Falta domicilio o clase de instrumento en {company}.")
+                item.update(status="excluded", reason="not_us_common_stock")
+            elif not isinstance(dossier.get("ticker"), str) or dossier["ticker"] not in symbols[company]:
+                item["reason"] = "historical_ticker_not_reconciled"
+            elif len(symbols[company]) > 1 and not dossier.get("continuity_evidence"):
+                item["reason"] = "instrument_continuity_pending"
+            else:
+                item["ticker"] = dossier["ticker"]
+                item["domicile"] = dossier["domicile"]
+                item["instrument_kind"] = dossier["instrument_kind"]
+                if continuity := dossier.get("continuity_evidence"):
+                    if not isinstance(continuity, list):
+                        raise ValueError(f"Evidencia de continuidad inválida para {company}.")
+                    item["continuity_evidence"] = [archived(ref, evidence_path.parent) for ref in continuity]
+                if market == "pending":
+                    item["reason"] = "price_verification_pending"
+                else:
+                    if company in originals:
+                        item["price_evidence"] = [originals[company]]
+                    else:
+                        price_refs = dossier.get("price_evidence")
+                        if not isinstance(price_refs, list) or not price_refs:
+                            raise ValueError(f"Falta evidencia archivada de cotización para {company}.")
+                        item["price_evidence"] = [archived(ref, evidence_path.parent) for ref in price_refs]
+                    source_hashes = {ref["sha256"] for ref in item["price_evidence"]}
+                    if any(not source_hashes.intersection(re.findall(r"[a-f0-9]{64}", row["source_ref"].lower()))
+                           for row in days.values()):
+                        raise ValueError(f"Una cotización de {company} carece de vínculo con su original archivado.")
+                    if market == "unavailable":
+                        if days:
+                            raise ValueError(f"Hay cotizaciones utilizables para {company}, declarado sin serie.")
+                        item.update(status="excluded", reason="price_series_unavailable")
+                    elif 100 * len(days) < 95 * len(expected):
+                        item.update(status="excluded", reason="coverage_below_95_percent")
+                    else:
+                        item.update(status="eligible", reason="criteria_met")
+                        selected.append(item)
+        if item["status"] == "pending":
+            pending.append(company)
+        if len(selected) == 50:
+            break
+
+    blockers = []
+    if pending:
+        blockers.append("unresolved_higher_ranked_candidates")
+    if len(selected) < 50:
+        blockers.append("fewer_than_50_eligible_companies")
+    if not prices.get("SPY"):
+        blockers.append("spy_prices_missing")
+    elif 100 * len(prices["SPY"]) < 95 * len(expected):
+        blockers.append("spy_coverage_below_95_percent")
+    inputs_ref = reference(inputs_path)
+    inputs = leer_config_cientifica(inputs_path)
+    report = {"status": "blocked" if blockers else "complete", "blockers": blockers,
+              "code_sha256": _hash_archivo(Path(__file__)),
+              "historical_evidence_policy": "archived_passages_v1",
+              "spy_coverage": len(prices.get("SPY", {})) / len(expected),
+              "period": STUDY_PERIOD, "calendar": "XNYS", "calendar_version": version,
+              "expected_sessions": len(expected), "minimum_coverage": .95,
+              "eligible_count": len(selected), "reviewed_count": len(reviews), "pending": pending,
+              "ranking": ranking_ref, "ranked_companies": rank_csv_ref, "ranked_pairs": pair_ref,
+              "evidence": evidence_ref, "price_input": price_input, "inputs": inputs_ref, "reviews": reviews}
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=target.parent) as temp:
+        staged = Path(temp) / "poblacion"
+        staged.mkdir()
+        if not blockers:
+            lm = archived(inputs["lm"], inputs_path.parent)
+            spy = archived(inputs["benchmark_spy"]["raw"], inputs_path.parent)
+            if any(spy["sha256"] not in re.findall(r"[a-f0-9]{64}", row["source_ref"].lower())
+                   for row in prices["SPY"].values()):
+                raise ValueError("Una cotización de SPY carece de vínculo con su original archivado.")
+            finbert = inputs["finbert"]
+            if not isinstance(finbert, dict) or finbert.get("id") != "ProsusAI/finbert" or not finbert.get("revision") or not finbert.get("files"):
+                raise ValueError("Falta la revisión archivada de FinBERT.")
+            finbert = {**finbert, "files": [archived(ref, inputs_path.parent) for ref in finbert["files"]]}
+            price_output = staged / "precios_congelados.csv"
+            with price_output.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=fields)
+                writer.writeheader()
+                for company in [item["company_id"] for item in selected] + ["SPY"]:
+                    writer.writerows(row for _, row in sorted(prices[company].items()))
+            price_hash = hash_file(price_output, ctx)
+            frozen = {"schema_version": 1, "period": STUDY_PERIOD, "companies": selected,
+                      "database": database, "ranking": ranking_ref, "evidence": evidence_ref,
+                      "lm": lm, "finbert": finbert, "benchmark_spy": spy,
+                      "prices": {"path": str(target / price_output.name), "sha256": price_hash,
+                                 "revision": f"D06-{price_hash[:16]}"}}
+            report["frozen_sha256"] = write_json(staged / "poblacion_congelada.json", frozen)
+        write_json(staged / "revision_poblacion.json", report)
+        for path, (stamp, _) in stamps.items():
+            check_unchanged(path, stamp)
+        if database_wal.exists():
+            raise ValueError("La base con calendario adquirió un WAL durante la revisión.")
+        check_cancelled(ctx)
+        if target.exists():
+            raise FileExistsError(target)
+        staged.rename(target)
+    return {"status": report["status"], "blockers": blockers, "eligible_count": len(selected),
+            "reviewed_count": len(reviews), "report": str(target / "revision_poblacion.json"),
+            "population": str(target / "poblacion_congelada.json") if not blockers else None}
+
+
+
 def _calendario_disponibilidad(first, last):
     start = first.astimezone(timezone.utc).date() - timedelta(days=7)
     end = last.astimezone(timezone.utc).date() + timedelta(days=40)
@@ -5094,6 +5504,29 @@ def _validar_referencia_analisis(con, reference, mid, protocol_revision):
     return reference
 
 
+def _filas_asociaciones_comunes(con, mid, target, targets, comparison_ids):
+    """Interseca las claves elegibles de todas las mediciones y horizontes."""
+    allowed = {"r_1", "r_20", "r_1_20"}
+    if target not in allowed or not targets or not set(targets) <= allowed:
+        raise ValueError("Horizontes de comparación inválidos.")
+    ids = list(comparison_ids)
+    if not ids or mid not in ids or len(set(ids)) != len(ids):
+        raise ValueError("Mediciones de comparación inválidas.")
+    complete = " AND ".join("p." + name + " IS NOT NULL" for name in targets)
+    return con.execute(f"""WITH eligible AS (
+        SELECT p.company_id,p.entry_session,p.measurement_id,a.positive_indicator,a.negative_indicator,a.news_count,p.{target} AS y
+        FROM panel p JOIN aggregates a ON p.company_id=a.company_id AND p.entry_session=a.entry_session
+        AND p.measurement_id=a.measurement_id AND p.panel_revision=a.aggregate_revision
+        WHERE p.measurement_id IN ({','.join('?' for _ in ids)})
+        AND a.eligibility_status IN ('eligible','eligible_observed')
+        AND a.positive_indicator IS NOT NULL AND a.negative_indicator IS NOT NULL AND {complete}),
+        common AS (SELECT company_id,entry_session FROM eligible GROUP BY 1,2
+                   HAVING count(DISTINCT measurement_id)=?)
+        SELECT e.company_id,e.entry_session,e.positive_indicator,e.negative_indicator,e.news_count,e.y
+        FROM eligible e JOIN common c USING(company_id,entry_session)
+        WHERE e.measurement_id=? ORDER BY 1,2""", [*ids, len(ids), mid]).fetchall()
+
+
 def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionContext, *, config: dict | None = None) -> dict:
     import duckdb
     import math
@@ -5140,18 +5573,36 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
             raise StageError("E_CONFIG_PENDING", "D10 no corresponde a la configuración/población del panel.", Status.BLOCKED)
         if panel_cfg.get("coverage_policy") != cfg["coverage_policy"]:
             raise StageError("E_CONFIG_PENDING", "La política de cobertura no coincide con el panel.", Status.BLOCKED)
+        comparison_ids = cfg.get("comparison_measurement_ids")
+        if comparison_ids is None and cfg["purpose"] == "synthetic":
+            comparison_ids = [measurement_id]
+        elif comparison_ids is None:
+            candidates = con.execute("SELECT sp.measurement_id,m.system FROM scientific_panels sp JOIN measurements m USING(measurement_id) WHERE m.system IN ('finbert','loughran_mcdonald')").fetchall()
+            candidates = [(mid, system) for mid, system in candidates
+                          if json.loads(con.execute("SELECT config_json FROM scientific_panels WHERE measurement_id=?", [mid]).fetchone()[0]).get("decision_revision") == cfg["panel_decision_revision"]]
+            if len(candidates) != 2 or {system for _, system in candidates} != {"finbert", "loughran_mcdonald"}:
+                raise StageError("E_CONFIG_PENDING", "D10 requiere los dos paneles comparables LM y FinBERT; declara comparison_measurement_ids si hay varias mediciones.", Status.BLOCKED)
+            comparison_ids = sorted(mid for mid, _ in candidates)
+        if (not isinstance(comparison_ids, list) or measurement_id not in comparison_ids
+                or len(set(comparison_ids)) != len(comparison_ids)):
+            raise ValueError("Mediciones comunes inválidas.")
+        comparison_systems = []
+        for other in comparison_ids:
+            other_cfg = _estado_panel(con, other)
+            keys = ("decision_revision", "purpose", "company_ids", "start", "end", "calendar_id", "aggregation", "mapping_revision", "price_revision", "coverage_revision", "coverage_policy", "adjustment_policy", "return_kind")
+            if any(other_cfg.get(key) != panel_cfg.get(key) for key in keys):
+                raise StageError("E_CONFIG_PENDING", "Los paneles de comparación tienen especificaciones distintas.", Status.BLOCKED)
+            comparison_systems.append(con.execute("SELECT system FROM measurements WHERE measurement_id=?", [other]).fetchone()[0])
+        if cfg["purpose"] == "study" and (len(comparison_ids) != 2 or set(comparison_systems) != {"finbert", "loughran_mcdonald"}):
+            raise StageError("E_CONFIG_PENDING", "El estudio requiere comparar LM y FinBERT sobre las mismas claves.", Status.BLOCKED)
+        cfg = {**cfg, "comparison_measurement_ids": comparison_ids}
         hac_sessions = None
         if cfg["covariance"] == "cluster_firm_hac" and panel_cfg.get("calendar_id") == "XNYS":
             hac_sessions = [str(day) for (day,) in con.execute(
                 "SELECT session FROM sessions WHERE calendar_id='XNYS' AND session BETWEEN ? AND ? ORDER BY session",
                 [panel_cfg["start"], panel_cfg["end"]]).fetchall()]
         for target in targets:
-            common_filter = " AND ".join("p." + t + " IS NOT NULL" for t in targets)
-            rows = con.execute(f"""SELECT p.company_id,p.entry_session,a.positive_indicator,a.negative_indicator,a.news_count,p.{target}
-                FROM panel p JOIN aggregates a ON p.company_id=a.company_id AND p.entry_session=a.entry_session
-                AND p.measurement_id=a.measurement_id AND p.panel_revision=a.aggregate_revision
-                WHERE p.measurement_id=? AND a.eligibility_status IN ('eligible','eligible_observed') AND p.{target} IS NOT NULL
-                AND a.positive_indicator IS NOT NULL AND a.negative_indicator IS NOT NULL AND {common_filter} ORDER BY 1,2""", [measurement_id]).fetchall()
+            rows = _filas_asociaciones_comunes(con, measurement_id, target, targets, comparison_ids)
             keys = [(r[0], str(r[1])) for r in rows]
             if len(set(keys)) != len(keys):
                 raise StageError("E_INVARIANT", "El JOIN duplica claves del panel.", Status.BLOCKED)
@@ -6138,10 +6589,12 @@ def _exigir_copia_trabajo(db_path: Path) -> Path:
             continue
         try:
             with closing(sqlite3.connect(registry.as_uri() + "?mode=ro", uri=True)) as connection:
-                paths = connection.execute("SELECT path FROM revisions").fetchall()
+                paths = connection.execute("SELECT revision_id,path FROM revisions").fetchall()
         except sqlite3.Error as error:
             raise ValueError("No se pudo comprobar la inmutabilidad de la base publicada.") from error
-        if any((Path(row[0]) / "datos.duckdb").resolve() == db_path for row in paths):
+        if any(db_path in ((Path(stored) / "datos.duckdb").resolve(),
+                           (registry.parent / "bases" / revision / "datos.duckdb").resolve())
+               for revision, stored in paths):
             raise ValueError("La revisión publicada es inmutable: ejecuta la etapa sobre una copia de trabajo.")
     return db_path
 
@@ -7334,7 +7787,189 @@ def _verificar_metodo_t165():
     return 0
 
 
+def _verificar_cierre_poblacion():
+    import duckdb
+    from unittest.mock import patch
+
+    with TemporaryDirectory() as temp:
+        root = Path(temp)
+        db = root / "calendario.duckdb"
+        source = root / "evidencia.txt"
+        db.write_bytes(b"base de fixture")
+        source.write_bytes(b"evidencia de fixture")
+        ref = {"path": source.name, "sha256": _hash_archivo(source)}
+        historical = root / "informe_historico.html"
+        quote = "Synthetic TEST common stock was incorporated in Delaware and remained the same instrument throughout 2010 through 2019."
+        historical.write_text("<html><body><h1>Synthetic historical report</h1><p>" + quote + "</p></body></html>", encoding="utf-8")
+        historical_ref = {"path": historical.name, "sha256": _hash_archivo(historical),
+                          "format": "html", "document_type": "annual_report", "document_date": "2020-02-01",
+                          "source_url": "https://example.test/synthetic-historical-report"}
+        def historical_review(rejected=False):
+            attributes = ("identity", "exclusion") if rejected else ("identity", "instrument", "domicile", "continuity")
+            return {"schema_version": 1, "study_period": list(STUDY_PERIOD), "assessed_by": "synthetic fixture",
+                    "assessed_at": "2026-11-25", "claims": [
+                        {"attribute": attribute, "finding": "Synthetic documentary assessment for regression testing.",
+                         "period": list(STUDY_PERIOD), "passages": [{"document": historical_ref, "quote": quote,
+                            "locator": {"section": "Synthetic historical report"}}]} for attribute in attributes]}
+        ranks = root / "noticias_por_empresa.csv"
+        pairs = root / "noticias_por_empresa_e_instrumento.csv"
+        identifiers = [f"sec:{number:03d}" for number in range(53)]
+        ranks.write_text("empresa,noticias_canonicas\n" + "".join(
+            f"{company},100\n" for company in identifiers), encoding="utf-8")
+        pairs.write_text("empresa,ticker_historico_propuesto,noticias_canonicas\n" + "".join(
+            f"{company},TEST,100\n" for company in identifiers), encoding="utf-8")
+        ranking = root / "ranking_manifest.json"
+        write_json(ranking, {"start": STUDY_PERIOD[0], "end": STUDY_PERIOD[1], "mapping_revision": "mapping_v1",
+                             "database": db.name, "database_sha256": _hash_archivo(db),
+                             "ranked_companies": 53, "ranked_pairs": 53,
+                             "rankings": {path.name: _hash_archivo(path) for path in (ranks, pairs)}})
+        evidence = root / "candidatas.json"
+        dossiers = {company: {"identity_status": "verified", "price_status": "complete", "ticker": "TEST",
+                              "domicile": "US", "instrument_kind": "common_stock",
+                              "identity_evidence": [historical_ref], "price_evidence": [ref], "coverage": 1.0,
+                              "historical_review": historical_review()}
+                    for company in identifiers}
+        dossiers[identifiers[0]].update(identity_status="rejected", reason="Ficha de descarte",
+                                       historical_review=historical_review(rejected=True))
+        first_pending = dossiers.pop(identifiers[1])
+        inputs = root / "insumos.json"
+        write_json(inputs, {"lm": ref, "finbert": {"id": "ProsusAI/finbert", "revision": "fixture", "files": [ref]},
+                            "benchmark_spy": {"raw": ref}})
+        dates = [date(2010, 1, 1) + timedelta(days=index) for index in range(20)]
+        prices = root / "precios.csv"
+        header = ("instrument_id", "session", "open", "close", "instrument_kind", "adjustment_policy", "source_ref")
+        with prices.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(header)
+            for company in identifiers + ["SPY"]:
+                length = 18 if company == identifiers[2] else 19
+                for day in dates[:length]:
+                    writer.writerow((company, day, 100, 101, "benchmark" if company == "SPY" else "equity",
+                                     "total_return_adjusted_same_factor_ohlc", ref["sha256"]))
+        def execute(name):
+            return cerrar_poblacion_estudio(
+                ranking, evidence, prices, inputs, ExecutionContext(name, root / name, Event(), lambda _: None))
+        with patch(f"{__name__}._calendario_xnys", return_value=([(day, None, None) for day in dates], "fixture")):
+            write_json(evidence, {"companies": dossiers})
+            blocked = execute("blocked")
+            assert blocked["status"] == "blocked" and blocked["eligible_count"] == 50
+            assert blocked["blockers"] == ["unresolved_higher_ranked_candidates"]
+            assert not (root / "blocked" / "poblacion_congelada.json").exists()
+            dossiers[identifiers[1]] = first_pending
+            write_json(evidence, {"companies": dossiers})
+            done = execute("complete")
+            frozen = leer_config_cientifica(Path(done["population"]))
+            selection = [row["company_id"] for row in frozen["companies"]]
+            assert selection == [identifiers[1], *identifiers[3:52]]
+            assert all(row["coverage"] == .95 for row in frozen["companies"])
+            report = leer_config_cientifica(Path(done["report"]))
+            assert report["reviews"][2]["reason"] == "coverage_below_95_percent"
+            assert report["reviews"][2]["coverage"] == .90
+            assert report["frozen_sha256"] == _hash_archivo(Path(done["population"]))
+            with Path(frozen["prices"]["path"]).open(encoding="utf-8", newline="") as stream:
+                output = list(csv.DictReader(stream))
+            assert len(output) == 51 * 19
+            assert {row["instrument_id"] for row in output} == set(selection) | {"SPY"}
+            imported = root / "cotizaciones.duckdb"
+            with closing(duckdb.connect(str(imported))) as con:
+                con.execute(BASE_DDL)
+            price_ctx = ExecutionContext("prices", root / "load-prices", Event(), lambda _: None)
+            result = importar_precios(imported, Path(frozen["prices"]["path"]), price_ctx, frozen["prices"]["revision"])
+            assert result["rows"] == len(output)
+            assert result["source_sha256"] == frozen["prices"]["sha256"]
+            assert leer_poblacion_definitiva(Path(done["population"])) == frozen
+            original_prices = prices.read_bytes()
+            with prices.open(encoding="utf-8", newline="") as stream:
+                records = list(csv.DictReader(stream))
+            with prices.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=header)
+                writer.writeheader()
+                writer.writerows(row for row in records if row["instrument_id"] != "SPY" or row["session"] == str(dates[0]))
+            assert execute("spy-incomplete")["status"] == "blocked", "Se aceptó SPY con una sola sesión."
+            prices.write_bytes(original_prices)
+            # Una inclusión o exclusión anterior no puede apoyarse solo en una ficha.
+            accepted_review = dossiers[identifiers[1]].pop("historical_review")
+            write_json(evidence, {"companies": dossiers})
+            assert execute("legacy-inclusion")["status"] == "blocked"
+            dossiers[identifiers[1]]["historical_review"] = accepted_review
+            rejected_review = dossiers[identifiers[0]].pop("historical_review")
+            write_json(evidence, {"companies": dossiers})
+            assert execute("legacy-exclusion")["status"] == "blocked"
+            dossiers[identifiers[0]]["historical_review"] = rejected_review
+            # Un pasaje inventado no valida un original auténtico.
+            accepted_review["claims"][0]["passages"][0]["quote"] = "Invented historical sentence absent from the archived source."
+            write_json(evidence, {"companies": dossiers})
+            assert execute("invented-passage")["status"] == "blocked"
+            accepted_review["claims"][0]["passages"][0]["quote"] = quote
+            write_json(evidence, {"companies": dossiers})
+            original_bytes = historical.read_bytes()
+            historical.write_bytes(original_bytes + b"altered")
+            try:
+                leer_poblacion_definitiva(Path(done["population"]))
+            except ValueError as error:
+                assert "huella" in str(error).lower()
+            else:
+                raise AssertionError("Se aceptó una fuente histórica modificada tras el cierre.")
+            historical.write_bytes(original_bytes)
+            original_manifest = root / "originales.json"
+            originals = {}
+            for company in identifiers + ["SPY"]:
+                length = 18 if company == identifiers[2] else 19
+                symbol = "SPY" if company == "SPY" else "TEST"
+                original = root / f"{company.replace(':', '-')}.json"
+                write_json(original, {"chart": {"error": None, "result": [{
+                    "meta": {"symbol": symbol, "currency": "USD", "dataGranularity": "1d",
+                             "instrumentType": "ETF" if company == "SPY" else "EQUITY",
+                             "exchangeTimezoneName": "America/New_York"},
+                    "timestamp": [int(datetime(day.year, day.month, day.day, 16, tzinfo=timezone.utc).timestamp())
+                                  for day in dates[:length]],
+                    "indicators": {"quote": [{"open": [102] * length, "close": [104] * length}],
+                                   "adjclose": [{"adjclose": [52] * length}]}
+                }]}})
+                originals[company] = {"path": original.name, "sha256": _hash_archivo(original), "symbol": symbol}
+            write_json(original_manifest, {"window": ["2009-12-01", "2020-02-28"], "series": originals})
+            for dossier in dossiers.values():
+                dossier.pop("price_status")
+                dossier.pop("price_evidence")
+            write_json(evidence, {"companies": dossiers})
+            source_config = leer_config_cientifica(inputs)
+            source_config["benchmark_spy"]["raw"] = originals["SPY"]
+            write_json(inputs, source_config)
+            archived_result = cerrar_poblacion_estudio(
+                ranking, evidence, original_manifest, inputs,
+                ExecutionContext("originals", root / "originals", Event(), lambda _: None))
+            archived_population = Path(archived_result["population"])
+            archive_frozen = leer_poblacion_definitiva(archived_population)
+            assert [row["company_id"] for row in archive_frozen["companies"]] == selection
+            with Path(archive_frozen["prices"]["path"]).open(encoding="utf-8", newline="") as stream:
+                assert all((float(row["open"]), float(row["close"])) == (51, 52)
+                           for row in csv.DictReader(stream))
+            archived_population.write_bytes(archived_population.read_bytes() + b" ")
+            try:
+                leer_poblacion_definitiva(archived_population)
+            except ValueError as error:
+                assert "huella" in str(error)
+            else:
+                raise AssertionError("Se aceptó una lista congelada modificada.")
+            historical_ref["sha256"] = historical_ref["sha256"].upper()
+            write_json(evidence, {"companies": dossiers})
+            uppercase = cerrar_poblacion_estudio(ranking, evidence, original_manifest, inputs,
+                ExecutionContext("uppercase-digest", root / "uppercase-digest", Event(), lambda _: None))
+            assert leer_poblacion_definitiva(Path(uppercase["population"]))["companies"]
+            ranks.write_text("empresa,noticias_canonicas\n", encoding="utf-8")
+            try:
+                execute("manipulated")
+            except ValueError as error:
+                assert "Huella incorrecta" in str(error)
+            else:
+                raise AssertionError("Se aceptó una clasificación alterada.")
+    return 0
+
+
+
 def verificar_sistema(suite: str) -> int:
+    if suite == "poblacion":
+        return _verificar_cierre_poblacion()
     if suite == "e2e":
         for verifier in (_verificar_volumen_e2e, _verificar_importacion_sesiones,
                          _verificar_importacion_cobertura, _verificar_respaldo_y_cancelacion_qwen,
@@ -8610,6 +9245,12 @@ def main() -> int:
     publish.add_argument("--salida", type=Path, required=True)
     accept = commands.add_parser("aceptacion", help="Generar matriz V01–V58 con pruebas frescas y pendientes explícitos")
     accept.add_argument("--salida", type=Path, required=True)
+    population = commands.add_parser("cerrar-poblacion", help="Verificar y congelar las 50 empresas del estudio")
+    population.add_argument("clasificacion", type=Path, help="ranking_manifest.json")
+    population.add_argument("--evidencia", type=Path, required=True, help="Expedientes JSON de las candidatas")
+    population.add_argument("--precios", type=Path, required=True, help="CSV de cotizaciones o manifiesto JSON de originales Yahoo")
+    population.add_argument("--insumos", type=Path, required=True, help="JSON con referencias a LM y FinBERT")
+    population.add_argument("--salida", type=Path, required=True, help="Directorio nuevo para esta revisión")
     drafts = commands.add_parser("plantillas-ciencia", help="Guardar propuesta de configuración sin confirmar")
     drafts.add_argument("--salida", type=Path, required=True)
     resolve = commands.add_parser("resolver-ticker", help="Consultar ticker histórico por nombre y fecha, sin Qwen")
@@ -8626,7 +9267,7 @@ def main() -> int:
     confirm.add_argument("manifest", type=Path)
     confirm.add_argument("impact", type=Path)
     verify.add_argument("--suite", required=True,
-                        choices=("contratos", "fuente", "auditoria", "tratamientos", "duckdb", "limpieza", "medicion", "ciencia", "ridge", "publicacion", "e2e", "aceptacion", "integracion"))
+                        choices=("contratos", "fuente", "auditoria", "tratamientos", "duckdb", "limpieza", "medicion", "ciencia", "ridge", "publicacion", "e2e", "aceptacion", "integracion", "poblacion"))
     args = parser.parse_args()
     try:
         if args.command == "diagnostico":
@@ -8640,6 +9281,15 @@ def main() -> int:
             if result:
                 return result
             print(f"Comprobaciones de {args.suite} superadas.")
+        elif args.command == "cerrar-poblacion":
+            ctx = ExecutionContext(uuid4().hex, args.salida, Event(), lambda _: None)
+            try:
+                result = cerrar_poblacion_estudio(args.clasificacion, args.evidencia, args.precios, args.insumos, ctx)
+            except (csv.Error, KeyError, TypeError) as error:
+                raise ValueError(f"Archivo de población con estructura inválida: {error}.") from error
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            if result["status"] == "blocked":
+                return 2
         elif args.command == "plantillas-ciencia":
             print(json.dumps(guardar_plantillas_cientificas(args.salida), ensure_ascii=False, indent=2))
         elif args.command in ("asignar-sesiones", "importar-sesiones", "importar-precios", "sentimiento-diccionario"):

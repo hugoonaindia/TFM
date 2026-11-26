@@ -11,6 +11,22 @@ Estas instrucciones se aplican a toda la carpeta y sus subcarpetas. Al iniciar c
 
 ## Estado actual
 
+Actualización T175 (26 de noviembre de 2026). Controles de originales/pasajes históricos implementados. Cierre parcial bloqueado: primera tanda de 61 con 1 elegible documental, 7 excluidas y 53 pendientes de integrar/acreditar. Corregidas y probadas protección tras traslado, cobertura SPY y muestra común D10. T173 se conserva; población definitiva, revisión/validación global y análisis pendientes. Véase maestro 15.26.44 y JSON 0.1.139.
+
+Actualización T174 (25 de noviembre de 2026). Revisión de lógica, matemáticas y evidencia con cinco hallazgos pendientes: protección de revisiones tras traslado, acreditación histórica T173, rutas congeladas, muestra común D10 entre métodos y cobertura SPY. El cierre se conserva como artefacto técnico pendiente de reacreditación histórica. Reproducidos los 131.478 precios desde 51 originales; doce suites y tres grupos en verde, fuente falla en sandbox. Sin cambios de producción ni análisis definitivo. Ver `REVISION_INTEGRAL_T174.md`, maestro 15.26.43 y JSON 0.1.138.
+
+Actualización T173 (25 de noviembre de 2026). Congeladas las 50 empresas del FNSPID completo en `pruebas/T173/cierre-validado/`. Se revisaron 61 candidatas, con corte en DUK y 2.578 sesiones por empresa más SPY. Pendiente el análisis definitivo. Ver maestro 15.26.42 y JSON 0.1.137.
+
+Actualización T172 (25 de noviembre de 2026). Selector definitivo desde originales Yahoo, cobertura calculada y manifiesto validado por el lanzador. Ensayo real: 42 de las primeras 50 candidatas alcanzan el mínimo de cobertura con los originales probados. Pendiente acreditar los expedientes históricos y cerrar la población. Ver maestro 15.26.41 y JSON 0.1.136.
+
+Actualización T171 (25 de noviembre de 2026). Implementado y verificado el cierre de 50 empresas conforme a D04/D06 con clasificación, evidencia archivada y cobertura recalculada. La prueba real sobre 7.037 identificadores queda bloqueada hasta completar los expedientes. Ver maestro 15.26.40 y JSON 0.1.135.
+
+Actualización T170 (25 de noviembre de 2026). FNSPID completo cargado en DuckDB aislada, con 13.042.040 noticias y 3.752.275 vínculos. Calendario XNYS y clasificación de 7.037 identificadores verificados. Pendientes las 50 empresas y el análisis. Ver maestro 15.26.39 y JSON 0.1.134.
+
+Actualización T169 (24 de noviembre de 2026). Verificadas 37 series de acciones reutilizables si son elegibles y SPY, con 97.964 filas importadas en prueba aislada. Derivado reconstruido desde JSON originales. T168 continúa y la población sigue pendiente. Ver maestro 15.26.38 y JSON 0.1.132.
+
+Actualización T168 (24 de noviembre de 2026). Iniciada la simulación del FNSPID completo, aislada en `pruebas/T168/`, con Qwen por lotes y la huella del original verificada. Pendientes el resultado del control de calidad, la población congelada y el análisis. Ver maestro 15.26.37 y JSON 0.1.131.
+
 Actualización T167 (24 de noviembre de 2026). Corregidos los hallazgos de T166 sobre HAC y diagnóstico de D10, copia y publicación científica, importaciones y panel, purga y periodo de Ridge y títulos de interfaz. Piloto T157 contrastado en solo lectura. Ver maestro 15.26.36 y JSON 0.1.130. La población definitiva y el recorrido a escala siguen pendientes.
 
 Actualización T166 (24 de noviembre de 2026). Revisión con Superpowers sobre `273dc7e`. Reproducidos el desorden temporal de HAC en paneles no balanceados, la omisión de transacciones DuckDB al publicar desde una copia con WAL, y otros defectos de integridad y Ridge. Sin cambios de código. Aceptación 49/58, nueve parciales. Ver `REVISION_SUPERPOWERS_T166.md`, maestro 15.26.35 y JSON 0.1.129. Pendientes las correcciones, la población definitiva y el recorrido a escala.

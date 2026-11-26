@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.14.7"
-# dependencies = ["customtkinter==5.2.2", "duckdb==2.0.0", "pytz==2026.6", "torch==2.11.0", "transformers==4.57.6", "exchange-calendars==4.11.3", "numpy==2.5.5"]
+# dependencies = ["customtkinter==5.2.2", "duckdb==2.0.0", "pytz==2026.6", "torch==2.11.0", "transformers==4.57.6", "exchange-calendars==4.11.3", "numpy==2.5.5", "pypdf==7.1.0", "cryptography==50.0.2"]
 # ///
 """Interfaz local de la aplicación del TFM."""
 
