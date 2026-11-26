@@ -11,6 +11,8 @@ Estas instrucciones se aplican a toda la carpeta y sus subcarpetas. Al iniciar c
 
 ## Estado actual
 
+Actualización T177 (26 de noviembre de 2026). Resueltas las 53 candidatas pendientes de T175: prevalidador sobre 61 con 52 documentaciones de inclusión, 9 descartes documentales y cero pendientes. Cierre nuevo en `pruebas/T177/cierre-validado/`: 50 seleccionadas tras revisar 60, diez exclusiones y corte en LLY; BKR entra tras reconciliar BHI/BHGE/BKR y DUK queda elegible fuera del corte. Verificados manifiesto, originales y 131.478 precios, con 2.578 sesiones por serie y SPY. T173/T175 se conservan; revisión humana independiente y estudio definitivo pendientes. Véanse `RESOLUCION_CANDIDATAS_T177.md`, maestro 15.26.47 y JSON 0.1.142.
+
 Actualización T175 (26 de noviembre de 2026). Controles de originales/pasajes históricos implementados. Cierre parcial bloqueado: primera tanda de 61 con 1 elegible documental, 7 excluidas y 53 pendientes de integrar/acreditar. Corregidas y probadas protección tras traslado, cobertura SPY y muestra común D10. T173 se conserva; población definitiva, revisión/validación global y análisis pendientes. Véase maestro 15.26.44 y JSON 0.1.139.
 
 Actualización T174 (25 de noviembre de 2026). Revisión de lógica, matemáticas y evidencia con cinco hallazgos pendientes: protección de revisiones tras traslado, acreditación histórica T173, rutas congeladas, muestra común D10 entre métodos y cobertura SPY. El cierre se conserva como artefacto técnico pendiente de reacreditación histórica. Reproducidos los 131.478 precios desde 51 originales; doce suites y tres grupos en verde, fuente falla en sandbox. Sin cambios de producción ni análisis definitivo. Ver `REVISION_INTEGRAL_T174.md`, maestro 15.26.43 y JSON 0.1.138.

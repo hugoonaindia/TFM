@@ -2,7 +2,9 @@
 
 Fecha de apertura: 9 de noviembre de 2026. Registro asociado: `DIARIO_IA.md`.
 
-### Estado vigente (T168–T176, 26 de noviembre de 2026)
+### Estado vigente (T168–T177, 26 de noviembre de 2026)
+
+T177 resolvió las 53 pendientes documentales de T175 conforme a la opción A de T176. El prevalidador de las primeras 61 registra 52 documentaciones de inclusión, nueve descartes documentales y cero pendientes. El cierre completo revisó 60 candidatas, excluyó diez —incluida JWN por indisponibilidad de serie en Yahoo— y congeló 50 con corte en LLY. Se verificaron el manifiesto, las huellas y 131.478 precios con 2.578 sesiones comunes por cada acción y SPY. Entra BKR tras reconciliar BHI/BHGE/BKR; DUK sigue elegible fuera del corte. Los dictámenes de continuidad explicitan sus inferencias documentales y no constituyen certificación externa diaria ni revisión humana independiente. T173/T175 se conservan; el estudio científico definitivo sigue pendiente. Véanse 15.26.47 y `RESOLUCION_CANDIDATAS_T177.md`.
 
 T176 preespecificó el criterio de cierre: resolver cada pendiente por orden de rango como elegible o descarte documentado, conservando 50 empresas y la política `archived_passages_v1`. Se añadió la guía de expedientes y el prevalidador `verificar-expedientes`, que no sustituye al cierre con cobertura XNYS. También se dejaron en verde las comprobaciones locales disponibles: 13 suites y matriz 49/58 con 9 parciales. La población definitiva sigue bloqueada y sin análisis. Véanse 15.26.45–46.
 
@@ -1696,6 +1698,29 @@ Comprobaciones ejecutadas: regresiones de fichas propias, citas inventadas, peri
 
 Nota posterior del 26 de noviembre, T175. La revisión independiente de las correcciones confirmó las reproducciones de traslado y muestra común; detectó una discrepancia menor entre cierre y lector con SHA256 en mayúsculas. Se corrigió la comparación y la referencia devuelta, y la suite población pasó con una nueva regresión de cierre/lectura en ese caso. Publicación y e2e pasaron tras las correcciones principales; los expedientes históricos siguen en integración. Los agentes de investigación pudieron reanudarse al estar nuevamente disponibles, sin tratar como completas sus entregas interrumpidas.
 
+##### Bloqueantes actuales y posibles soluciones (T175, estado de trabajo)
+
+Registro anadido el 26 de noviembre de 2026 a peticion del usuario (resumen operativo). No sustituye al maestro ni al diario; es un estado de trabajo para priorizar el cierre.
+
+Bloqueantes principales:
+- Poblacion/cierre no validado definitivamente: tanda parcial referida en T175 con 1 elegible documental, 7 excluidas y 53 pendientes de integrar/acreditar; T173 se conserva sin certificacion historica completa hasta reacreditacion documental.
+- Reproducibilidad de manifiestos/rutas: manifiestos congelados con rutas de otra maquina provocaron fallos; se requiere resolucion portable y verificacion de huellas antes de ejecutar el estudio.
+- Guardas tras traslado/copia: T174 documento riesgo de escritura sobre revisiones publicadas tras copiar el arbol; T175 reporta correcciones y pruebas en el ambito descrito. Mantener pruebas/repros reproducibles como parte del cierre operativo.
+- Comparabilidad D10 y cobertura SPY: T175 indica ajustes/probados (muestra comun entre LM y FinBERT, cobertura SPY en reglas descritas), con poblacion definitiva, revision/validacion global y analisis pendientes.
+- Regresion/calidad: validacion repartida en `pruebas/` y suites citadas en documentos; conviene una puerta automatizada minima para invariantes criticos.
+- Cierre cientifico: pendientes poblacion definitiva, validacion global, analisis definitivo e integracion documental completa de las correcciones recientes.
+
+Posibles soluciones (prioridad):
+1. Checklist de acreditacion documental por empresa (fuente primaria, pasajes localizados, campos clave) y distincion explicita entre "seleccion tecnica" y "acreditado".
+2. Manifiestos portables (rutas relativas o resolucion documentada) con verificacion de `sha256` y validacion previa obligatoria.
+3. Pruebas/repros de traslado que rechacen escrituras sobre revisiones mal registradas y procedimiento oficial de copia/movimiento documentado.
+4. Interseccion de muestras congelada para comparaciones entre metodos con artefactos de perdidas publicadas.
+5. Criterios explicitos de cobertura SPY (umbral/extremos) con tests sinteticos y sobre datos reales congelados.
+6. Conjunto minimo de tests "gate" para invariantes criticos, con registro en diario/maestro.
+7. Checklist final antes del analisis: poblacion acreditada, manifiestos validados, guards probados, muestras/coberturas verificadas, entorno/deps congelados.
+
+Referencia operativa: `RESUMEN_ESTADO_T175.md` y `REVISION_INTEGRAL_T174.md`.
+
 #### 15.26.45 Criterio de cierre preespecificado y prevalidador (T176)
 
 26 de noviembre de 2026. El usuario aceptó la opción A: mantener la regla vigente sin rebajar la evidencia. Cada candidata pendiente se resuelve por orden de clasificación como elegible —identidad, instrumento, domicilio y continuidad acreditados con originales y pasajes— o como descarte documentado —identidad y causa—. No se omiten pendientes, no se reduce el número de 50 empresas y no se aceptan fichas propias ni fotografías actuales como prueba del periodo. La regla queda fijada antes de examinar asociaciones bursátiles; la decisión de incluir o excluir no puede apoyarse en resultados del análisis.
@@ -1711,6 +1736,18 @@ Comprobaciones: desarrollo con TDD; suite `poblacion` en verde, incluidas regres
 Para `medicion` se instaló `transformers==4.57.6` únicamente en el entorno aislado temporal, sin cambiar los metadatos PEP 723 ni instalar dependencias en el proyecto. La importación arrastraba TensorFlow del sistema, compilado contra NumPy 1.x, por lo que la suite se ejecutó con `USE_TF=0 TRANSFORMERS_NO_TF=1`; el modelo diminuto es local y con semilla 42, sin descarga ni pretensión de calidad predictiva. La suite pasó.
 
 Resultado final en esta copia: trece suites en verde —`contratos`, `fuente`, `auditoria`, `tratamientos`, `duckdb`, `limpieza`, `medicion`, `ciencia`, `ridge`, `publicacion`, `e2e`, `integracion` y `poblacion`—. La ejecución fresca de `aceptacion` generó la matriz `output/runs/a7dc6ace…/aceptacion_V01_V58.json` con 49 `passed`, 9 `partial` y 0 `not_verified`; el código de salida 2 es el comportamiento previsto mientras queden parciales. Los nueve parciales son limitaciones ya documentadas de verificación visual/manual, trazabilidad completa de procedencias, idempotencia entre identificadores de ejecución distintos y normalización de fecha sin hora desde el origen. `py_compile` y `ruff check --select E9,F63,F7,F82` siguen sin hallazgos. No existen expedientes reales en esta copia, por lo que la población y el análisis científico siguen pendientes. Sin commit ni push.
+
+#### 15.26.47 Resolución de las 53 candidatas y nuevo cierre documental (T177)
+
+26 de noviembre de 2026. Petición literal: «vamos a resolver las 53 candidatas». Se integraron los originales históricos locales de T175, se localizaron y archivaron los documentos faltantes y se redactaron 53 dictámenes con fuentes identificadas, SHA256, páginas/secciones y pasajes reproducibles por el validador vigente. Se mantuvieron la opción A, el orden de clasificación y el requisito de 50 empresas. La coincidencia de identidad fiscal, jurisdicción y clase en los originales extremos fundamenta una inferencia explícita de continuidad; los cambios societarios se documentan adicionalmente. No se examinaron asociaciones bursátiles del estudio para elegir candidatas. Los intentos HTTP fallidos y las páginas de navegación quedaron diferenciados de los originales utilizados. Se inspeccionaron visualmente 18 páginas de casos especiales, portadas con logotipos y formularios conjuntos.
+
+El prevalidador sobre las primeras 61 candidatas registra 52 documentaciones de inclusión, nueve descartes documentales y cero pendientes; las 53 pendientes previas están resueltas. Nordstrom tiene identidad y acción histórica acreditadas, pero el cierre la excluye por falta de serie en Yahoo: se archivaron respuestas 404 semánticas de ambos hosts, con «No data found, symbol may be delisted», y se conserva el comunicado primario de retirada de 2025. El dictamen se limita a ese proveedor y fecha, no a la inexistencia universal de precios. FB se descarta por la IPO de mayo de 2012 declarada en el original histórico; EWJ por su identificación como ETF en el informe anual de iShares de 2014.
+
+BLK se acredita mediante los formularios de 2010 y 2019 del emisor histórico; el documento de 2024 se usa únicamente para reconciliar el catálogo posterior con el canje automático de una acción por una. CMCSA se mantiene como clase A elegida, distinta de CMCSK antes del canje documentado de diciembre de 2015. BHI/BHGE/BKR se reconcilian con el original regulatorio y comunicado de 2010, el 10-K 2016, la consumación de 2017 y el 10-K 2019: canje de una acción por una más dividendo especial de 17,50 USD, declaración expresa de predecessor issuer y cambio de BHGE a BKR en octubre de 2019. El dividendo de 17,50 USD consta el 5 de julio de 2017 en el JSON original Yahoo verificado. Este dictamen corrige la exclusión provisional T173 por ruptura no reconciliada del instrumento; no atribuye la constitución del nuevo emisor al antiguo.
+
+El selector completo guardó `pruebas/T177/cierre-validado/` con estado complete, sin bloqueos: 60 candidatas revisadas, diez excluidas y 50 elegibles, con corte en LLY, puesto 60. Respecto de T173 entra BKR y sale DUK por el corte; DUK conserva expediente documental completo y no se declara inelegible. Se verificó `leer_poblacion_definitiva`, que reprodujo los dictámenes y sus originales, y se comprobaron las 131.478 filas de 51 series, con 2.578 sesiones comunes cada una, apertura/cierre positivos y ausencia de duplicados. SPY tiene cobertura completa. Los manifiestos nuevos usan rutas D: resolubles en este entorno; los cierres anteriores no se reescriben.
+
+Entorno del cierre: Python 3.14.7, DuckDB 2.0.0, pypdf 7.1.0 y exchange-calendars 4.11.3 en entorno temporal uv; el intento offline no encontró pypdf en caché y se preparó el entorno sin instalación persistente del proyecto. El prevalidador previo se ejecutó con Python 3.11 y pypdf 7.1.0. No se modificaron los dos archivos de producción, las bases reales ni los originales T173/T175; no se ejecutaron mediciones LM/FinBERT o análisis definitivo ni se repitieron suites globales de software. Informe trazable en `RESOLUCION_CANDIDATAS_T177.md`, dictámenes, fuentes y controles en `pruebas/T177/`. La revisión humana independiente de estos dictámenes, la validación del recorrido científico completo y el análisis siguen pendientes. Sin commit ni push.
 
 ## Biblioteca local de artículos
 
