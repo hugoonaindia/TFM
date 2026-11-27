@@ -11,6 +11,8 @@ Estas instrucciones se aplican a toda la carpeta y sus subcarpetas. Al iniciar c
 
 ## Estado actual
 
+Actualización T178 (27 de noviembre de 2026). Validación técnica aislada del cierre T177: trece suites, tres grupos, callbacks y controles estáticos superados; recorrido real de 3.977 titulares y 50 empresas con calendario, LM/FinBERT, paneles, D10 y Ridge. Ver `VALIDACION_RECORRIDO_T178.md` y maestro 15.26.48. Corpus completo y revisión humana pendientes; el entorno actual usa PyTorch CPU y requiere verificar CUDA antes de la escala definitiva.
+
 Actualización T177 (26 de noviembre de 2026). Resueltas las 53 candidatas pendientes de T175: prevalidador sobre 61 con 52 documentaciones de inclusión, 9 descartes documentales y cero pendientes. Cierre nuevo en `pruebas/T177/cierre-validado/`: 50 seleccionadas tras revisar 60, diez exclusiones y corte en LLY; BKR entra tras reconciliar BHI/BHGE/BKR y DUK queda elegible fuera del corte. Verificados manifiesto, originales y 131.478 precios, con 2.578 sesiones por serie y SPY. T173/T175 se conservan; revisión humana independiente y estudio definitivo pendientes. Véanse `RESOLUCION_CANDIDATAS_T177.md`, maestro 15.26.47 y JSON 0.1.142.
 
 Actualización T175 (26 de noviembre de 2026). Controles de originales/pasajes históricos implementados. Cierre parcial bloqueado: primera tanda de 61 con 1 elegible documental, 7 excluidas y 53 pendientes de integrar/acreditar. Corregidas y probadas protección tras traslado, cobertura SPY y muestra común D10. T173 se conserva; población definitiva, revisión/validación global y análisis pendientes. Véase maestro 15.26.44 y JSON 0.1.139.
