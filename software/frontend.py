@@ -1,6 +1,12 @@
 # /// script
 # requires-python = "==3.14.7"
-# dependencies = ["customtkinter==5.2.2", "duckdb==2.0.0", "pytz==2026.6", "torch==2.11.0", "transformers==4.57.6", "exchange-calendars==4.11.3", "numpy==2.5.5", "pypdf==7.1.0", "cryptography==50.0.2"]
+# dependencies = ["customtkinter==5.2.2", "duckdb==2.0.0", "pytz==2026.6", "torch==2.11.0+cu128; sys_platform == 'win32'", "torch==2.11.0; sys_platform != 'win32'", "transformers==4.57.6", "exchange-calendars==4.11.3", "numpy==2.5.5", "pypdf==7.1.0", "cryptography==50.0.2"]
+# [tool.uv.sources]
+# torch = { index = "pytorch-cu128", marker = "sys_platform == 'win32'" }
+# [[tool.uv.index]]
+# name = "pytorch-cu128"
+# url = "https://download.pytorch.org/whl/cu128"
+# explicit = true
 # ///
 """Interfaz local de la aplicación del TFM."""
 
@@ -1428,6 +1434,8 @@ class TfmWindow(ctk.CTk):
         labels = {"positive": "Positivas", "negative": "Negativas", "neutral": "Neutras", None: "Sin puntuar"}
         lines = [message, "", "Resultados por titular" if result.get("by_title")
                  else "Resultados por asignación empresarial"]
+        if result.get("unscored_titles"):
+            lines[1:1] = [f"Titulares no puntuables: {result['unscored_titles']:,} · sin etiqueta ni probabilidades; motivo conservado en la exportación."]
         if quality := result.get("quality"):
             signals = ", ".join(f"{name.replace('_', ' ')}: {count:,}"
                                 for name, count in quality["language_signals"].items())

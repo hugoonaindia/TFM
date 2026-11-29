@@ -31,7 +31,7 @@ pruebas/
 .agents/
 
 # Bibliografía pesada: los PDF se conservan localmente; referencias y huellas en LEEME.md y manifest.json
-Bibliografia/*.pdf
+Documentacion_teorica/Bibliografia/*.pdf
 
 # Intermediarios voluminosos de QA documental
 tmp/docx_qa/
@@ -40,7 +40,7 @@ tmp/docx_qa/
 tmp/pdf_read_deps/
 
 # Documentos externos de terceros
-Guía para la elaboración Trabajo Fin de Estudios 2026.pdf
+Documentacion_teorica/Guía para la elaboración Trabajo Fin de Estudios 2026.pdf
 
 # Sistema
 Thumbs.db

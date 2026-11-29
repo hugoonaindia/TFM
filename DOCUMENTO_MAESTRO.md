@@ -4,19 +4,19 @@ Fecha de apertura: 9 de noviembre de 2026. Registro asociado: `DIARIO_IA.md`.
 
 ### Estado vigente (T168–T177, 26 de noviembre de 2026)
 
-T177 resolvió las 53 pendientes documentales de T175 conforme a la opción A de T176. El prevalidador de las primeras 61 registra 52 documentaciones de inclusión, nueve descartes documentales y cero pendientes. El cierre completo revisó 60 candidatas, excluyó diez —incluida JWN por indisponibilidad de serie en Yahoo— y congeló 50 con corte en LLY. Se verificaron el manifiesto, las huellas y 131.478 precios con 2.578 sesiones comunes por cada acción y SPY. Entra BKR tras reconciliar BHI/BHGE/BKR; DUK sigue elegible fuera del corte. Los dictámenes de continuidad explicitan sus inferencias documentales y no constituyen certificación externa diaria ni revisión humana independiente. T173/T175 se conservan; el estudio científico definitivo sigue pendiente. Véanse 15.26.47 y `RESOLUCION_CANDIDATAS_T177.md`.
+T177 resolvió las 53 pendientes documentales de T175 conforme a la opción A de T176. El prevalidador de las primeras 61 registra 52 documentaciones de inclusión, nueve descartes documentales y cero pendientes. El cierre completo revisó 60 candidatas, excluyó diez —incluida JWN por indisponibilidad de serie en Yahoo— y congeló 50 con corte en LLY. Se verificaron el manifiesto, las huellas y 131.478 precios con 2.578 sesiones comunes por cada acción y SPY. Entra BKR tras reconciliar BHI/BHGE/BKR; DUK sigue elegible fuera del corte. Los dictámenes de continuidad explicitan sus inferencias documentales y no constituyen certificación externa diaria ni revisión humana independiente. T173/T175 se conservan; el estudio científico definitivo sigue pendiente. Véanse 15.26.47 y `maestro §16.17`.
 
 T176 preespecificó el criterio de cierre: resolver cada pendiente por orden de rango como elegible o descarte documentado, conservando 50 empresas y la política `archived_passages_v1`. Se añadió la guía de expedientes y el prevalidador `verificar-expedientes`, que no sustituye al cierre con cobertura XNYS. También se dejaron en verde las comprobaciones locales disponibles: 13 suites y matriz 49/58 con 9 parciales. La población definitiva sigue bloqueada y sin análisis. Véanse 15.26.45–46.
 
 T175 implementa controles de originales históricos y corrige protección tras traslado, cobertura SPY y muestra común D10. El cierre documental real sigue bloqueado y su investigación/integración está incompleta; los originales y avances están guardados. No hay análisis definitivo. Véase 15.26.44.
 
-T174 revisó código, matemáticas y evidencia archivada. El cierre T173 se conserva como artefacto de selección técnica, pero su acreditación histórica requiere completarse: varias fichas generadas por el preparador y snapshots SEC actuales no sustituyen los originales históricos citados. Se reprodujeron la pérdida de protección de inmutabilidad al trasladar la raíz, rutas congeladas no resolubles desde D:, la falta de muestra común entre métodos en D10 y un control insuficiente de cobertura SPY. Los 131.478 precios sí son reproducibles desde sus 51 originales. Sin cambios de producción ni análisis definitivo. Véanse 15.26.43 y `REVISION_INTEGRAL_T174.md`.
+T174 revisó código, matemáticas y evidencia archivada. El cierre T173 se conserva como artefacto de selección técnica, pero su acreditación histórica requiere completarse: varias fichas generadas por el preparador y snapshots SEC actuales no sustituyen los originales históricos citados. Se reprodujeron la pérdida de protección de inmutabilidad al trasladar la raíz, rutas congeladas no resolubles desde D:, la falta de muestra común entre métodos en D10 y un control insuficiente de cobertura SPY. Los 131.478 precios sí son reproducibles desde sus 51 originales. Sin cambios de producción ni análisis definitivo. Véanse 15.26.43 y `maestro §16.14`.
 
 T168 y T170 completaron y verificaron la preparación del FNSPID completo hasta la clasificación 2010–2019. La revisión DuckDB aislada contiene 13.042.040 noticias y 3.752.275 vínculos empresariales. La clasificación incluye 7.037 identificadores de empresa. T169 verificó series de precios reutilizables. T171 y T172 implementaron el selector de población y la validación del cierre. T173 congeló 50 empresas tras revisar los primeros 61 puestos y guardó las 2.578 sesiones por acción más SPY. El análisis definitivo sigue pendiente. Véanse 15.26.37–42.
 
 ### Última validación del piloto (T167, 24 de noviembre de 2026)
 
-T088 auditó el FNSPID completo. T154 aprobó el protocolo de T144 para 50 empresas en 2010–2019, con FinBERT como método principal, LM como robustez, SPY descriptivo y referencia humana opcional. T156 y T157 ejecutaron análisis exploratorios de la muestra de 20.000 registros. T163 fijó el contraste principal D10 con efectos de empresa absorbidos y las sensibilidades. T167 corrige los hallazgos de T166 sobre HAC, trazabilidad del bloqueo PSD, publicación, importación, panel, Ridge e interfaz. Los tres horizontes del piloto FinBERT siguen sin rechazar simetría con el HAC corregido y las predicciones Ridge a una sesión son idénticas a las archivadas. Siguen pendientes la población definitiva con insumos congelados y el recorrido a escala. Véanse 15.26.35–36 y `REVISION_SUPERPOWERS_T166.md`.
+T088 auditó el FNSPID completo. T154 aprobó el protocolo de T144 para 50 empresas en 2010–2019, con FinBERT como método principal, LM como robustez, SPY descriptivo y referencia humana opcional. T156 y T157 ejecutaron análisis exploratorios de la muestra de 20.000 registros. T163 fijó el contraste principal D10 con efectos de empresa absorbidos y las sensibilidades. T167 corrige los hallazgos de T166 sobre HAC, trazabilidad del bloqueo PSD, publicación, importación, panel, Ridge e interfaz. Los tres horizontes del piloto FinBERT siguen sin rechazar simetría con el HAC corregido y las predicciones Ridge a una sesión son idénticas a las archivadas. Siguen pendientes la población definitiva con insumos congelados y el recorrido a escala. Véanse 15.26.35–36 y `maestro §16.13`.
 
 ### Resumen histórico (T098, 16 de noviembre de 2026)
 
@@ -193,7 +193,7 @@ Archivos:
 - `AGENTS.md`: instrucciones de mantenimiento.
 - `ESPECIFICACIONES_TECNICAS.json`: especificación técnica separada y estructurada, creada en T006. Contiene los requisitos confirmados, el stack propuesto y sus versiones pendientes, las veintiséis subsecciones de la sección 15 y las hipótesis y restricciones técnicas y metodológicas de las secciones 4–9. No es una configuración ejecutable ni un JSON Schema. El maestro conserva su función de fuente principal; mantener ambos archivos coherentes en cada cambio técnico y registrar discrepancias y correcciones en el diario. La versión vigente se registra en el propio JSON; no es una versión de software implementado.
 - `DIARIO_IA.md`: registro de futuras peticiones de desarrollo de software y trabajo técnico, sin historial retrospectivo.
-- `Revision_articulos_noticias_negativas_y_bolsa.docx`: documento de trabajo académico en la raíz; no es software ni fuente de datos empíricos y su gestión no se registra en el diario técnico.
+- `Documentacion_teorica/Documentacion_teorica/Revision_articulos_noticias_negativas_y_bolsa_ES.docx`: documento de trabajo académico en la raíz; no es software ni fuente de datos empíricos y su gestión no se registra en el diario técnico.
 - `tmp/`: eliminado deliberadamente en T011. Los scripts de autoría documental que contenía se conservan solo en el historial de Git (`ad672f1`); eran herramientas de redacción de documentos, no implementación del análisis empírico.
 - `software/`: carpeta del software empírico, vacía tras el reinicio decidido en T011. Arquitectura vigente: solo dos archivos de código, `backend.py` y `frontend.py`, pendientes de crear; nada más (sin `scripts/`, `notebooks/`, `pyproject.toml`, `uv.lock` ni `README.md`). El esqueleto anterior (T009) y su entorno (T010) se eliminaron deliberadamente y quedan en el historial de Git (`ad672f1`).
 
@@ -235,7 +235,7 @@ Se propone usar funciones para transformaciones sencillas, composición y clases
 
 ## 13 Fuentes de referencia iniciales
 
-- Guía aportada: `Guía para la elaboración Trabajo Fin de Estudios 2026.pdf` (raíz de `TFM/`; excluida de Git).
+- Guía aportada: `Documentacion_teorica/Guía para la elaboración Trabajo Fin de Estudios 2026.pdf` (raíz de `TFM/`; excluida de Git).
 - FNSPID: https://arxiv.org/abs/2402.06698 y https://github.com/Zdong104/FNSPID_Financial_News_Dataset
 - Datos: https://huggingface.co/datasets/Zihan1004/FNSPID
 - Diccionario: https://sraf.nd.edu/loughranmcdonald-master-dictionary/
@@ -415,7 +415,7 @@ TFM/
 ├── DIARIO_IA.md
 ├── DOCUMENTO_MAESTRO.md
 ├── ESPECIFICACIONES_TECNICAS.json
-├── Bibliografia/
+├── Documentacion_teorica/Bibliografia/
 └── software/              ← software: solo dos archivos (reinicio decidido en T011)
     ├── backend.py         # ejecución completa; dependencias inline (PEP 723)
     └── frontend.py        # presentación y explicación con CustomTkinter
@@ -1432,7 +1432,7 @@ Verificación T143: suite nueva `medicion` superada, con V15/V16/V17/V34 y regre
 
 #### 15.26.15 P09–P12 y propuesta pendiente de aprobación (T144)
 
-**Petición y decisión del usuario:** completar agregación/cobertura, covarianza/gates, Ridge opcional y acreditación. Al preguntar por los pendientes científicos y recursos, el usuario eligió «Preparar propuesta metodológica para aprobar» e «Investigar fuentes públicas y proponer adquisición». Por tanto, no se han aprobado D04/D06/D07/D08/D10/D11 ni se ha autorizado un estudio oficial, compras o cambios de política basados en resultados. La propuesta concreta está en `PROPUESTA_METODOLOGICA_T144.md`; las tres plantillas en `pruebas/T144/propuesta/` mantienen `confirmed=false`, y población/identificadores materiales pendientes. No son configuración aceptada del estudio.
+**Petición y decisión del usuario:** completar agregación/cobertura, covarianza/gates, Ridge opcional y acreditación. Al preguntar por los pendientes científicos y recursos, el usuario eligió «Preparar propuesta metodológica para aprobar» e «Investigar fuentes públicas y proponer adquisición». Por tanto, no se han aprobado D04/D06/D07/D08/D10/D11 ni se ha autorizado un estudio oficial, compras o cambios de política basados en resultados. La propuesta concreta está en `maestro §16.1`; las tres plantillas en `pruebas/T144/propuesta/` mantienen `confirmed=false`, y población/identificadores materiales pendientes. No son configuración aceptada del estudio.
 
 **P09 implementado como opciones explícitas:** `construir_panel(..., config=...)` exige población, periodo, revisiones de mapeo/precios/cobertura, política de ajuste y agregación. Media por titular o razón agrupada de términos (esta última solo LM), mapa `aggregate_membership`, rejilla empresa–sesión y estados distintos para `complete`, `no_news`, `unknown`, `gap`, `score_gap` y `temporal_gap`. La cobertura completa solo viene de evidencia declarada con procedencia, importable mediante CSV y revisión; no se deduce de presencia ni de ausencia de noticias. `observed_news_only` permite un análisis condicionado a titulares observados manteniendo cobertura unknown y etiqueta `eligible_observed`; no transforma sesiones vacías desconocidas en ceros. Asignaciones temporales pendientes o faltantes no se convierten en no_news. Configuración, medición, precios, evidencia, calendario, entrada y resultados tienen snapshots verificables; cambios invalidan descendientes. Los retornos usan extremos de XNYS reales: una cotización ausente no desplaza la sesión veinte. Apertura/cierre deben ser finitos, positivos y tener política de ajuste compatible; importación transaccional conserva la versión previa ante error/cancelación.
 
@@ -1457,7 +1457,7 @@ Verificación T143: suite nueva `medicion` superada, con V15/V16/V17/V34 y regre
 
 Validación final fresca: doce suites y tres grupos adicionales superados, compilación de ambos archivos, Ruff E9/F63/F7/F82/F841/B023 y callbacks UI correctos. Informe ligado al código en pruebas/T145/entrega/aceptacion_V01_V58.json y .md: 48/58 aprobados, diez parciales (V10/V23/V24/V33/V37/V41/V42/V50/V52/V58). El incremento de pruebas no convierte esos parciales en aprobados. Fuera del sandbox se verificaron enlaces duros y concurrencia real entre procesos; los demás datos son sintéticos y modelos de prueba diminutos/simulados. No hay recorrido científico real nuevo ni revisión operativa activada, descargas o cambios de metodología.
 
-Límites pendientes: el importador de sesiones no recalcula la primera apertura posterior de cada fila de CSV manual; detener la cola Qwen no interrumpe instantáneamente transportes ya activos ni acredita un tope real de tiempo; no se hizo revisión visual interactiva. La propuesta metodológica y adquisición siguen pendientes de aprobación. Detalle y evidencia en REVISION_E2E_T145.md y diario T145. Software global y P12 no se declaran completos.
+Límites pendientes: el importador de sesiones no recalcula la primera apertura posterior de cada fila de CSV manual; detener la cola Qwen no interrumpe instantáneamente transportes ya activos ni acredita un tope real de tiempo; no se hizo revisión visual interactiva. La propuesta metodológica y adquisición siguen pendientes de aprobación. Detalle y evidencia en maestro §16.2 y diario T145. Software global y P12 no se declaran completos.
 
 
 #### 15.26.17 Revisión multiagente de código y lógica (T147)
@@ -1466,14 +1466,14 @@ Límites pendientes: el importador de sesiones no recalcula la primera apertura 
 
 Cada objetivo conserva su fórmula y utiliza solo sus extremos necesarios: r1 requiere O_s/C_s; r20 requiere O_s/C_fin; tramo requiere C_s/C_fin, con ajuste compatible. Falta de apertura en la sesión veinte no invalida sus objetivos. La referencia suministrada al análisis se bloquea si cambia el registro de anotaciones/adjudicaciones de esa tanda (mismo algoritmo de hash que la evaluación). La integridad de frecuencias/conteos se verifica también antes de agregar. Estas correcciones no seleccionan metodología nueva ni aprueban la propuesta T144.
 
-Validación final: doce suites y tres grupos adicionales en verde con código estable; compilación, Ruff E9/F63/F7/F82/F841/B023 y callbacks correctos. Aceptación 48/58 y diez parciales, sin elevarlos a aprobados. Informe de aceptación con SHA del código en pruebas/T147/entrega/; informe narrativo REVISION_MULTIAGENTE_T147.md. Una ejecución intermedia rechazó simulación por cambio concurrente del código y se repitió; la guarda de obsolescencia sigue activa. No hubo descarga, inferencia real, publicación operativa, commit o push de los cambios nuevos. Persisten los límites T145 y el bloqueo del recorrido científico por metodología/recursos. No se declara completo el software ni se certifica ausencia de otros errores.
+Validación final: doce suites y tres grupos adicionales en verde con código estable; compilación, Ruff E9/F63/F7/F82/F841/B023 y callbacks correctos. Aceptación 48/58 y diez parciales, sin elevarlos a aprobados. Informe de aceptación con SHA del código en pruebas/T147/entrega/; informe narrativo maestro §16.3. Una ejecución intermedia rechazó simulación por cambio concurrente del código y se repitió; la guarda de obsolescencia sigue activa. No hubo descarga, inferencia real, publicación operativa, commit o push de los cambios nuevos. Persisten los límites T145 y el bloqueo del recorrido científico por metodología/recursos. No se declara completo el software ni se certifica ausencia de otros errores.
 
 
 #### 15.26.18 Superrevisión en tres pasadas y seis lentes (T148)
 
 20 de noviembre de 2026. El usuario pidió «puedes revisar el codigo con @superrevision». Tres revisiones independientes de corrección científica, interfaz/integración y suites/documentación, más re-revisión del diff y verificación final. Se corrigió la aprobación incondicional de V39: ahora solo se acredita si pasa la suite `ciencia`, que comprueba el bloqueo de objetivos, panel y Ridge sin configuración confirmada. La cancelación durante la fase SQLite de `simular_impacto` se reclasifica como `E_CANCELLED` y limpia el manejador de progreso; la carga inicial demueve la revisión anterior a `retained` dentro de la misma transacción; el reintento Qwen usa una sola construcción de propuesta y reemplazo atómico del fichero, con regresión de primer fallo y segundo éxito. En la interfaz se reguló «Revisar impacto», se movió el borrado de estado a los caminos de éxito, se registraron los errores de lectura de mediciones, se validaron y centraron los diálogos en la carpeta de revisiones publicadas y se sustituyó el identificador libre por el selector real de medición.
 
-La re-revisión del diff no encontró defectos de corrección de datos y añadió un residual de interfaz: una preparación exitosa no refrescaba los controles; se corrigió con `refresh_controls()` y una regresión que comprueba el orden limpiar → mostrar → refrescar. La aceptación vuelve a 48/58 con diez parciales y `status=incomplete`; V39 figura como acreditado únicamente por `ciencia`. Doce suites, tres grupos de aceptación, compilación, `--verificar-ui`, Ruff, JSON estricto y huella de la sección 15 quedan en verde. No se aprobaron decisiones metodológicas: la propuesta T144 continúa pendiente, no se ejecutó el estudio real ni se publicó revisión operativa, y no hubo commit/push. Persisten los límites T145 y T147, la escala histórica T043 no expuesta en el informe y la rama inalcanzable de `known_records()` como deuda menor. Detalle, severidades y puntuaciones en REVISION_SUPERREVISION_T148.md y en el diario T148. No se declara completo el software ni se certifica ausencia de otros errores.
+La re-revisión del diff no encontró defectos de corrección de datos y añadió un residual de interfaz: una preparación exitosa no refrescaba los controles; se corrigió con `refresh_controls()` y una regresión que comprueba el orden limpiar → mostrar → refrescar. La aceptación vuelve a 48/58 con diez parciales y `status=incomplete`; V39 figura como acreditado únicamente por `ciencia`. Doce suites, tres grupos de aceptación, compilación, `--verificar-ui`, Ruff, JSON estricto y huella de la sección 15 quedan en verde. No se aprobaron decisiones metodológicas: la propuesta T144 continúa pendiente, no se ejecutó el estudio real ni se publicó revisión operativa, y no hubo commit/push. Persisten los límites T145 y T147, la escala histórica T043 no expuesta en el informe y la rama inalcanzable de `known_records()` como deuda menor. Detalle, severidades y puntuaciones en maestro §16.4 y en el diario T148. No se declara completo el software ni se certifica ausencia de otros errores.
 
 #### 15.26.19 Validación y publicación del calendario XNYS (T149–T150)
 
@@ -1489,7 +1489,7 @@ El panel verifica de nuevo la regla para los mapeos del periodo que agrega. Para
 
 Sin hallazgos críticos. La re-revisión confirmó la equivalencia entre la validación D05 del importador y el chequeo del panel, y añadió cinco residuales menores. Se corrigió que la etapa `calendar` solo exigiera filas en `sessions`: ahora exige también `news_sessions`, con regresión que publica sin mapeos y espera `E_DATA_PENDING`. El panel distingue el caso sin disponibilidad temporal (`published_at`) del incompatible con D05 y añade una guarda explícita contra el envoltura del índice cero. Se añadieron dos casos negativos para la verificación de `availability_utc`/`open_utc` en la importación.
 
-El hallazgo de severidad media —la disponibilidad de toda la tabla `news` materializada en memoria, del orden de 1 GB adicional a escala de 13M filas— queda como deuda justificada: es de la misma clase que `por_noticia` en la misma función, la importación a escala real sigue pendiente de la aprobación T144 y el sustituto por unión SQL se programará entonces. Validación final: compilación, doce suites y tres grupos de aceptación, callbacks de interfaz, Ruff y diff limpios; aceptación 48/58 con diez parciales y `status=incomplete` (código 2 diseñado), V39 acreditado por `ciencia`; huella del backend `8ac679c4…`. No hubo descargas, inferencia real, publicación operativa ni cambios en bases de datos. Detalle y puntuaciones en REVISION_SUPERREVISION_T151.md y en el diario T151. La propuesta metodológica T144 y el recorrido científico real siguen pendientes.
+El hallazgo de severidad media —la disponibilidad de toda la tabla `news` materializada en memoria, del orden de 1 GB adicional a escala de 13M filas— queda como deuda justificada: es de la misma clase que `por_noticia` en la misma función, la importación a escala real sigue pendiente de la aprobación T144 y el sustituto por unión SQL se programará entonces. Validación final: compilación, doce suites y tres grupos de aceptación, callbacks de interfaz, Ruff y diff limpios; aceptación 48/58 con diez parciales y `status=incomplete` (código 2 diseñado), V39 acreditado por `ciencia`; huella del backend `8ac679c4…`. No hubo descargas, inferencia real, publicación operativa ni cambios en bases de datos. Detalle y puntuaciones en maestro §16.5 y en el diario T151. La propuesta metodológica T144 y el recorrido científico real siguen pendientes.
 
 #### 15.26.21 Superrevisión en tres pasadas y seis lentes (T152)
 
@@ -1497,7 +1497,7 @@ El hallazgo de severidad media —la disponibilidad de toda la tabla `news` mate
 
 Se verificó la coherencia de la regla D05 entre exportador, importador y panel (bisect sobre aperturas, igualdad con apertura, festivos, instantes redundantes y guarda de índice cero), la transacción atómica de la importación de sesiones, la guarda de la etapa `calendar` (`sessions` + `news_sessions`) y la regresión de publicación sin mapeos, así como los callbacks de la interfaz. No se identificaron hallazgos nuevos verificables; se mantienen las deudas justificadas ya registradas (memoria de `availability`/`por_noticia` a escala 13M, T151; `known_records()` y escala T043, T148).
 
-Validación final: compilación, doce suites y tres grupos de aceptación, callbacks de interfaz, Ruff y `git diff --check` limpios; aceptación `52ed5d1b…` 48/58 con diez parciales y `status=incomplete` (código 2 diseñado), V39 acreditado por `ciencia`. Sin descargas, inferencia real, publicación operativa ni cambios en bases de datos. Detalle y puntuaciones en REVISION_SUPERREVISION_T152.md y en el diario T152. La propuesta metodológica T144 y el recorrido científico real siguen pendientes.
+Validación final: compilación, doce suites y tres grupos de aceptación, callbacks de interfaz, Ruff y `git diff --check` limpios; aceptación `52ed5d1b…` 48/58 con diez parciales y `status=incomplete` (código 2 diseñado), V39 acreditado por `ciencia`. Sin descargas, inferencia real, publicación operativa ni cambios en bases de datos. Detalle y puntuaciones en maestro §16.6 y en el diario T152. La propuesta metodológica T144 y el recorrido científico real siguen pendientes.
 
 #### 15.26.22 Estado operativo y calendario en la muestra real (T153)
 
@@ -1507,7 +1507,7 @@ Sobre esta muestra se exportaron 20.000 asignaciones D05 en 2.624 sesiones XNYS 
 
 #### 15.26.23 Aprobación de T144 y piloto de adquisición (T154)
 
-22 de noviembre de 2026. El usuario respondió «si, adelante» a la petición de aprobar T144 tal como está, incluido el piloto gratuito. Quedan aprobadas las reglas de D04, D06, D07, D08, D10 y el ejercicio opcional D11 conforme a `PROPUESTA_METODOLOGICA_T144.md`. D05 conserva su aprobación anterior. Se mantienen 2010–2019, selección de 50 empresas por el procedimiento aprobado, FinBERT principal, LM de robustez y cobertura condicionada a noticias observadas. Las plantillas históricas de T144 conservan su estado original. La lista de 50 empresas y las revisiones concretas de los insumos se congelarán antes de estimar resultados.
+22 de noviembre de 2026. El usuario respondió «si, adelante» a la petición de aprobar T144 tal como está, incluido el piloto gratuito. Quedan aprobadas las reglas de D04, D06, D07, D08, D10 y el ejercicio opcional D11 conforme a `maestro §16.1`. D05 conserva su aprobación anterior. Se mantienen 2010–2019, selección de 50 empresas por el procedimiento aprobado, FinBERT principal, LM de robustez y cobertura condicionada a noticias observadas. Las plantillas históricas de T144 conservan su estado original. La lista de 50 empresas y las revisiones concretas de los insumos se congelarán antes de estimar resultados.
 
 Los precios piloto de AAPL, MSFT, JNJ y SPY se adquirieron de Yahoo Finance con yfinance 1.8.0. Las tres acciones se identificaron con el catálogo histórico local y SPY se trató como referencia descriptiva. Cada símbolo tiene 2.578 sesiones XNYS sin huecos entre el 1 de diciembre de 2009 y el 28 de febrero de 2020. Se conservaron las respuestas JSON, los CSV con OHLC, cierre ajustado y eventos, y derivados que aplican `Adj Close / Close` a todo el OHLC. El cotejo comprobó fechas, moneda, símbolo, unicidad, precios positivos y finitos y coherencia OHLC. Este piloto solo acredita las cuatro series examinadas.
 
@@ -1543,7 +1543,7 @@ Ridge para r_1 con cortes aprobados y 809, 334 y 348 observaciones de entrenamie
 
 Tres reproducciones sintéticas verificaron que publicar una etapa `measurement` con metadatos y cero puntuaciones activa la revisión, que un CSV de solo cabecera vacía el mapeo o la revisión de precios, y que una fecha sin hora válida queda excluida antes de D05. En T088 figuran cero casos con reloj ausente. Quedan abiertos los defectos, la ejecución a escala de calendario, medición y panel, la población histórica y la definición de respuesta ante el bloqueo D10. La auditoría conserva las decisiones metodológicas aprobadas en T154.
 
-Doce suites y tres grupos de aceptación superados. La suite `fuente` dio `E_PUBLISH` con `WinError 5` al probar enlaces duros dentro del sandbox y pasó al repetirla fuera. Aceptación fresca 49/58, nueve parciales, salida 2. Sintaxis, Ruff con los selectores históricos y callbacks de interfaz correctos. Se verificaron el SHA256 del FNSPID original y las huellas de la revisión operativa en modo lectura. Informe en `REVISION_ECC_T158.md` y evidencia local en `pruebas/T158/`. La intervención se limitó a la revisión, el informe y su trazabilidad documental.
+Doce suites y tres grupos de aceptación superados. La suite `fuente` dio `E_PUBLISH` con `WinError 5` al probar enlaces duros dentro del sandbox y pasó al repetirla fuera. Aceptación fresca 49/58, nueve parciales, salida 2. Sintaxis, Ruff con los selectores históricos y callbacks de interfaz correctos. Se verificaron el SHA256 del FNSPID original y las huellas de la revisión operativa en modo lectura. Informe en `maestro §16.7` y evidencia local en `pruebas/T158/`. La intervención se limitó a la revisión, el informe y su trazabilidad documental.
 
 #### 15.26.28 Capacidad predictiva: solución robusta y sencilla (T159)
 
@@ -1576,7 +1576,7 @@ Doce suites y tres grupos de aceptación superados. La suite `fuente` dio `E_PUB
 
 El campo principal `covariance` del JSON conserva la matriz original; la matriz usada por el contraste figura bajo `covariance_adjustment`. El error estándar de FinBERT `r_1` varía de `2,036 × 10⁻⁵` a `2,186 × 10⁻⁵` al cambiar la empresa omitida en los efectos fijos. Una reconstrucción con efectos fijos absorbidos, manteniendo `k=33` en la corrección, reprodujo el bloque de pendientes, que resultó definido positivo en los seis ajustes. También se comprobó que el umbral absoluto `−10⁻¹⁰` puede admitir una matriz indefinida de escala pequeña. Se recomienda distinguir las matrices en la salida y valorar la absorción y una sensibilidad temporal preespecificada para el horizonte largo. La decisión T160 y la metodología de T144 se conservan.
 
-Pasaron doce suites internas y tres grupos de aceptación. `fuente` pasó fuera del sandbox tras `WinError 5` de enlaces duros dentro. La matriz fresca quedó en 49/58 con nueve parciales. Compilación, Ruff con selectores históricos y callbacks de interfaz superados. Se reprodujeron en copias los defectos de T158 de importaciones vacías, publicación sin puntuaciones y fecha sin hora, y se confirmó que el acierto direccional de T159 sigue pendiente en Ridge. Huellas operativas comprobadas en modo lectura. Informe `REVISION_D10_T161.md`, evidencia local `pruebas/T161/`. El trabajo fue de revisión y documentación técnica sobre el piloto. Sigue pendiente el recorrido definitivo de las 50 empresas.
+Pasaron doce suites internas y tres grupos de aceptación. `fuente` pasó fuera del sandbox tras `WinError 5` de enlaces duros dentro. La matriz fresca quedó en 49/58 con nueve parciales. Compilación, Ruff con selectores históricos y callbacks de interfaz superados. Se reprodujeron en copias los defectos de T158 de importaciones vacías, publicación sin puntuaciones y fecha sin hora, y se confirmó que el acierto direccional de T159 sigue pendiente en Ridge. Huellas operativas comprobadas en modo lectura. Informe `maestro §16.8`, evidencia local `pruebas/T161/`. El trabajo fue de revisión y documentación técnica sobre el piloto. Sigue pendiente el recorrido definitivo de las 50 empresas.
 
 #### 15.26.31 Superrevisión con correcciones de integridad y de salida (T162)
 
@@ -1586,7 +1586,7 @@ Correcciones aplicadas en `backend.py`: (1) los importadores de sesiones y preci
 
 La lógica matemática de D10 no cambió: siguen vigentes la proyección PSD de T160 y la verificación independiente de T161. Quedan como propuestas no aplicadas, por requerir decisión del usuario o del tutor: tolerancia relativa a la escala para la PSD, parametrización de efectos fijos y absorción alternativa, regla de disponibilidad para fechas sin hora (V58), sensibilidad temporal con HAC, intervalos de confianza explícitos y acumulación de covarianza en una sola pasada. Tampoco se abordaron la deuda de tamaño de funciones/anotaciones ni la acreditación individual de los casos V.
 
-Verificación: Ruff con los selectores históricos, compilación Python 3.14.7 y las doce suites internas en verde; matriz V01–V58 fresca 49/58 con nueve parciales y salida 2. Sin cobertura de líneas ni tipado estático medidos. Informe completo en `REVISION_SUPERREVISION_T162.md`. La población definitiva y el recorrido científico a escala siguen pendientes.
+Verificación: Ruff con los selectores históricos, compilación Python 3.14.7 y las doce suites internas en verde; matriz V01–V58 fresca 49/58 con nueve parciales y salida 2. Sin cobertura de líneas ni tipado estático medidos. Informe completo en `maestro §16.9`. La población definitiva y el recorrido científico a escala siguen pendientes.
 
 #### 15.26.32 Sensibilidad de la covarianza y regla de inferencia preespecificada (T163)
 
@@ -1596,7 +1596,7 @@ Regla aprobada y preespecificada antes del panel definitivo: contraste principal
 
 Cambios en `backend.py`: tolerancia relativa y comprobación de simetría por escala; `fixed_effects="absorb_company"` con media por empresa y corrección `k` completa mediante `correction_k`; estimador `cluster_firm_hac` con pesos de Bartlett y rezagos configurables; `psd_diagnostics` en la salida y regresión `_verificar_covarianza_t163()`. La plantilla `p10_config.json` propone la nueva regla sin confirmar.
 
-Ejecución sobre T157 con la regla aprobada (FinBERT, tres horizontes, sin mutar la base): los seis ajustes terminaron con cero autovalores negativos; p de Bonferroni 0,864809 en `r_1` y 1,000000 en `r_20`/`r_1_20`, sin rechazo. La HAC duplicó aproximadamente la varianza de `r_1`. Evidencia y configuraciones en `pruebas/T163/`; informe `REVISION_D10_T163.md`. Ruff, compilación y doce suites en verde; aceptación 49/58 con nueve parciales. Resultados exploratorios: la población de 50 empresas, los intervalos explícitos y el recorrido a escala siguen pendientes.
+Ejecución sobre T157 con la regla aprobada (FinBERT, tres horizontes, sin mutar la base): los seis ajustes terminaron con cero autovalores negativos; p de Bonferroni 0,864809 en `r_1` y 1,000000 en `r_20`/`r_1_20`, sin rechazo. La HAC duplicó aproximadamente la varianza de `r_1`. Evidencia y configuraciones en `pruebas/T163/`; informe `maestro §16.10`. Ruff, compilación y doce suites en verde; aceptación 49/58 con nueve parciales. Resultados exploratorios: la población de 50 empresas, los intervalos explícitos y el recorrido a escala siguen pendientes.
 
 #### 15.26.33 Revisión metodológica de la regla D10 (T164)
 
@@ -1604,7 +1604,7 @@ Ejecución sobre T157 con la regla aprobada (FinBERT, tres horizontes, sin mutar
 
 Se corrigió la longitud de rezagos del estimador HAC: `hac_lags=5` no cubre el solapamiento de unas veinte sesiones que motivaba esta sensibilidad, por lo que se fija `hac_lags_long=20` para `r_20` y `r_1_20` y se conservan 5 para `r_1`. El valor efectivo se publica por objetivo. Sobre el piloto, los p-valores ajustados siguen en 1,000000 con 5, 20 y 40 rezagos; la varianza de `r_20` aumenta alrededor de un 20 % al pasar a 20 rezagos. Se registran las siguientes condiciones de interpretación: la regla se preespecificó para el panel definitivo **después** de los pilotos T161–T163; mantener `k=33` tras absorber es conservador porque el estimando sigue siendo el modelo de 33 parámetros; la lectura de la suma como asimetría exige los signos esperados, que el informe publica en `expected_signs` (en FinBERT `r_1` ambos coeficientes son negativos); el contraste principal determina la conclusión y las sensibilidades solo califican la robustez; la tolerancia PSD es una convención numérica cuyo diagnóstico se publica; y la desmedia por empresa es exclusiva de la inferencia D10, sin uso en la predicción Ridge.
 
-Quedan dos tareas metodológicas pendientes antes de la entrega definitiva: cotejar el estimador HAC con una implementación canónica de Driscoll–Kraay sobre un DGP sintético y añadir una sensibilidad con críticos `t(G−1)` o bootstrap wild de clúster, dada la cautela que exigen 50 grupos. Informe `REVISION_METODOLOGICA_T164.md`. Ruff, compilación y doce suites en verde; aceptación 49/58. Sin cambios en bases operativas ni en la base del piloto.
+Quedan dos tareas metodológicas pendientes antes de la entrega definitiva: cotejar el estimador HAC con una implementación canónica de Driscoll–Kraay sobre un DGP sintético y añadir una sensibilidad con críticos `t(G−1)` o bootstrap wild de clúster, dada la cautela que exigen 50 grupos. Informe `maestro §16.11`. Ruff, compilación y doce suites en verde; aceptación 49/58. Sin cambios en bases operativas ni en la base del piloto.
 
 #### 15.26.34 Cierre metodológico: cotejo HAC y críticos por clúster (T165)
 
@@ -1612,13 +1612,13 @@ Quedan dos tareas metodológicas pendientes antes de la entrega definitiva: cote
 
 Se implementaron `_betacf` y `_beta_incompleta_regularizada` para obtener la distribución `t` sin añadir SciPy a las dependencias del software; `_p_t_bilateral` coincide con `scipy.stats.t` a doce decimales en cinco valores de contraste. `contraste_lineal` acepta `reference_distribution="t_clusters"` con `df_clusters = min(G_empresa, G_fecha) − 1`, y la nueva plantilla `p10_t_config.json` ofrece esta sensibilidad C sin modificar el contraste principal. Sobre el piloto FinBERT, los p ajustados con `t(29)` son 0,891100 en `r_1` y 1,000000 en los horizontes largos: ninguna variante rechaza simetría.
 
-Con esto quedan cubiertas las tres sensibilidades declaradas y los diagnósticos de trazabilidad. La regla está lista para la población definitiva, que sigue pendiente junto con los intervalos explícitos, la fecha sin hora y el recorrido a escala. Informe `REVISION_T165_HAC_Y_CRITICOS.md`.
+Con esto quedan cubiertas las tres sensibilidades declaradas y los diagnósticos de trazabilidad. La regla está lista para la población definitiva, que sigue pendiente junto con los intervalos explícitos, la fecha sin hora y el recorrido a escala. Informe `maestro §16.12`.
 
 #### 15.26.35 Revisión con Superpowers (T166)
 
 24 de noviembre de 2026. Sobre `273dc7e` se reprodujo que HAC calcula los rezagos en el orden de primera aparición de las fechas, que el panel no balanceado entrega por empresa. El cotejo de T165 cubría diseños balanceados. En FinBERT del piloto T157, reordenar las 1.080 fechas observadas reduce la varianza HAC de `r_20` de 2,8588580e−8 a 2,5929808e−8, y los tres p ajustados siguen en 1. La distancia entre observaciones cuando faltan sesiones XNYS en todas las empresas necesita tratamiento explícito para interpretar los rezagos como sesiones. Se mantienen el contraste principal y las decisiones científicas aprobadas.
 
-En bases aisladas se reprodujeron una publicación que omite cotizaciones confirmadas en el WAL de DuckDB, la aceptación de puntuaciones huérfanas y el rechazo de puntuación válida por titular sin empresa, importaciones que borran una revisión al producir cero filas, y modificaciones del panel que sobreviven a una cancelación tardía. Ridge admite fechas fuera del periodo de T159 con configuraciones incompatibles y, para los horizontes largos que ofrece el software, la disponibilidad de etiquetas de prueba puede cambiar qué filas se purgan en validación. Detalle, reproducciones y correcciones pendientes en `REVISION_SUPERPOWERS_T166.md`.
+En bases aisladas se reprodujeron una publicación que omite cotizaciones confirmadas en el WAL de DuckDB, la aceptación de puntuaciones huérfanas y el rechazo de puntuación válida por titular sin empresa, importaciones que borran una revisión al producir cero filas, y modificaciones del panel que sobreviven a una cancelación tardía. Ridge admite fechas fuera del periodo de T159 con configuraciones incompatibles y, para los horizontes largos que ofrece el software, la disponibilidad de etiquetas de prueba puede cambiar qué filas se purgan en validación. Detalle, reproducciones y correcciones pendientes en `maestro §16.13`.
 
 Compilan ambos archivos, Ruff supera los selectores históricos y pasan los callbacks de interfaz. Matriz fresca con 49/58 y nueve parciales. Pasan once suites internas y tres grupos en el sandbox y la suite `fuente` pasa al repetirla fuera, tras reproducir la restricción de enlaces duros. Se actualiza el estado técnico sin modificar código ni bases operativas. Pendientes el cierre de incidencias, la población definitiva y la ejecución científica a escala.
 
@@ -1680,7 +1680,7 @@ La población, el informe y las 131.478 cotizaciones ajustadas quedaron guardado
 
 #### 15.26.43 Revisión de lógica, matemáticas y respaldo documental (T174)
 
-25 de noviembre de 2026. Revisión del árbol de trabajo sobre `aa7215a`, incluidos los cambios locales T168–T173, con tres revisores independientes y comprobaciones de coordinación. Informe en `REVISION_INTEGRAL_T174.md`; evidencia en `pruebas/T174/`. No se cambió el software de producción ni se alteraron las bases reales.
+25 de noviembre de 2026. Revisión del árbol de trabajo sobre `aa7215a`, incluidos los cambios locales T168–T173, con tres revisores independientes y comprobaciones de coordinación. Informe en `maestro §16.14`; evidencia en `pruebas/T174/`. No se cambió el software de producción ni se alteraron las bases reales.
 
 Hallazgos pendientes: (1) la protección de inmutabilidad compara las rutas absolutas del registro y permite modificar una revisión publicada tras copiar la raíz; reproducción sintética con inserción de precio y cambio de SHA256; (2) el cierre histórico T173 requiere reacreditación: el preparador marca `verified` tras contrastar snapshots actuales y crear fichas propias con URL; cinco elegibles llevan informes de 2019 y BLK aporta un PDF de reorganización de 2024, mientras 118 intentos de informes adicionales siguen `pending`; los casos AVGO, BKR y CI ilustran referencias sin el original histórico en su evidencia; (3) base, precios y LM del manifiesto congelado apuntan a rutas C: inexistentes, aunque los archivos están en D:; (4) el filtro `common` de D10 no intersecta los métodos: la consulta real ejecutada en memoria con un `score_gap` LM produce once filas LM y doce FinBERT; (5) el selector acepta SPY con una sola fila en un calendario de veinte sesiones. El SPY real T173 está completo. La revisión no demuestra que los hechos históricos afirmados sean falsos, sino que su acreditación local es insuficiente. Se conserva el cierre T173 sin certificarlo como población históricamente validada hasta resolver esta limitación y repetir los dictámenes que cambien.
 
@@ -1719,13 +1719,13 @@ Posibles soluciones (prioridad):
 6. Conjunto minimo de tests "gate" para invariantes criticos, con registro en diario/maestro.
 7. Checklist final antes del analisis: poblacion acreditada, manifiestos validados, guards probados, muestras/coberturas verificadas, entorno/deps congelados.
 
-Referencia operativa: `RESUMEN_ESTADO_T175.md` y `REVISION_INTEGRAL_T174.md`.
+Referencia operativa: `maestro §16.15` y `maestro §16.14`.
 
 #### 15.26.45 Criterio de cierre preespecificado y prevalidador (T176)
 
 26 de noviembre de 2026. El usuario aceptó la opción A: mantener la regla vigente sin rebajar la evidencia. Cada candidata pendiente se resuelve por orden de clasificación como elegible —identidad, instrumento, domicilio y continuidad acreditados con originales y pasajes— o como descarte documentado —identidad y causa—. No se omiten pendientes, no se reduce el número de 50 empresas y no se aceptan fichas propias ni fotografías actuales como prueba del periodo. La regla queda fijada antes de examinar asociaciones bursátiles; la decisión de incluir o excluir no puede apoyarse en resultados del análisis.
 
-Se creó `GUIA_EXPEDIENTES_T176.md` con el esquema exacto del JSON de expedientes, plantillas de inclusión y descarte, reglas de lectura, códigos de error y tabla de seguimiento. Se añadió además el subcomando `verificar-expedientes` en `software/backend.py`, que reutiliza `_validar_expediente_historico` y comprueba expedientes, originales, huellas, evidencia de identidad, domicilio, clase de instrumento, ticker histórico y continuidad sin abrir DuckDB ni consultar precios. Su informe distingue `ready_to_include`, `ready_to_exclude` y `pending` por candidata, con los motivos exactos de cada caso. No comprueba cobertura XNYS, suficiencia de 50 empresas, SPY ni compatibilidad de paneles: esos controles continúan en `cerrar-poblacion`.
+Se creó `maestro §16.16` con el esquema exacto del JSON de expedientes, plantillas de inclusión y descarte, reglas de lectura, códigos de error y tabla de seguimiento. Se añadió además el subcomando `verificar-expedientes` en `software/backend.py`, que reutiliza `_validar_expediente_historico` y comprueba expedientes, originales, huellas, evidencia de identidad, domicilio, clase de instrumento, ticker histórico y continuidad sin abrir DuckDB ni consultar precios. Su informe distingue `ready_to_include`, `ready_to_exclude` y `pending` por candidata, con los motivos exactos de cada caso. No comprueba cobertura XNYS, suficiencia de 50 empresas, SPY ni compatibilidad de paneles: esos controles continúan en `cerrar-poblacion`.
 
 Comprobaciones: desarrollo con TDD; suite `poblacion` en verde, incluidas regresiones de pasaje inventado, SHA256 en mayúsculas, ausencia de evidencia de identidad, domicilio vacío y expediente no objeto; smoke real de la CLI con un expediente sintético; `py_compile` de los dos archivos y `ruff check --select E9,F63,F7,F82` sin hallazgos. Las once suites ejecutables con `duckdb` siguen en verde. `medicion` no pudo ejecutarse en la primera pasada por falta de `transformers` y `publicacion` reproducía en macOS una divergencia de rutas `/var/folders` frente a `/private/var/folders` en el propio verificador; ambos puntos se trataron en 15.26.46. No se han resuelto las 53 pendientes reales ni se ha ejecutado el estudio; T173 sigue como antecedente no reacreditado. Sin commit ni push.
 
@@ -1747,22 +1747,1572 @@ BLK se acredita mediante los formularios de 2010 y 2019 del emisor histórico; e
 
 El selector completo guardó `pruebas/T177/cierre-validado/` con estado complete, sin bloqueos: 60 candidatas revisadas, diez excluidas y 50 elegibles, con corte en LLY, puesto 60. Respecto de T173 entra BKR y sale DUK por el corte; DUK conserva expediente documental completo y no se declara inelegible. Se verificó `leer_poblacion_definitiva`, que reprodujo los dictámenes y sus originales, y se comprobaron las 131.478 filas de 51 series, con 2.578 sesiones comunes cada una, apertura/cierre positivos y ausencia de duplicados. SPY tiene cobertura completa. Los manifiestos nuevos usan rutas D: resolubles en este entorno; los cierres anteriores no se reescriben.
 
-Entorno del cierre: Python 3.14.7, DuckDB 2.0.0, pypdf 7.1.0 y exchange-calendars 4.11.3 en entorno temporal uv; el intento offline no encontró pypdf en caché y se preparó el entorno sin instalación persistente del proyecto. El prevalidador previo se ejecutó con Python 3.11 y pypdf 7.1.0. No se modificaron los dos archivos de producción, las bases reales ni los originales T173/T175; no se ejecutaron mediciones LM/FinBERT o análisis definitivo ni se repitieron suites globales de software. Informe trazable en `RESOLUCION_CANDIDATAS_T177.md`, dictámenes, fuentes y controles en `pruebas/T177/`. La revisión humana independiente de estos dictámenes, la validación del recorrido científico completo y el análisis siguen pendientes. Sin commit ni push.
+Entorno del cierre: Python 3.14.7, DuckDB 2.0.0, pypdf 7.1.0 y exchange-calendars 4.11.3 en entorno temporal uv; el intento offline no encontró pypdf en caché y se preparó el entorno sin instalación persistente del proyecto. El prevalidador previo se ejecutó con Python 3.11 y pypdf 7.1.0. No se modificaron los dos archivos de producción, las bases reales ni los originales T173/T175; no se ejecutaron mediciones LM/FinBERT o análisis definitivo ni se repitieron suites globales de software. Informe trazable en `maestro §16.17`, dictámenes, fuentes y controles en `pruebas/T177/`. La revisión humana independiente de estos dictámenes, la validación del recorrido científico completo y el análisis siguen pendientes. Sin commit ni push.
 
 #### 15.26.48 Validación del recorrido con el cierre T177 (T178)
 
 27 de noviembre de 2026. Validación técnica nueva: trece suites y tres grupos de aceptación superados, callbacks sin ventana, AST y Ruff histórico correctos. El lector reprodujo T177 y se cotejaron las huellas de base de 19,75 GB, precios, LM y FinBERT. CSV: 131.478 precios positivos/finitos, 51 series con 2.578 fechas comunes, sin duplicados.
 
-Recorrido aislado completado con 3.977 titulares reales de las 50 empresas y diez años: calendario XNYS, importación de precios, FinBERT y LM, evaluación, dos paneles de 125.800 filas, D10 principal y tres sensibilidades por método, y Ridge con las tres variantes T159. Muestra determinista sin usar sentimiento ni retornos; 498 pares empresa-año en los meses seleccionados, sin rellenar ausencias. Muestra común D10 de 3719 claves. Etapas bloqueadas: {}. Retornos y OLS contrastados independientemente; MAE y acierto direccional reproducidos, claves Ridge disjuntas y guardas de publicación comprobadas con la muestra. Publicación transaccional cubierta por la suite sintética, sin activación operativa de resultados de muestra. No se interpreta esta muestra como resultado del estudio ni precisión frente a etiquetas humanas. Informe `VALIDACION_RECORRIDO_T178.md`, evidencia en `pruebas/T178/`.
+Recorrido aislado completado con 3.977 titulares reales de las 50 empresas y diez años: calendario XNYS, importación de precios, FinBERT y LM, evaluación, dos paneles de 125.800 filas, D10 principal y tres sensibilidades por método, y Ridge con las tres variantes T159. Muestra determinista sin usar sentimiento ni retornos; 498 pares empresa-año en los meses seleccionados, sin rellenar ausencias. Muestra común D10 de 3719 claves. Etapas bloqueadas: {}. Retornos y OLS contrastados independientemente; MAE y acierto direccional reproducidos, claves Ridge disjuntas y guardas de publicación comprobadas con la muestra. Publicación transaccional cubierta por la suite sintética, sin activación operativa de resultados de muestra. No se interpreta esta muestra como resultado del estudio ni precisión frente a etiquetas humanas. Informe `maestro §16.18`, evidencia en `pruebas/T178/`.
 
 No se modificó el software de producción ni las bases reales. Python 3.14.7 y torch 2.11.0+cpu: el entorno no usa la RTX 5070 Ti. Preparar y verificar CUDA antes del corpus completo; memoria a 13M y recorrido definitivo no acreditados por esta muestra. Revisión humana independiente, ejecución definitiva e interpretación pendientes. Sin nueva matriz V01–V58 completa, revisión visual, commit ni push.
 
+#### 15.26.49 Entorno CUDA preparado para la ejecución completa (T179)
+
+27 de noviembre de 2026. Se corrige la resolución de dependencias que permitía reutilizar torch CPU. Los metadatos PEP 723 de backend y frontend fijan `torch==2.11.0+cu128` en Windows y conservan `torch==2.11.0` fuera de Windows, con fuente oficial cu128 exclusiva de torch. uv preparó los entornos aislados; sin instalar dependencias persistentes del proyecto ni cambiar el controlador. Índices oficiales y wheel CPython 3.14/Windows comprobados; se conserva CUDA 12.8 de T010.
+
+Verificados Python 3.14.7, torch 2.11.0+cu128, runtime 12.8, RTX 5070 Ti, capacidad 12.0 y arquitectura sm_120, controlador 621.40. Operación matricial real y FinBERT congelado en cuda:0. Lotes 4/32/64/128 sobre 128 titulares, sin cambios de etiqueta frente a CPU. El camino real del backend puntuó los 3.977 titulares T178 en una copia T179, en 17.33 s totales, sin adaptaciones ni alternativa CPU; cero etiquetas distintas respecto de T178 y diferencia máxima de probabilidad 8.5234642e-06. Guarda de publicación correcta, sin activación operativa. Contratos, medición, callbacks, Ruff histórico, AST y TOML superados; no se repitieron suites ajenas al cambio de dependencias.
+
+Lanzador local T168 preparado con metadatos CUDA, cierre T177 por defecto y guarda previa; `--verificar-entorno` probado sin iniciar el estudio. Informe `maestro §16.19`, evidencia local en `pruebas/T179/`. CUDA queda preparada; RAM del camino completo a 13M, ejecución definitiva y revisión humana siguen pendientes. Sin cambio de lógica científica, pesos o cierres anteriores. Las nuevas mediciones tienen otro ID por el SHA256 de código completo modificado. Sin commit ni push.
+
+#### 15.26.50 Comprobación de RAM e inicio del recorrido completo (T180)
+
+27 de noviembre de 2026. Petición de comprobar RAM e iniciar la ejecución. Con 31,06 GiB físicos y aproximadamente 20,1 GiB disponibles, se perfilaron 100.000 noticias reales por reservoir (semilla 42). El camino FinBERT sobre 13.042.040 titulares estima 11,34 GiB de estructuras Python, sin cachés/modelo/temporales/sobrecarga; no es una garantía ni medición de pico completo. Se liberan dos listas `rows` ya consumidas en FinBERT/LM, sin cambiar cálculos. Lanzador aislado T180 con límite DuckDB de 2.000 MB y cuatro hilos, temporales en disco, admisión con estimación × 1,30 + 3 GiB y monitor cada diez segundos; guarda de cancelación cooperativa si la RAM disponible cae por debajo de 1 GiB. No limita de forma dura la RAM Python ni interrumpe inmediatamente consultas en curso.
+
+Contratos, medición, ciencia y Ridge superados con ese presupuesto; AST y Ruff histórico correctos. Se inicia el estudio con cierre T177, CUDA T179 y configuraciones científicas vigentes, en segundo plano desde 2026-11-27T10:24:48.809597+01:00; PID Python inicial 21564. Estado al registrar: running, etapa preflight; consultar el estado vivo en pruebas/T180/ejecucion.json. Se conservan insumos anteriores y código capturado por SHA256 y copia, con Git sucio documentado. Informe `maestro §16.20`, productos en `pruebas/T180/estudio/`, progreso/RAM/logs en T180. No se afirma estudio terminado ni cabida a escala ya acreditada; validación final, revisión humana e interpretación pendientes. Sin commit ni push.
+
+#### 15.26.51 Titulares no puntuables y reinicio del estudio (T181)
+
+27 de noviembre de 2026. T180 abortó a las 10:58 Europe/Madrid con 3.680.199/13.042.040 noticias porque un texto producía cero tokens de contenido. No fue un bloqueo de RAM y no quedó medición final. El error no persistió el ID del primer elemento; se identificaron cinco originales que reproducen la condición, compuestos exclusivamente de DEL U+007F, sin vínculos aceptados, con ordinales 4.593.676, 4.599.403, 5.760.503, 6.355.716 y 6.621.680. Tokenizador congelado: todos dan cero IDs sin tokens especiales. La búsqueda por clase Unicode no equivale a tokenizar exhaustivamente el corpus.
+
+Backend integra la política `zero_content_tokens_v1`: noticias conservadas, sin etiqueta ni probabilidad artificial; registro por noticia/medición en `sentiment_unscored_titles`, motivo `title_zero_content_tokens`, cero tokens y SHA256 del texto fuente. Proyecciones empresariales hipotéticas con status not_scored y campos de puntuación nulos. Lotes vacíos de contenido no llaman al modelo; lotes mixtos, cache, progreso y reintentos se mantienen. Consulta, CSV, frontend, cobertura y publicación incorporan el estado, comprueban trazabilidad y distinguen ausencias no explicadas. Compatible con bases antiguas; nueva tabla como extensión de medición permitida en publicación. El panel conserva score_gap y D10 la muestra común; no cambia T177 ni el tratamiento científico de las entradas válidas.
+
+Regresión roja/verde; trece suites, tres grupos complementarios, callbacks, AST y Ruff histórico superados. Prueba real CUDA con 3.982 titulares: 3.977 puntuados y cinco no puntuables con procedencia, exportación completa y cero errores de proyección. Dos paneles con las mismas 3.719 claves comunes de T178; etiquetas y probabilidades normales iguales a T179. Detalles y limitaciones en `maestro §16.21` y pruebas/T181/.
+
+Intento nuevo iniciado de cero el 2026-11-27T11:47:28.994791+01:00, PID Python inicial 11636, con T177, CUDA y guardas RAM de T180; estado al registrar running, etapa preflight. Estado vivo en pruebas/T181/ejecucion.json, productos en pruebas/T181/estudio/. T180 y originales se conservan; estudio definitivo/revisión pendientes, sin nueva matriz V01–V58 completa, commit ni push.
+
+#### 15.26.52 Seguimiento resistente a bloqueos Windows y nuevo intento (T182)
+
+27 de noviembre de 2026. T181 abortó a las 12:12 Europe/Madrid, con 583.298 titulares, por WinError 5 al reemplazar ejecucion.json desde el callback de progreso. No fue un fallo de inferencia ni RAM. Se conserva el intento fallido. El módulo local de recursos T182 limita instantáneas a una por segundo, reintenta escrituras acotadamente y evita propagar fallos de telemetría al cálculo; guarda en memoria el avance y registra avisos/errores. La guarda de RAM precede al registro y no depende de que este se pueda escribir.
+
+Regresión roja/verde, bloqueo real con handle Windows, recuperación posterior y estrés de 300 actualizaciones/4.620 lecturas concurrentes: cero JSON corruptos, 245 errores tolerados. Sin cambios en los dos archivos de producción ni repetición de sus suites T181. Estudio reiniciado de cero en T182 desde 2026-11-27T11:16:16.183202+00:00 UTC, PID inicial 14624; estado vivo en pruebas/T182/ejecucion.json. Se conserva CUDA, T177 y la configuración científica. Informe maestro §16.22; seguimiento solicitado cada quince minutos en el chat activo, sin automatización de este trabajo concreto. Resultado definitivo y revisión pendientes, sin commit ni push.
+
+#### 15.26.53 Fallo al confirmar la transacción FinBERT en T182
+
+28 de noviembre de 2026.
+
+Resultado del intento (28 de noviembre de 2026). El proceso falló a las 2026-11-28T04:42:12.858727+00:00 UTC, durante `finbert`, después de completar la inferencia de 13.042.040 noticias. El `commit` de la transacción de `sentiment_titles` alcanzó el límite interno DuckDB de 1,8 GiB y no pudo fijar un bloque de 256 KiB (`TransactionContext Error`). No fue falta de RAM física: quedaban 9.200.435.200 bytes disponibles (~8,57 GiB); el pico residente del proceso fue 11.785.355.264 bytes. La excepción se originó en `_puntuar_copia_finbert` (`software/backend.py:2434`).
+
+La etapa FinBERT no cerró ni generó manifiesto o resultado global; LM, paneles y análisis no comenzaron. Se conserva el estado `failed`, traceback, logs e intento T182. No se certifican puntuaciones guardadas de esta transacción. La base de precios local permanece conservada. Hubo además dos errores de telemetría WinError 5, pero el estado final se escribió y el estudio se detuvo por el límite DuckDB. Sin cambios de código ni nuevo intento. El fallo quedó documentado antes del apagado del equipo solicitado por el usuario, cinco minutos después. Informe ampliado en `maestro §16.22`; ejecución definitiva y revisión independiente pendientes.
+
+#### 15.26.54 Recuperación FinBERT y carga masiva (T183)
+
+28 de noviembre de 2026. Autorizado un temporal recuperable y escritura más rápida tras T182. FinBERT conserva un archivo finbert-<measurement_id>.sqlite en la carpeta de salida, fuera de la copia DuckDB descartable. Guarda por texto exacto recortado, revisión inmutable del modelo, alcance y SHA256 de código; cada lote se confirma con SQLite synchronous=FULL. Los textos sin tokens se guardan como no puntuables. Al repetir con la misma carpeta y código/modelo, se recuperan los lotes confirmados y solo se infieren los pendientes; un cambio de texto no reutiliza su puntuación. forzar descarta la caché de esa medición. El temporal se conserva tras éxito o fallo; no representa una medición publicada.
+
+La carga usa CSV y COPY de DuckDB por bloques de 10.000 noticias en vez de INSERT por fila, confirmando cada tabla del bloque en la copia provisional. Si falla la carga se descarta esa copia y se reconstruye desde el temporal; los avances de carga DuckDB no se reanudan directamente. La publicación y validaciones finales continúan siendo obligatorias. El progreso distingue recuperación, inferencia, guardado y validación. No cambia el límite de memoria del lanzador. Persisten las estructuras completas de noticias/resultados en RAM: su reducción a streaming queda pendiente. SQLite por lote añade coste de durabilidad; la mejora de velocidad a 13M no está medida.
+
+Suite medicion superada con modelo diminuto local, incluidos no puntuables, carga masiva e interrupción deliberada durante guardado seguida de recuperación con forward del modelo prohibido y comparación de probabilidades. No se reinició el estudio completo. T182 no tenía este temporal y su inferencia perdida no se recupera. Para reanudar, repetir la operación con la misma carpeta de salida; si ya existe sentimiento.duckdb completo se mantiene el rechazo de sobrescritura. Revisión científica independiente y ejecución definitiva pendientes.
+
+#### 15.26.55 Nuevo recorrido completo T184
+
+28 de noviembre de 2026. Petición de repetir e2e con el corpus completo. Iniciado intento aislado en pruebas/T184 a 2026-11-28T09:03:30.945772+00:00 UTC, PID Python 18368, con código T183 capturado, cierre T177, 13.042.040 noticias y 50 empresas. CUDA verificada de nuevo: torch 2.11.0+cu128, runtime 12.8 y RTX 5070 Ti con operación real. RAM inicial disponible 18090323968 bytes frente a admisión de 19050245918 bytes; disco D con aproximadamente 2.885 GiB libres. Mantiene presupuesto DuckDB 2GB decimales y cuatro hilos, guarda de RAM y telemetría resistente T182. Temporal recuperable T183 en carpeta de etapa finbert. Estado al registrar running/preflight; no acredita finalización ni rendimiento a escala. Estado vivo y logs en pruebas/T184; intentos anteriores conservados. Resultado, validación final y revisión independiente pendientes.
+
+28 de noviembre de 2026. T184 terminó a las 10:32:31 UTC (11:32:31 Europe/Madrid), status failed/E_CANCELLED, con 1.218.352/13.042.040 noticias. La guarda de RAM activó cancelación al caer la disponibilidad a 532.787.200 bytes (508 MiB); no se atribuye a DuckDB. Pico residente 10.924.535.808 bytes. Temporal SQLite conservado, tamaño observado 93.872.128 bytes; comprobación de integridad en curso. No hay medición final ni análisis. No se relanza automáticamente; investigar consumo global de memoria antes de reanudar con la caché T183. Seguimiento cambiado a treinta minutos por petición literal «revisalo cada 30 minutos»; fallo comunicado al detectarlo. Se conserva autorización previa de apagado tras registrar fallo y esperar cinco minutos.
+
+#### 15.26.56 FinBERT con memoria acotada y recuperación T184 (T185)
+
+28 de noviembre de 2026. Autorizada mejora de memoria y continuación desde T184. FinBERT lee news con cursor independiente y fetchmany(10000); resuelve asignaciones del bloque, recupera o infiere sus textos, confirma la caché SQLite y carga CSV/COPY antes del bloque siguiente. Diccionarios de noticias, textos y resultados se limitan al bloque; el cómputo de textos únicos usa tabla temporal SQLite. La fila measurements se añade tras completar todos los bloques. Se mantienen revisión del modelo, tokenización/truncamiento a 512, etiquetas y política de no puntuables. La identidad de medición nueva refleja el SHA256 de código nuevo.
+
+Suite medicion superada dos veces durante el cambio, con modelo diminuto local, no puntuables, comparación de probabilidades y recuperación tras interrupción con inferencia prohibida. No es una medición de pico RAM a escala completa. Las etapas posteriores, incluido LM, conservan su implementación previa y pueden requerir mejoras adicionales.
+
+Caché T184 validada mediante quick_check y lectura de todas sus puntuaciones (probabilidades finitas, suma, etiqueta, longitud y tipos); copia trazada a la identidad nueva en pruebas/T185/estudio/finbert. Original T184 intacto; migracion_cache.json registra origen, SHA256, códigos antiguo/nuevo, modelo/revisión y compatibilidad explícita. Se reutiliza la base de precios T184 por huella, evitando repetir su importación. El lanzador T185 conserva preflight T177 y CUDA, añade registros de procesos de mayor memoria y mantiene cancelación cooperativa bajo 1 GiB disponible; admisión inicial 8 GiB para FinBERT por bloques, presupuesto DuckDB de 2GB decimales y cuatro hilos. La admisión no garantiza cabida de las etapas posteriores. Arranque T185 observado a 2026-11-28T12:30:12.998384+00:00 UTC (13:30 Europe/Madrid), PID 1044, running/preflight, con 14909767680 bytes de RAM disponible. Caché migrada con 351.516 textos únicos y huella de origen deefd06acf8377b530993488407500d824a4877e149e99b29d7791f0106094ed. El contador nuevo recorre también noticias recuperadas; no representa únicamente inferencia nueva. Estado vivo pruebas/T185/ejecucion.json. Código capturado en pruebas/T185/codigo. Resultado final y pico real de memoria pendientes.
+
+
+
+
+29 de noviembre de 2026. Reanudación solicitada tras la pausa manual de la noche anterior. T185 quedó pausado en 7.230.000/13.042.040; la caché SQLite recuperable permaneció en la misma carpeta y sin diario pendiente. No se completó entonces la comprobación SQLite quick_check. Al reanudar, CUDA se verificó (torch 2.11.0+cu128, runtime 12.8, RTX 5070 Ti) y la admisión observó 18.412.384.256 bytes disponibles. El primer relanzamiento falló en preflight porque el lanzador intentó volver a crear plantillas científicas ya existentes; no cambió la base ni la caché. Se ajustó solo el lanzador local T185 para reutilizar las cuatro plantillas existentes completas y rechazar conjuntos incompletos; las decisiones no se sobrescriben. Nuevo lanzador capturado en pruebas/T185/codigo, SHA256 e84b... actualizado en ejecucion.json. Segundo relanzamiento iniciado 09:17 Europe/Madrid; a las 09:23 estaba en etapa finbert, aún cargando, sin nuevo contador. RAM disponible observada 17.400.360.960 bytes. La puntuación recuperable sigue ligada al backend/modelo verificados; las etapas posteriores y el resultado final siguen pendientes.
+
+#### 15.26.57 Reanudación del recorrido T185
+
+#### 15.26.58 Diagnóstico de RAM y continuación (T187)
+
+29 de noviembre de 2026. T187: análisis de cancelación RAM y continuación solicitados. Telemetría procesos.jsonl identifica node PID 872: 27.564.224.512 bytes residentes y 105.965.256.704 bytes privados en el episodio 11:14–11:15 UTC; RAM libre mínima observada 123.097.088 bytes. Tras desaparecer node, RAM libre vuelve a 27,6 GB; la cancelación cooperativa ya estaba activada. No consta la aplicación padre ni se atribuye el consumo a FinBERT. Proceso externo ausente al comprobar inventario elevado. Se conservan fallo/logs y caché SQLite; último bloque DuckDB registrado 7.650.000, contador 7.654.018. Reanudado mismo T185 a 12:59:15 UTC (13:59 Europe/Madrid), PID 13684, running/preflight, 24.104.591.360 bytes disponibles. Backend, modelo y guarda permanecen; resultado pendiente.
+
+#### 15.26.59 Presupuesto DuckDB y relanzamiento (T188)
+
+29 de noviembre de 2026. T188, petición literal «arreglalo y volvemos a lanzarlo». El intento previo falló a 16:03 UTC en COPY FinBERT con 8.340.000 noticias y límite DuckDB de 1,8 GiB agotado; había 20.721.758.208 bytes físicos disponibles. Último bloque completo registrado 8.330.000; caché SQLite conservada. Se modifica únicamente recursos.py local T185: límite explícito 6GiB, dos hilos, preservación del orden mantenida y admisión inicial elevada de 8 a 12 GiB disponibles; guarda global bajo 1 GiB conservada. Backend/modelo sin cambio, misma caché y carpeta. Versión previa de recursos conservada en codigo/recursos_pre_T188.py y fallo/logs archivados. Relanzamiento observado a 16:50:59 UTC (17:50 Europe/Madrid), PID 25352, running/preflight; configuración real consultada y aserción superada: 6.0 GiB y dos hilos. RAM libre 22.719.307.776 bytes. CUDA/preflight y resultado a escala pendientes; aumentar el presupuesto evita el techo anterior pero no certifica finalización.
+
+#### 15.26.60 Recuperación directa de DuckDB (T189)
+
+29 de noviembre de 2026. T189, peticiones «para el proceso y hacemos los ajustes para poder reanudar rapido» y «adelante con los ajustes». T185 detenido a petición del usuario con caché SQLite conservada. FinBERT usa ahora una copia DuckDB persistente sentimiento_parcial.duckdb y un manifiesto de identidad ligado a fuente, huella de código, modelo, revisión, alcance y lote. Cada bloque de hasta 10.000 noticias escribe las tres tablas de sentimiento y finbert_progress en una sola transacción DuckDB; el cursor ordenado por rowid continúa después del último rowid confirmado. La caché SQLite de puntuaciones y la tabla seen se conservan; la copia previa T185 no se puede recuperar porque vivía en un directorio temporal. Se migraron 5.836.173 puntuaciones únicas desde la caché T185 al nuevo ID 3b7e4115… mediante backup SQLite; quick_check del destino devolvió ok. Original preservado y trazabilidad en pruebas/T185/migracion_cache_T189.json. La suite medicion pasó con interrupción deliberada tras confirmar un bloque, lectura de finbert_progress, reanudación sin inferencia repetida y comparación de puntuaciones. El primer arranque con este código debe construir la copia persistente una vez desde la base fuente y la caché; después la recuperación evita reconstruir bloques ya confirmados. Ejecución completa sigue pausada; rendimiento y escala real de este mecanismo pendientes.
+
 ## Biblioteca local de artículos
 
-Se han descargado ocho textos de las referencias recomendadas en `Bibliografia/`. `Bibliografia/LEEME.md` identifica las fuentes y las versiones de trabajo; `Bibliografia/manifest.json` contiene tamaños, páginas y huellas SHA256. Algunos manuscritos son anteriores al artículo publicado. Son documentos de lectura, no datos empíricos del estudio. Esta gestión bibliográfica no se añade al diario técnico, conforme al alcance solicitado.
+Se han descargado ocho textos de las referencias recomendadas en `Documentacion_teorica/Bibliografia/`. `Documentacion_teorica/Bibliografia/LEEME.md` identifica las fuentes y las versiones de trabajo; `Documentacion_teorica/Bibliografia/manifest.json` contiene tamaños, páginas y huellas SHA256. Algunos manuscritos son anteriores al artículo publicado. Son documentos de lectura, no datos empíricos del estudio. Esta gestión bibliográfica no se añade al diario técnico, conforme al alcance solicitado.
 
 
-Actualización bibliográfica · 9 de noviembre de 2026: se incorporan las referencias de Tetlock (2011), Bask, Forsberg y Östling (2024), y Loughran y McDonald (2020). Los dos primeros PDF están descargados en `Bibliografia/`; el tercero queda enlazado y pendiente de descarga por bloqueo HTTP 403 del editor. La biblioteca contiene ahora diez PDF y una referencia adicional sin PDF. Fuentes y estados en `Bibliografia/LEEME.md` y `manifest.json`. Las dos nuevas descargas se han comprobado por firma PDF, tamaño y SHA256; lectura y revisión visual pendientes. No cambia la especificación técnica ni se genera entrada en el diario técnico por esta gestión bibliográfica.
+Actualización bibliográfica · 9 de noviembre de 2026: se incorporan las referencias de Tetlock (2011), Bask, Forsberg y Östling (2024), y Loughran y McDonald (2020). Los dos primeros PDF están descargados en `Documentacion_teorica/Bibliografia/`; el tercero queda enlazado y pendiente de descarga por bloqueo HTTP 403 del editor. La biblioteca contiene ahora diez PDF y una referencia adicional sin PDF. Fuentes y estados en `Documentacion_teorica/Bibliografia/LEEME.md` y `manifest.json`. Las dos nuevas descargas se han comprobado por firma PDF, tamaño y SHA256; lectura y revisión visual pendientes. No cambia la especificación técnica ni se genera entrada en el diario técnico por esta gestión bibliográfica.
 
 
-9 de noviembre de 2026: incorporado el catálogo de los 31 enlaces visibles en Related Research Data de Heston y Sinha, en `Bibliografia/Heston_Sinha_Related_Research_Data.md` y `.json`. Son publicaciones enlazadas por Scholix/OpenAIRE; no se han identificado como datasets. Cinco cuentan con copias locales relacionadas y 26 quedan pendientes de PDF. No modifica datos ni método del estudio.
+9 de noviembre de 2026: incorporado el catálogo de los 31 enlaces visibles en Related Research Data de Heston y Sinha, en `Documentacion_teorica/Bibliografia/Heston_Sinha_Related_Research_Data.md` y `.json`. Son publicaciones enlazadas por Scholix/OpenAIRE; no se han identificado como datasets. Cinco cuentan con copias locales relacionadas y 26 quedan pendientes de PDF. No modifica datos ni método del estudio.
+
+## 16 Anexos técnicos consolidados (T144–T182)
+
+Nota de organización (T190, 29 de noviembre de 2026). Esta sección incorpora íntegramente los veintidós informes técnicos que antes circulaban como archivos sueltos en la raíz de `TFM/` y que se han eliminado tras su consolidación. Cada anexo conserva el texto original, con los encabezados desplazados dos niveles para encajar en el maestro. La declaración de uso de IA —prompts literales, herramientas, versiones y decisiones humanas— permanece en `DIARIO_IA.md`, entradas T144–T182; aquí se recoge únicamente el contenido técnico del proyecto. Las citas a los antiguos nombres de archivo en secciones anteriores del maestro y en otros documentos ya apuntan a estos anexos.
+
+### 16.0 Correspondencia de archivos consolidados
+
+| Archivo anterior | Anexo | Entrada del diario |
+|---|---|---|
+| `PROPUESTA_METODOLOGICA_T144.md` | [16.1 · Propuesta metodológica y de adquisición (T144)](DOCUMENTO_MAESTRO.md#informe-T144) | T144 |
+| `REVISION_E2E_T145.md` | [16.2 · Revisión integral e2e (T145)](DOCUMENTO_MAESTRO.md#informe-T145) | T145 |
+| `REVISION_MULTIAGENTE_T147.md` | [16.3 · Revisión multiagente de código y lógica (T147)](DOCUMENTO_MAESTRO.md#informe-T147) | T147 |
+| `REVISION_SUPERREVISION_T148.md` | [16.4 · Superrevisión: tres pasadas y seis lentes (T148)](DOCUMENTO_MAESTRO.md#informe-T148) | T148 |
+| `REVISION_SUPERREVISION_T151.md` | [16.5 · Superrevisión: tres pasadas y seis lentes (T151)](DOCUMENTO_MAESTRO.md#informe-T151) | T151 |
+| `REVISION_SUPERREVISION_T152.md` | [16.6 · Superrevisión: tres pasadas y seis lentes (T152)](DOCUMENTO_MAESTRO.md#informe-T152) | T152 |
+| `REVISION_ECC_T158.md` | [16.7 · Revisión integral con ECC (T158)](DOCUMENTO_MAESTRO.md#informe-T158) | T158 |
+| `REVISION_D10_T161.md` | [16.8 · Revisión del TFM y de la covarianza D10 (T161)](DOCUMENTO_MAESTRO.md#informe-T161) | T161 |
+| `REVISION_SUPERREVISION_T162.md` | [16.9 · Superrevisión con correcciones técnicas (T162)](DOCUMENTO_MAESTRO.md#informe-T162) | T162 |
+| `REVISION_D10_T163.md` | [16.10 · Sensibilidad de la covarianza D10 y regla de inferencia (T163)](DOCUMENTO_MAESTRO.md#informe-T163) | T163 |
+| `REVISION_METODOLOGICA_T164.md` | [16.11 · Revisión metodológica de la regla D10 (T164)](DOCUMENTO_MAESTRO.md#informe-T164) | T164 |
+| `REVISION_T165_HAC_Y_CRITICOS.md` | [16.12 · Cierre de los dos hallazgos pendientes de T164 (T165)](DOCUMENTO_MAESTRO.md#informe-T165) | T165 |
+| `REVISION_SUPERPOWERS_T166.md` | [16.13 · Revisión técnica con Superpowers (T166)](DOCUMENTO_MAESTRO.md#informe-T166) | T166 |
+| `REVISION_INTEGRAL_T174.md` | [16.14 · Revisión del proyecto, lógica, matemáticas y respaldo documental (T174)](DOCUMENTO_MAESTRO.md#informe-T174) | T174 |
+| `RESUMEN_ESTADO_T175.md` | [16.15 · Resumen de estado del proyecto (T175)](DOCUMENTO_MAESTRO.md#informe-T175) | T175 |
+| `GUIA_EXPEDIENTES_T176.md` | [16.16 · Guía de expedientes históricos para el cierre de la población (T176)](DOCUMENTO_MAESTRO.md#informe-T176) | T176 |
+| `RESOLUCION_CANDIDATAS_T177.md` | [16.17 · Resolución de candidatas y cierre de población (T177)](DOCUMENTO_MAESTRO.md#informe-T177) | T177 |
+| `VALIDACION_RECORRIDO_T178.md` | [16.18 · Validación del recorrido científico (T178)](DOCUMENTO_MAESTRO.md#informe-T178) | T178 |
+| `PREPARACION_CUDA_T179.md` | [16.19 · Preparación de CUDA (T179)](DOCUMENTO_MAESTRO.md#informe-T179) | T179 |
+| `INICIO_ESTUDIO_T180.md` | [16.20 · Comprobación de RAM e inicio del estudio (T180)](DOCUMENTO_MAESTRO.md#informe-T180) | T180 |
+| `CORRECCION_NO_PUNTUABLES_T181.md` | [16.21 · Titulares sin tokens: identificación y tratamiento (T181)](DOCUMENTO_MAESTRO.md#informe-T181) | T181 |
+| `SEGUIMIENTO_ROBUSTO_T182.md` | [16.22 · Seguimiento robusto en Windows (T182)](DOCUMENTO_MAESTRO.md#informe-T182) | T182 |
+
+<a id="informe-T144"></a>
+### 16.1 Propuesta metodológica y de adquisición (T144)
+
+### Propuesta metodológica y de adquisición · T144
+
+**Estado vigente desde el 22 de noviembre de 2026.** El usuario aprobó esta propuesta y el piloto gratuito en T154. El maestro 15.26.23 recoge la decisión y los resultados del piloto. El resto conserva el texto de la propuesta inicial.
+
+19 de noviembre de 2026. **Pendiente de aprobación del usuario.** Este documento responde a la petición de preparar una propuesta; no registra sus opciones como decisiones aceptadas ni autoriza compras. El maestro sigue siendo la fuente principal. Las configuraciones de ejemplo mantienen `confirmed: false`.
+
+#### Qué se propone estudiar
+
+Una asociación retrospectiva entre sentimiento de titulares financieros y rendimientos posteriores. FinBERT será el método principal, elegido antes de observar resultados; Loughran–McDonald será una comprobación de robustez con su escala propia. No se interpretarán asociaciones como causalidad ni el ejercicio Ridge como una estrategia históricamente ejecutable: las versiones actuales de ambos recursos pueden contener información lingüística posterior al periodo estudiado.
+
+La muestra de 20.000 noticias existente sirve para verificar ingeniería. Sus fechas observadas abarcan abril de 2009 a junio de 2020; son registros iniciales del archivo, no una muestra representativa. No se usarán sus resultados para escoger la metodología.
+
+#### D04/D06: población, precios y calendario
+
+- Periodo propuesto: **2010–2019**, diez años naturales completos. El estudio definitivo se extraería del FNSPID completo auditado, no de las 20.000 noticias iniciales.
+- Seleccionar **50 empresas** con identidad e instrumento histórico verificables, acciones ordinarias estadounidenses y al menos un 95 % de sesiones con precios utilizables. Entre las que cumplan, ordenar por número de noticias canónicas del periodo, con desempate por identificador estable. Congelar la lista y registrar pérdidas antes de examinar rendimientos o resultados de sentimiento. Esta selección por disponibilidad limita la generalización al mercado y debe declararse.
+- No convertir un ticker actual en identidad histórica. Los identificadores `orig:*` y los cambios de símbolo sin evidencia independiente no entrarán automáticamente en el panel del estudio. Las noticias originales se conservan.
+- Mantener D05 aprobado: calendario regular XNYS, primera apertura **estrictamente posterior** a disponibilidad. Una hora o zona sin resolver no se inventa.
+- Descargar OHLC diarios, cierre ajustado, dividendos y splits; conservar la respuesta original. Aplicar a apertura y cierre de cada fecha el **mismo factor `Adj Close / Close`**, documentando la semántica del proveedor. No mezclar aperturas sin ajustar y cierres ajustados.
+- Adquirir también **SPY** con idéntica política, como referencia descriptiva de mercado. El modelo principal propuesto abajo no lo incluye como predictor ni control contemporáneo; no se denominarán sus coeficientes rendimientos anormales ajustados por mercado. Si se quiere ese análisis, requiere acordar y añadir su especificación antes de ejecutar.
+- Incluir margen de precios desde diciembre de 2009 hasta febrero de 2020, para disponer de extremos de las ventanas. No interpolar ni desplazar una ventana porque falte una cotización.
+
+Objetivos simples, con `s` como primera sesión:
+
+`r1 = C_s / O_s − 1`
+
+`r20 = C_(s+19) / O_s − 1`
+
+`r1_20 = C_(s+19) / C_s − 1`
+
+#### D07/D08: medición, agregación y cobertura
+
+- FinBERT: checkpoint `ProsusAI/finbert`, revisión local identificada `0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031`, comprobando pesos y tokenizador antes de su ejecución. Titulares, máximo 512 tokens, truncamiento registrado y una puntuación por texto realmente procesado; proyección posterior a vínculos aceptados. Esa proyección no equivale a sentimiento específico de cada empresa cuando un titular menciona varias.
+- Loughran–McDonald: versión oficial **1993–2025**, publicada en marzo de 2026, con archivo y SHA256 congelados. Baseline léxico sin negación, stemming ni selección de palabras mediante precios. Los años negativos de las columnas de categoría significan que el término fue retirado: solo valores **mayores que cero** activan una categoría.
+- Agregación principal: **media por titular**, con el mismo conjunto de noticias y denominador para positiva y negativa. Una noticia canónica contribuye una sola vez por empresa–sesión. Conservar el mapa de pertenencia y el número de noticias. La razón agrupada de términos queda disponible como sensibilidad declarada, sin escogerla por significación.
+- Población analítica principal: **sesiones con noticias observadas y puntuables**, no una afirmación de cobertura de todas las noticias existentes. Conservar `coverage_status=unknown` cuando no exista evidencia independiente de completitud, y admitir esas observaciones solo bajo la política explícita `observed_news_only`.
+- Las sesiones vacías de cobertura desconocida quedan con indicadores `NULL`, no sentimiento cero. `no_news` y ceros de exposición solo se permiten con evidencia de cobertura completa. Los fallos de puntuación y la asignación temporal pendiente se distinguen de ausencia de noticias.
+- Sin etiquetas independientes, macro F1 y precisión predictiva permanecerán **no medidas**. El acuerdo entre métodos no las sustituye. La referencia humana sigue siendo opcional conforme a T136/T143.
+
+#### D10: asociación y contraste
+
+Modelo propuesto por horizonte:
+
+`retorno = efecto de empresa + beta_pos·P + beta_neg·N + gamma·n_noticias + error`
+
+Se proponen efectos de empresa, control explícito por número de noticias y covarianza **agrupada en empresa y sesión de entrada**, con corrección de muestras finitas. Es una asociación condicionada a esas variables: la covarianza modifica la incertidumbre, no elimina factores omitidos de mercado, sector u otros.
+
+- Exigir al menos **30 empresas y 30 fechas** efectivas para la aproximación normal agrupada. Es un umbral operativo propuesto, no garantía de validez o potencia. Si no se cumple, publicar descriptivos y mantener bloqueada la inferencia principal.
+- Usar las mismas claves entre los tres horizontes al compararlos. Informar cobertura y exclusiones; no comparar coeficientes de muestras diferentes sin indicarlo.
+- Incrementos propuestos: **un punto porcentual** en cada indicador nativo, `delta_pos = delta_neg = 0,01`. El contraste es `A = 0,01·beta_pos + 0,01·beta_neg`, con varianza **`c'Vc` completa**, incluida la covarianza cruzada. Informar soporte observado y extrapolación; no afirmar que toda combinación simultánea de incrementos sea factible dentro del simplex.
+- Contraste bilateral de `A=0`, nivel familiar 5 %, con **Bonferroni sobre los tres horizontes del método principal**. Signo negativo con los signos de coeficientes esperados puede apoyar predominio negativo; no cambiar a una prueba unilateral después de ver resultados. El método léxico se informa como robustez, sin seleccionar el ganador por p-valor.
+- No comparar directamente magnitudes entre probabilidades FinBERT y frecuencias léxicas. Diseños sin rango, covarianzas no válidas, muestras insuficientes, panel manipulado o decisiones sin confirmar quedan bloqueados.
+- Para veinte sesiones persiste la posibilidad de dependencia entre empresas y ventanas vecinas que la agrupación estándar no describa completamente. Los contrastes de ese horizonte se presentarán con esa limitación; no se certifica de antemano una inferencia válida por elegir una biblioteca o superar un umbral de grupos.
+
+#### D11: Ridge opcional
+
+Activarlo únicamente si no retrasa el análisis principal y hay panel válido; no decidir su inclusión según su resultado.
+
+| Elemento | Propuesta |
+|---|---|
+| Objetivo | `r1` |
+| Entrenamiento | 2010–2015 |
+| Validación | 2016–2017 |
+| Prueba final | 2018–2019 |
+| Variantes | Referencia sin polaridad; referencia + LM; referencia + FinBERT |
+| Referencia | Intercepto y número de noticias disponibles antes de apertura |
+| Lambda | `0,01; 0,1; 1; 10; 100`, seleccionado por MAE de validación en cada variante |
+| Desempate | Menor lambda |
+| Transformación | Escalado ajustado solo en entrenamiento; intercepto sin penalizar |
+| Reajuste | Entrenamiento + validación supervivientes a la purga, antes de evaluar prueba |
+| Purga | Fechas completas si cualquier etiqueta termina en o después de la apertura del siguiente conjunto |
+| Comparación | Mismas claves; MAE, mejora absoluta y relativa; mejora relativa `NULL` si la referencia tiene MAE cero |
+
+El conjunto de prueba no modifica lambdas, escalado de selección, variantes ni reglas. Los modelos lingüísticos posteriores al periodo impiden presentar este ejercicio como un backtest estrictamente disponible en aquellas fechas.
+
+#### Adquisición propuesta
+
+| Recurso | Fuente propuesta y comprobación | Alternativa / límite |
+|---|---|---|
+| LM 1993–2025 | [Notre Dame SRAF, fuente oficial](https://sraf.nd.edu/loughranmcdonald-master-dictionary/). Declara uso académico gratuito; enlaza CSV y documentación. Descargar original, guardar versión, tamaño, SHA256 y procedencia. | Se consultó la página; el CSV **no se ha descargado** en T144. Un intento de abrir su enlace mediante el servicio de búsqueda devolvió 503. |
+| OHLC, cierre ajustado, splits/dividendos | [Documentación de yfinance](https://ranaroussi.github.io/yfinance/reference/yfinance.price_history.html) y [ajustes de precios](https://ranaroussi.github.io/yfinance/advanced/price_adjustment.html). Proponer Yahoo mediante una versión fijada de yfinance, conservando bruto y transformación explícita. Probar primero tres símbolos históricamente identificados y SPY. | Acceso, disponibilidad histórica, símbolos retirados y condiciones de uso deben verificarse en ese piloto; no se garantiza cobertura ni se ha descargado nada. [El proyecto explica las condiciones de uso de los datos](https://github.com/ranaroussi/yfinance). |
+| Alternativa de precios | [API oficial Alpha Vantage](https://www.alphavantage.co/documentation/), `TIME_SERIES_DAILY_ADJUSTED`, con cierre ajustado y eventos corporativos. | El endpoint figura como **Premium**. No contratar ni pagar sin petición expresa; no se propone como descarga gratuita garantizada. |
+| Benchmark | SPY, del mismo proveedor/revisión de los precios de acciones, con ventanas y ajustes idénticos. | Su uso inicial es descriptivo; no se añade silenciosamente a la matriz de predicción. |
+
+No recomiendo mezclar proveedores para cubrir huecos sin una política previa de reconciliación. Cada original y cada derivado tendrá manifiesto; una descarga no acredita por sí sola exactitud ni compatibilidad histórica.
+
+#### Qué significa aprobar esta propuesta
+
+Autorizar estas reglas y el piloto gratuito de adquisición, sin compras. Después se materializarán la población y los identificadores reales, se auditarán cobertura/precios y se congelarán configuraciones antes de resultados. Si el piloto no cumple los criterios, se informará del bloqueo y se propondrá una alternativa; no se rebajarán umbrales ni se cambiará la metodología para obtener significación.
+
+P12 no se considerará terminado hasta que la matriz V01–V58 esté acreditada o sus conflictos de contrato se resuelvan expresamente, y exista un recorrido real completo reproducible. La propuesta no convierte sus pendientes actuales en pruebas superadas.
+
+<a id="informe-T145"></a>
+### 16.2 Revisión integral e2e (T145)
+
+### Revisión integral e2e · T145
+
+19 de noviembre de 2026. Revisión de backend y frontend con tres revisores por responsabilidades, reproducción sintética y correcciones. No certifica ausencia de errores ni equivale a ejecutar el estudio real. La propuesta T144 sigue sin aprobar.
+
+| Hallazgo corregido | Comprobación |
+|---|---|
+| VOLUME_SPIKE se trataba como fecha inválida y excluía noticias con timestamp válido | Dos titulares válidos conservados con marca de volumen; regresión falla antes y pasa después |
+| Importación de sesiones borraba el mapeo antes de validar y aceptaba claves ajenas | Rollback tras más de 1.000 inserciones y ante cancelación; noticia/empresa aceptada verificadas |
+| Consulta/exportación no permitía elegir entre LM y FinBERT | Selector en interfaz y measurement_id explícito en exportación |
+| Exportación léxica perdía registros no puntuados o fallaba por recuentos | CSV conserva status/reason y valores vacíos para fallos; no se convierten en neutral |
+| Qwen anulaba anotación de origen al abstenerse o fallar | 24 casos sintéticos conservan source_ticker; contadores no atribuyen respaldo al modelo |
+| Cancelar Qwen seguía ejecutando la cola | Con un worker, se cancela después de una de 24 consultas sintéticas; trabajos pendientes no infieren |
+| Publicación devolvía la ruta de otra revisión activada concurrentemente | Carrera reproducida: cada llamada devuelve y verifica su propio destino |
+| Cobertura acreditaba el hash de un CSV cambiado después de leerlo | SHA previo y comprobación antes de commit; rollback preserva evidencia anterior |
+| Noticia fuera del periodo podía convertir todo el panel en temporal_gap | Periodo delimitado por disponibilidad y calendario; noticia de 2021 no invalida enero de 2020 |
+| Borrar aggregate_membership no invalidaba el panel | Pertenencia incluida en snapshot; manipulación bloqueada |
+| Doble clic en paginación descartaba la consulta válida; diccionario ocultaba ruta e identificador | Regresiones headless de callbacks y navegación |
+
+#### Validación final
+
+- 12 suites y tres grupos adicionales de aceptación superados fuera del sandbox: datos, auditoría, tratamientos, DuckDB, limpieza, medición, ciencia, Ridge, publicación, nuevas regresiones e2e e integración.
+- Compilación de los dos archivos, Ruff E9/F63/F7/F82/F841/B023 y frontend --verificar-ui correctos. Persiste aviso de fuente gráfica CustomTkinter.
+- Pruebas con Python 3.14.7 y dependencias del entorno uv ya disponible. Modelos de prueba diminutos y Qwen simulado; sin inferencia real ni descargas.
+- Informe final: `pruebas/T145/entrega/aceptacion_V01_V58.json` y `.md`, ligado al SHA256 del código. 48 aprobados/58, diez parciales; no se declara aceptación completa.
+
+#### Pendientes materiales
+
+- V10/V23/V24/V33/V37/V41/V42/V50/V52/V58 siguen parciales; incluyen contratos de procedencia/exclusión, reuso, interfaz visual y tiempo local.
+- La importación de sesiones verifica claves y atomicidad, pero todavía no recalcula la primera apertura posterior de cada fila de un CSV manual. Debe usarse el producto del asignador; no se acredita una validación semántica completa de CSV editados.
+- Cancelar la cola no interrumpe de inmediato una petición Qwen que ya está en transporte. La prueba no acredita un tope duro de tiempo real ni una recuperación con servidor físico.
+- La revisión de interfaz fue automatizada y sin ventana interactiva; no hay revisión visual actual.
+- El recorrido científico real permanece pendiente de aprobar metodología y adquirir/auditar LM, precios y benchmark. No se ejecutó ni activó ninguna revisión operativa real.
+
+Se conservaron los cambios previos y la arquitectura de dos archivos; no se hicieron commits.
+
+<a id="informe-T147"></a>
+### 16.3 Revisión multiagente de código y lógica (T147)
+
+### Revisión multiagente de código y lógica · T147
+
+19 de noviembre de 2026. Petición: «usa varios agentes para revisar el codigo y la logica». Tres revisores con contextos independientes (datos/trazabilidad, lógica científica y UI/CLI), más coordinación e integración. Lectura inicial sin modificaciones; después se asignaron correcciones en ámbitos separados y se verificaron conjuntamente. Base Git b93ff28. La propuesta metodológica T144 continúa sin aprobar.
+
+| Hallazgo confirmado y corregido | Evidencia sintética |
+|---|---|
+| El ticker de origen todavía se perdía con empresa multiclase, más de 16 candidatas o titular largo; contadores incompletos | Casos AAA/AAB, 17 candidatas, titular largo y ausencia de ticker; respaldo histórico único y contadores completos |
+| Una adjudicación posterior podía habilitar un informe de referencia obsoleto | Evaluación inicialmente concordante, nueva adjudicación que cambia accuracy de 1 a 0 en el fixture; el gate antiguo aceptaba, ahora E_REVISION_STALE |
+| Integridad aceptaba recuentos LM incompatibles con sus frecuencias; pooled_tokens podía cambiar | Proyección .5 con dos positivos/dos tokens: diagnóstico y construcción del panel bloquean; cotejo adicional de token_count y truncamiento |
+| Objetivos largos exigían apertura de sesión veinte, innecesaria en sus fórmulas; r20 dependía indebidamente de C_s | Siete casos CSV de precios ausentes/ajustes; r1 usa O_s/C_s, r20 O_s/C_fin y tramo C_s/C_fin independientemente |
+| Abrir otra auditoría conservaba detalle/callbacks anteriores y podía dejar controles deshabilitados | Regresiones headless: se cierra y reinicia el detalle, cambia token de generación y se refrescan controles |
+| Presentación confundía frecuencias LM con probabilidades y fallaba con NULL heredados | Frecuencias/otros términos separados de probabilidades; ejemplos sin puntuación visibles como tales |
+
+#### Comprobaciones
+
+- Nuevas regresiones en suite e2e y callbacks, con fallos previos reproducidos y resultados verdes tras las correcciones. Las reproducciones y las cifras anteriores son sintéticas, no resultados del estudio.
+- 12 suites y tres grupos adicionales de aceptación superados en ejecución final fuera del sandbox. Compilación, Ruff E9/F63/F7/F82/F841/B023 y frontend --verificar-ui correctos. Aviso gráfico de fuente CustomTkinter conocido.
+- Informe final ligado al código en pruebas/T147/entrega/aceptacion_V01_V58.json y .md: 48 aprobados, 10 parciales, cero casos sin prueba asignada. No son 58 casos aprobados.
+- Durante trabajo paralelo, una ejecución intermedia detectó E_PLAN_STALE porque el archivo de código cambió mientras se simulaba; se repitió con código estable y pasó. Esa guarda no se desactivó.
+
+#### Límites
+
+Siguen abiertos los casos parciales V10/V23/V24/V33/V37/V41/V42/V50/V52/V58 y los límites T145 (validación semántica completa de CSV manuales de sesiones, transporte Qwen ya activo y revisión visual interactiva). El recorrido real necesita metodología aprobada, LM y precios auditados. No se ejecutaron inferencias reales ni descargas ni publicaciones operativas. No se certifica ausencia de otros defectos, ni se cambian políticas científicas para hacer pasar casos.
+
+Los cambios de esta revisión están guardados localmente, sin nuevo commit ni push.
+
+<a id="informe-T148"></a>
+### 16.4 Superrevisión: tres pasadas y seis lentes (T148)
+
+### Superrevisión T148 · tres pasadas y seis lentes
+
+Fecha: 20 de noviembre de 2026. Petición: «puedes revisar el codigo con @superrevision».
+Alcance: revisión del código y la trazabilidad vigente (T147), sin ejecutar el estudio real ni mutar la revisión DuckDB publicada. Arquitectura respetada: solo `software/backend.py` y `software/frontend.py`, dependencias inline PEP 723. No se hicieron commits, pushes, descargas ni publicaciones operativas.
+
+#### Línea base
+
+- HEAD `b93ff28`; trabajo T123–T147 pendiente de versionar.
+- `py_compile`, 12 suites internas, `frontend.py --verificar-ui` y Ruff `E9,F63,F7,F82,F841,B023`: verdes.
+- JSON `0.1.111`/T147 y huella de sección 15 `56d9ea78…`: coherentes.
+
+#### Pasada 1 · revisión profunda y fixes
+
+Tres revisiones independientes de solo lectura: corrección científica de backend, interfaz/integración y suites/documentación. Se verificó cada hallazgo antes de aceptarlo.
+
+| ID | Sev. | Lente | Ubicación | Evidencia | Impacto | Fix | Estado |
+|---|---|---|---|---|---|---|---|
+| REV-1-001 | 🔴 | Corrección / Tests | `backend.py:5949`, `6007-6016` | V39 se registraba `passed` de forma incondicional en el verificador de calendario; no dependía de `ciencia`. | Acreditación falsa de un caso de aceptación científica. | Eliminado el valor fijo; V39 se mapea a la suite `ciencia` con detalle propio. | Cerrado |
+| REV-1-002 | ⚠ | Corrección | `backend.py:1368-1406` | El progress handler de SQLite aborta con `OperationalError: interrupted`; el código no llamaba a `check_cancelled`. | Cancelación informada como fallo de base, con semántica de salida incorrecta. | `try/except sqlite3.OperationalError` + `check_cancelled` + `finally: set_progress_handler(None, 0)`. | Cerrado |
+| REV-1-003 | ⚠ | Corrección | `frontend.py:281`, `298-314`, `895-915` | «Revisar impacto» no se guardaba ni se regulaba; `open_impact()` simulaba sin auditoría y `reset_impact()` borraba el estado antes de fallar. | `AttributeError` y botones deshabilitados sin cause visible. | Botón `review_impact`, guarda temprana y borrado de estado solo en caminos de éxito. | Cerrado |
+| REV-1-004 | ⚠ | Calidad / Corrección | `frontend.py:1319-1329` | `choose_measurement()` hacía E/S de DuckDB fuera de `start()`/`poll()` y sin manejo centralizado. | Excepción sin registro ni estado en la interfaz. | `try/except` con `status`, `log_operation` y `messagebox`; se conserva la lectura pequeña y de solo lectura en el hilo de UI. | Cerrado y justificado |
+| REV-1-005 | ⚠ | Calidad | `frontend.py:983-1335` | Rutas de diálogo sin `is_file()`, sin `parent=self` y con `initialdir=RUNS` para bases publicadas. | Fallos tardíos y navegación manual hasta `output/bases/<revision>/`. | Helper `existing_file()` con validación, `parent` y `initial_db_dir()`; `asksaveasfilename` también con `parent`. | Cerrado |
+| REV-1-006 | ⚠ | Tests / Corrección | `backend.py:914`, `1050-1087` | Reintento Qwen sin caso «primer fallo, segundo éxito»; construcción de `item` duplicada; reescritura truncada del fichero temporal. | Riesgo de doble conteo o fichero corrupto al reintentar. | Helper `proponer_item`, reemplazo atómico con `NamedTemporaryFile.replace` y regresión de primer fallo/segundo éxito. | Cerrado |
+| REV-1-007 | ⚠ | Tests | `frontend.py:1476-1580` | `verificar_interfaz()` no cubría `refresh_controls`, guarda de impacto, error de `poll` ni `choose_measurement`. | Red de seguridad parcial. | Regresiones headless para esos caminos. | Cerrado |
+| REV-1-008 | 🟢 | Corrección | `backend.py:1923` | Dos cargas iniciales dejaban dos filas `active` en el registro; el puntero sí era único. | Deriva de metadatos; sin impacto en ejecución. | Democión de la revisión anterior a `retained` en la misma transacción y aserción en la prueba de carga doble. | Cerrado |
+| REV-1-009 | 🟢 | Calidad | `frontend.py:1025` | `run_panel`/`run_analysis`/`run_ridge` pedían un `measurement_id` libre frente al selector real. | ID inexistente o de otro sistema. | Uso de `choose_measurement(path)`. | Cerrado |
+| REV-1-010 | 🟢 | Documentación | `backend.py:389-435`; maestro 15 T043 | Escala orientativa `IMPACT_LEVELS`/`clasificar_impacto` no se expone en el informe de impacto. | Deuda respecto a un estado histórico del maestro. | No se amplía el alcance: es estado T043, no criterio de aceptación vigente. | Justificado |
+| REV-1-011 | 🟢 | Calidad | `frontend.py:334-338` | `known_records()` declara dos CSV como «Archivo completo», dejando inalcanzable la rama de muestra. | Código muerto y semántica confusa. | No se retira: ambos registros se auditan completos y no hay tercera muestra conocida. | Justificado |
+
+#### Pasada 2 · re-revisión y residuales
+
+Re-revisión de solo lectura sobre el diff con lentes de Corrección, Arquitectura/Calidad y Tests. Los hallazgos de la Pasada 1 se volvieron a comprobar en su ubicación final; no aparecieron defectos de corrección de datos. Se mantuvieron dos deudas menores justificadas (REV-1-010 y REV-1-011).
+
+| ID | Sev. | Lente | Ubicación | Evidencia | Impacto | Fix | Estado |
+|---|---|---|---|---|---|---|---|
+| REV-2-001 | ⚠ | Corrección / Tests | `frontend.py:970-979`, `1532-1548` | Tras `preparar_datos` con éxito, `prepared()` limpiaba y mostraba el resultado, pero `show_load()` no refrescaba controles y `poll()` los refresca antes del callback `done`. La prueba capturaba solo la etiqueta de `start`, no el callback. | Botones `load_base`/`prepare_base` visualmente activos aunque sus guards los conviertieran en no-ops; ruta sin cobertura. | `self.refresh_controls()` al final de `prepared()` y regresión que invoca el `done` capturado y afirma `reset → load → refresh`. | Cerrado |
+
+#### Pasada 3 · verificación final
+
+- `py_compile` sobre ambos archivos: correcto.
+- Doce suites: `contratos`, `fuente`, `auditoria`, `tratamientos`, `duckdb`, `limpieza`, `medicion`, `ciencia`, `ridge`, `publicacion`, `e2e`, `integracion`: verdes.
+- Tres grupos de aceptación (`_verificar_aceptacion_datos`, `_verificar_aceptacion_tratamientos`, `_verificar_calendario_aceptacion`): verdes.
+- `frontend.py --verificar-ui`: verde, incluidas las nuevas regresiones de impacto, error de `poll` y mediciones.
+- Ruff `E9,F63,F7,F82,F841,B023`: limpio.
+- Aceptación: 48/58 acreditados, 10 parciales, `status=incomplete` por diseño. V39 `passed` depende de que `ciencia` esté `passed`.
+- JSON estricto sin claves duplicadas; versión `0.1.112`, intervención T148; huella de sección 15 recalculada y coherente.
+- `git diff --check`: sin errores de contenido (solo aviso LF/CRLF del entorno). `software/` contiene únicamente los dos archivos de código.
+
+#### Puntuación por lente
+
+| Lente | Puntuación |
+|---|---:|
+| Arquitectura | 8.8 |
+| Calidad de código | 8.6 |
+| Corrección | 9.2 |
+| Tests | 8.7 |
+| DevOps | 8.2 |
+| Documentación | 8.8 |
+| **Promedio** | **8.7** |
+
+Criterio de aprobación: promedio ≥ 8.0, cero hallazgos 🔴 abiertos, todos los ⚠ cerrados o justificados, suites y comprobaciones en verde.
+
+#### Límites explícitos
+
+No se certifica el recorrido científico real ni se elevan los diez parciales a aprobados. La propuesta metodológica T144 continúa sin aprobar; faltan LM real, precios/benchmark auditables, pesos FinBERT y segundo evaluador. Persisten el CSV manual de sesiones, las limitaciones del transporte Qwen y la revisión visual interactiva. No se declara completo el software ni se certifica ausencia de otros errores.
+
+<a id="informe-T151"></a>
+### 16.5 Superrevisión: tres pasadas y seis lentes (T151)
+
+### Superrevisión T151 · tres pasadas y seis lentes
+
+Fecha: 21 de noviembre de 2026. Petición: «@superrevision» y continuación «sigue».
+Alcance: revisión del estado vigente (diff de T150 sin commit sobre `main` HEAD `08a8752`), sin ejecutar el estudio real ni mutar la revisión DuckDB publicada. Arquitectura respetada: solo `software/backend.py` y `software/frontend.py`, dependencias inline PEP 723. Sin descargas, inferencia real, publicación operativa, commits ni pushes.
+
+#### Línea base
+
+- HEAD `08a8752`; trabajo T149–T150 y este T151 pendientes de versionar.
+- `py_compile`, 12 suites internas, `frontend.py --verificar-ui` y Ruff `E9,F63,F7,F82,F841,B023`: verdes.
+- Aceptación previa: 48/58, 10 parciales, V39 `passed`; el código 2 de salida con `status=incomplete` es el diseñado (línea 6470, presente desde `08a8752`).
+- JSON `0.1.113`/T150 y huella de sección 15 `bb94f713…`: coherentes.
+
+#### Pasada 1 · revisión profunda (manual)
+
+Los revisores automáticos iniciales fallaron por límite de uso gratuito; la Pasada 1 se ejecutó manualmente sobre el diff completo de T150 y el estado actual de ambos archivos. Se verificó el invariante de publicación (democión, `INSERT` y `pointer` dentro de un solo `BEGIN IMMEDIATE`, escritor único), la guarda de `simular_impacto`, los callbacks y guards de la interfaz, la validación D05 del importador (`bisect_right` sobre aperturas, verificación de `availability_utc`/`open_utc`, transacción de `sessions`) y el margen de 31 días del calendario que hace inalcanzable `index == 0`.
+
+| ID | Sev. | Lente | Ubicación | Evidencia | Impacto | Fix | Estado |
+|---|---|---|---|---|---|---|---|
+| REV-1-001 | 🟢 | Corrección | `backend.py:3817` | `availability = dict(...)` materializa toda la tabla `news` antes de la transacción. | Pico de memoria del orden de +1 GB a escala de 13M filas (misma clase que `por_noticia` preexistente en la misma función). | Deuda justificada: importación a escala real pendiente de la aprobación T144; el sustituto por unión SQL se programará entonces. | Justificado |
+| REV-1-002 | 🟢 | Calidad | `backend.py:4470` | Mensaje de remediación «Vuelve a importar las sesiones» también para `published_at` nulo, caso no alcanzable por el flujo oficial (la carga exige `published_at` en toda fila admitida). | Confusión solo en bases previas a T150 manipuladas a mano. | Distinguido en la Pasada 2 (REV-2-003). | Cerrado |
+
+#### Pasada 2 · re-revisión independiente y residuales
+
+Re-revisión de solo lectura por un revisor independiente sobre el mismo diff, con lentes de Corrección, Calidad/Arquitectura y Tests. Confirmó la equivalencia entre la validación D05 del importador y el chequeo del panel, el uso de aperturas (no cierres), `published_at` como `TIMESTAMPTZ` en ambos lados y el orden correcto del `INSERT OR REPLACE` de `sessions`. Sin hallazgos 🔴.
+
+| ID | Sev. | Lente | Ubicación | Evidencia | Impacto | Fix | Estado |
+|---|---|---|---|---|---|---|---|
+| REV-2-001 | ⚠ | Corrección / Tests | `backend.py:4019` | La etapa `calendar` solo exigía `sessions` no vacía; un CSV de solo cabecera dejaba `news_sessions` vacío y la revisión se publicaba sin mapeos. | Publicación hija «vacía y activa». | Exigencia de `sessions` **y** `news_sessions` con mensaje que indica la tabla; regresión que borra los mapeos, espera `E_DATA_PENDING` y afirma el puntero intacto. | Cerrado |
+| REV-2-002 | 🟢 | Corrección | `backend.py:4470` | Con `index == 0`, `calendar[-1]` envolvería a la última sesión (rechazo espurio latente). | Inalcanzable hoy por el margen del calendario; riesgo ante cambios futuros. | Guarda explícita `index == 0 or …` en el chequeo del panel. | Cerrado |
+| REV-2-003 | 🟢 | Corrección / Calidad | `backend.py:4470`, `2141`, `3845` | El rechazo por `published_at` nulo aconsejaba reimportar, pero ningún camino de reimportación tolera disponibilidad nula. | Estado sin salida por interfaz en bases antiguas con dato a mano. | Mensaje propio: «falta `published_at`; corrige el dato en origen antes de reconstruir el panel». | Cerrado |
+| REV-2-004 | 🟢 | Tests | `backend.py:3852-3854` | Sin prueba negativa de la verificación redundante de `availability_utc`/`open_utc`. | Una regresión futura que la elimine pasaría todas las suites. | Dos casos negativos en `_verificar_importacion_sesiones` (caso `instant_mismatch`). | Cerrado |
+
+REV-1-001 (memoria) se clasifica como deuda justificada, no cerrada: es de la misma clase que `por_noticia` en la misma función, la importación a escala real sigue pendiente de T144 y el cambio de estructura se programará con ella.
+
+#### Pasada 3 · verificación final
+
+- `py_compile` sobre ambos archivos: correcto.
+- Doce suites: `contratos`, `fuente`, `auditoria`, `tratamientos`, `duckdb`, `limpieza`, `medicion`, `ciencia`, `ridge`, `publicacion`, `e2e`, `integracion`: verdes.
+- Tres grupos de aceptación (`_verificar_aceptacion_datos`, `_verificar_aceptacion_tratamientos`, `_verificar_calendario_aceptacion`): verdes (15 grupos `passed` en total).
+- `frontend.py --verificar-ui`: verde.
+- Ruff `E9,F63,F7,F82,F841,B023`: limpio.
+- Aceptación `output/runs/286fab5ddda64932bf826da0194143e6/aceptacion_V01_V58.json`: 48/58 acreditados, 10 parciales, 0 sin probar, V39 `passed`, `status=incomplete` (código 2 diseñado).
+- JSON estricto sin claves duplicadas; versión `0.1.114`, intervención T151; huella de sección 15 recalculada (`0238cbf6…`) y coherente con el maestro.
+- `git diff --check`: sin errores de contenido (solo aviso LF/CRLF del entorno). `software/` contiene únicamente los dos archivos de código.
+- Huella del backend revisado: `8ac679c49892366a9997ec1e49aa5b8c5137298288828709e1b74f222805e285`.
+
+#### Puntuación por lente
+
+| Lente | Puntuación |
+|---|---:|
+| Arquitectura | 8.8 |
+| Calidad de código | 8.6 |
+| Corrección | 9.0 |
+| Tests | 8.7 |
+| DevOps | 8.2 |
+| Documentación | 8.8 |
+| **Promedio** | **8.7** |
+
+Criterio de aprobación: promedio ≥ 8.0, cero hallazgos 🔴 abiertos, todos los ⚠ cerrados o justificados, suites y comprobaciones en verde.
+
+#### Límites explícitos
+
+No se certifica el recorrido científico real ni se elevan los diez parciales a aprobados. La propuesta metodológica T144 continúa sin aprobar; faltan LM real, precios/benchmark auditables, pesos FinBERT y segundo evaluador. Persisten el CSV manual de sesiones, las limitaciones del transporte Qwen y la revisión visual interactiva (límites T145), y la deuda de memoria REV-1-001 hasta la importación a escala real. No se declara completo el software ni se certifica ausencia de otros errores.
+
+<a id="informe-T152"></a>
+### 16.6 Superrevisión: tres pasadas y seis lentes (T152)
+
+### Superrevisión T152 · tres pasadas y seis lentes
+
+Fecha: 21 de noviembre de 2026. Petición: «puedes hacer otra pasada con @superrevision».
+Alcance: re-revisión del estado vigente (diff de T150+T151 sin commit sobre `main` HEAD `08a8752`), sin ejecutar el estudio real ni mutar la revisión DuckDB publicada. Arquitectura respetada: solo `software/backend.py` y `software/frontend.py`, dependencias inline PEP 723. Sin descargas, inferencia real, publicación operativa, commits ni pushes. **No se modificó código**: revisión de solo lectura.
+
+#### Línea base
+
+- HEAD `08a8752`; trabajo T149–T151 y esta revisión pendientes de versionar.
+- `py_compile`, 12 suites internas, `frontend.py --verificar-ui` y Ruff `E9,F63,F7,F82,F841,B023`: verdes.
+- Aceptación `52ed5d1b…`: 48/58 acreditados, 10 parciales, V39 `passed`, `status=incomplete` (código 2 diseñado).
+- JSON `0.1.114`/T151 y huella de sección 15 `0238cbf6…`: coherentes.
+
+#### Pasada 1 · revisión profunda (manual)
+
+El revisor automático profundo falló por límite de uso gratuito; la Pasada 1 se ejecutó manualmente. Se revisó el diff completo de `backend.py` (T150+T151) y las zonas adyacentes de frontend. No se repitieron hallazgos cerrados ni deudas ya justificadas (REV-1-001 memoria de `availability` en T151, `known_records()` y escala T043 en T148).
+
+Zonas verificadas:
+
+- **Coherencia D05** exportador/importador/panel: `asignar_sesiones` usa `bisect_right(openings, ts)` y exporta `availability_utc/open_utc`; `poblar_news_sessions` valida `bisect_right` + igualdad de día/regla y verifica instantes redundantes; `construir_panel` rechaza `published_at` nulo y exige `calendar[index-1][1] <= published_at < calendar[index][1]` con guarda `index == 0`. Las tres implementaciones son equivalentes en los bordes comprobados (igualdad con apertura, antes/después de apertura, festivo, sesión fuera de ventana).
+- **Publicación `calendar`**: exige `sessions` y `news_sessions` (fix T151); la regresión borra mapeos y espera `E_DATA_PENDING` con puntero intacto.
+- **Transacción de importación**: `DELETE news_sessions` + inserciones + `INSERT OR REPLACE sessions` + `check_cancelled` bajo `BEGIN/ROLLBACK/COMMIT`; `check_unchanged` del CSV antes del commit.
+- **Panel**: la consulta acota por ventana, excluye empresas fuera de población, detecta mapeos no resueltos, y la validación D05 solo aplica a filas de la población en ventana.
+- **Frontend**: sin cambios en el diff; callbacks y guards revisados sin hallazgos nuevos.
+
+| ID | Sev. | Lente | Ubicación | Evidencia | Impacto | Fix | Estado |
+|---|---|---|---|---|---|---|---|
+| — | — | — | — | No se identificaron hallazgos nuevos verificables. | — | — | Sin hallazgos |
+
+#### Pasada 2 · re-revisión
+
+Re-revisión manual de los mismos puntos con foco en falsos negativos: PK de `news_sessions (news_id, company_id, mapping_revision)` (duplicados en CSV producirían error de restricción con rollback, comportamiento seguro aunque el mensaje sea menos específico; preexistente, no introducido por el diff), comparación de datetimes aware en instantes redundantes (consistente), y alcance de la guarda `index == 0` (inalcanzable con el margen actual, defensiva). Sin hallazgos nuevos.
+
+| ID | Sev. | Lente | Ubicación | Evidencia | Impacto | Fix | Estado |
+|---|---|---|---|---|---|---|---|
+| — | — | — | — | No se identificaron hallazgos nuevos verificables. | — | — | Sin hallazgos |
+
+#### Pasada 3 · verificación final
+
+- `py_compile` sobre ambos archivos: correcto.
+- Doce suites: `contratos`, `fuente`, `auditoria`, `tratamientos`, `duckdb`, `limpieza`, `medicion`, `ciencia`, `ridge`, `publicacion`, `e2e`, `integracion`: verdes.
+- `frontend.py --verificar-ui`: verde.
+- Ruff `E9,F63,F7,F82,F841,B023`: limpio.
+- Aceptación `52ed5d1b15314f4d87cfd5d0f794dd63/aceptacion_V01_V58.json`: 48/58 acreditados, 10 parciales, 0 sin probar, V39 `passed`, `status=incomplete` (código 2 diseñado).
+- `git diff --check`: sin errores de contenido (solo aviso LF/CRLF del entorno). `software/` contiene únicamente los dos archivos de código.
+
+#### Puntuación por lente
+
+| Lente | Puntuación |
+|---|---:|
+| Arquitectura | 8.8 |
+| Calidad de código | 8.6 |
+| Corrección | 9.0 |
+| Tests | 8.7 |
+| DevOps | 8.2 |
+| Documentación | 8.8 |
+| **Promedio** | **8.7** |
+
+Criterio de aprobación: promedio ≥ 8.0, cero hallazgos 🔴 abiertos, todos los ⚠ cerrados o justificados, suites y comprobaciones en verde.
+
+#### Límites explícitos
+
+Revisión de solo lectura: no se modificó código ni se cerraron hallazgos por cambio. Se mantiene la deuda justificada REV-1-001 de T151 (memoria de `availability` a escala 13M, a resolver con la importación real de T144). No se certifica el recorrido científico real ni se elevan los diez parciales a aprobados. La propuesta metodológica T144 continúa sin aprobar; faltan LM real, precios/benchmark auditables, pesos FinBERT y segundo evaluador. Persisten el CSV manual de sesiones, las limitaciones del transporte Qwen y la revisión visual interactiva (límites T145). No se declara completo el software ni se certifica ausencia de otros errores.
+
+<a id="informe-T158"></a>
+### 16.7 Revisión integral con ECC (T158)
+
+### Revisión integral del TFM con ECC · T158
+
+23 de noviembre de 2026 · Revisión de `main` en `6dad7da7d920ae475fa292195a592807b8d2626e`.
+
+El flujo es utilizable como piloto de ingeniería. Para la entrega científica quedan dos bloqueos: el contraste principal D10 se detiene con la covarianza aprobada y sigue pendiente la población de 50 empresas de 2010–2019 con sus insumos congelados. La revisión de preparación con ECC obtiene **58/100**, una valoración cualitativa del proyecto como herramienta de estudio. Se asignaron 15/20 a ejecución, 8/20 a integridad y publicación, 15/20 a verificación, 10/20 a reproducibilidad y 10/20 al flujo de entrega. Las herramientas de ECC aplicadas fueron `production-audit`, `verification-loop` y `scientific-thinking-scholar-evaluation`.
+
+#### Hallazgos prioritarios
+
+| Prioridad | Hallazgo y evidencia | Corrección o decisión pendiente |
+| --- | --- | --- |
+| P1 | **D10 se bloquea en los seis ajustes de T157.** OLS tiene rango completo (33), pero la covarianza agrupada empresa/sesión tiene entre 15 y 17 autovalores negativos por ajuste. Una reconstrucción independiente de la covarianza coincidió con el backend dentro de `4 × 10⁻¹⁸`; el autovalor mínimo oscila entre `−2,34 × 10⁻⁵` y `−2,10 × 10⁻⁴`. La guarda se dispara ya en `r_1` y el informe se genera solo al completar los tres horizontes. [Covarianza y guarda](software/backend.py#L4591) · [Evidencia numérica](pruebas/T158/diagnostico_T157.json) | Conservar un diagnóstico por horizonte cuando D10 bloquea. Acordar con el tutor, antes de estimar el panel definitivo, la regla para matrices indefinidas y el tratamiento de la dependencia por ventanas solapadas. La varianza positiva del contraste en las seis matrices es un diagnóstico y el protocolo vigente exige una covarianza válida. |
+| P1 | **Se activa una revisión de medición con cero puntuaciones.** En una raíz sintética, una fila de metadatos `measurements` bastó para devolver `complete` y mover el puntero. El hijo tenía cero filas en `sentiment` y carecía de `sentiment_titles`. La suite `publicacion` actualmente usa esa misma condición como caso de éxito. [Publicador](software/backend.py#L4021) · [Caso existente](software/backend.py#L4112) · [Reproducción](pruebas/T158/reproducciones.json) | Exigir que la medición declarada tenga sus tablas, puntuaciones y cuadre de cobertura. Añadir un caso que verifique que el padre sigue activo si no hay productos. |
+| P1 | **Un CSV de solo cabecera sustituye una revisión existente por cero filas.** El importador de sesiones devolvió éxito y borró los 18 mapeos de la copia sintética. El importador de precios devolvió éxito y borró la única fila de una revisión de precios. Ambos hacen `DELETE` y confirman la transacción aunque el contador sea cero. [Sesiones](software/backend.py#L3830) · [Precios](software/backend.py#L3901) · [Reproducciones](pruebas/T158/reproducciones.json) | Rechazar insumos vacíos antes de confirmar el reemplazo. Informar el recuento importado y verificar en las regresiones que la revisión previa se conserva. |
+| P2 | **La ruta documentada para fechas sin hora se interrumpe antes de D05.** Un `2020-05-01` válido quedó registrado con `TIME_CLOCK_MISSING` y excluido con `temporal_unresolved`. La prueba V58 inyecta la disponibilidad de fin de día en una etapa posterior. El informe T088 registra cero casos con reloj ausente, por lo que la reproducción afecta al contrato general. T088 registró 4.455.866 marcas de medianoche con zona (34,1 %), cubiertas por la regla de T110. [Regla documental](DOCUMENTO_MAESTRO.md#L87) · [Normalización](software/backend.py#L1270) · [Reproducción](pruebas/T158/reproducciones.json) | Armonizar la regla de fecha civil con la zona aprobada y acreditar V58 desde el CSV original hasta el panel. Mantener el tratamiento explícito de un instante con zona desconocida. |
+| P2 | **El volumen del estudio supera las rutas probadas de carga científica.** El importador de calendario materializa en memoria las asignaciones aceptadas y las disponibilidades mediante dos `fetchall()`. El panel recupera los mapeos antes de filtrar las empresas y calcula huellas sobre insumos que incluyen mediciones y mapeos completos. T088 acredita la auditoría de 13.057.514 filas. T156 acredita la cadena científica para 20.000. [Importador](software/backend.py#L3816) · [Panel](software/backend.py#L4455) · [Huellas](software/backend.py#L4385) | Probar consumo de RAM, espacio y tiempo con volúmenes crecientes. Mover el filtrado de periodo y población a SQL y procesar por lotes las validaciones cuya memoria crece con el corpus. |
+| P2 | **La salida D10 carece de intervalos de confianza explícitos.** El maestro pide estimaciones e intervalos. El informe exitoso registra coeficientes y matriz de covarianza, y el contraste entrega error estándar y p-valor. [Resultados a comunicar](DOCUMENTO_MAESTRO.md#L61) · [Contraste](software/backend.py#L4591) · [Informe D10](software/backend.py#L4778) | Añadir intervalos interpretables para las dos polaridades y el contraste, con la regla de multiplicidad que corresponda al protocolo. |
+| P2 | **Al iniciar la revisión, los apartados iniciales del maestro y la ficha 15.26 del JSON mostraban disposiciones superadas.** El texto histórico menciona unas diez empresas, método principal pendiente, control de mercado y evaluación humana obligatoria. T154 aprobó la selección de 50, FinBERT principal, SPY descriptivo y referencia humana opcional. La cabecera de T158 señala la precedencia y la ficha 15.26 se sincroniza. [Estado y alcance](DOCUMENTO_MAESTRO.md) · [Aprobación](DOCUMENTO_MAESTRO.md#L1498) | Ligar los parámetros operativos, la lista de empresas y los manifiestos a una revisión común del estudio. |
+| P3 | **El registro, las bases y seis logs operativos aparecen como archivos sin seguimiento.** `.gitignore` cubre las ejecuciones y los modelos, pero las publicaciones y los logs quedan visibles para un `git add` general. [.gitignore](.gitignore) | Explicitar en Git la política para estos productos locales. |
+
+#### Solidez del piloto y de la metodología
+
+- Recalculé el ajuste de **77.340 pares** de apertura y cierre a partir de los 30 CSV de origen y sus huellas. Las dos rejillas contienen 75.480 filas cada una. Volví a calcular sus tres retornos desde los precios de entrada y salida. Las 150.960 filas cuadraron con una tolerancia absoluta de `10⁻¹³`. También verifiqué las huellas de la base del piloto, la selección, `20000.csv` y el original FNSPID de 5.731.397.037 bytes. [Precios canónicos](pruebas/T157/precios_canonicos.csv) · [Cotejo de insumos](pruebas/T158/cotejo_insumos.json) · [Comprobación de retornos](pruebas/T158/reproducciones.json)
+- FinBERT y LM tienen las **mismas 1.491 claves elegibles**, de 30 empresas en 1.080 fechas. Las cinco empresas con más claves reúnen el **59,0 %** y Agilent concentra 358. Los Pearson recalculados para la polaridad neta van de −0,0263 a 0,0313. Estas magnitudes describen un piloto con los primeros registros del archivo. La hipótesis de asimetría requiere el contraste de polaridades de D10. [Resultados del piloto](pruebas/T157/resultado.json) · [Diagnóstico independiente](pruebas/T158/diagnostico_T157.json)
+- Con 348 observaciones de prueba, el MAE de Ridge fue **1,342651 pp** para la referencia, **1,346489 pp** con LM y **1,342540 pp** con FinBERT. La ganancia de FinBERT fue **0,000111 pp**, aproximadamente el **0,0083 %** relativo. La diferencia observada es compatible con un efecto predictivo despreciable en este piloto. [Predicciones](pruebas/T157/ridge/ridge.json) · [Recálculo](pruebas/T158/diagnostico_T157.json)
+- La pregunta y la definición de rendimientos encajan con un estudio observacional. Las ventanas de veinte sesiones comparten días entre fechas próximas y pueden compartir perturbaciones entre empresas. La agrupación por sesión de entrada cubre la misma fecha de entrada y deja dependencia potencial entre fechas distintas. Los grupos son desiguales en el piloto y el umbral operativo de 30 requiere acompañarse de un diagnóstico de concentración. La cobertura de noticias observadas, la disponibilidad de precios de empresas excluidas o retiradas y la polaridad proyectada a la empresa limitan la interpretación. Una referencia independiente de titulares, opcional según T154, ayudaría a acotar el error de medición. [Protocolo](DOCUMENTO_MAESTRO.md#informe-T144) · [Diseño y límites](DOCUMENTO_MAESTRO.md#L55)
+- Los diez PDF locales del manifiesto bibliográfico coinciden con sus huellas. Hay una referencia sin PDF, registrada como pendiente de descarga. La revisión de bibliografía se limitó a integridad y correspondencia con el planteamiento. La licencia de FNSPID para conservación y difusión sigue abierta en el maestro. [Bibliografía](Documentacion_teorica/Bibliografia/LEEME.md) · [Criterios de datos](DOCUMENTO_MAESTRO.md#L71)
+
+La evaluación académica de ECC se aplicó al protocolo y al piloto. Pregunta y alcance 4/5 por la unidad y las hipótesis explícitas. Diseño 3/5 por la definición de comparabilidad y las limitaciones de dependencia pendientes. Datos 3/5 por la trazabilidad observada y la población oficial pendiente. Análisis 2/5 por el bloqueo de D10. Interpretación y límites 4/5 por el alcance asociativo, retrospectivo y exploratorio declarado. La síntesis bibliográfica y la redacción de la memoria quedan fuera de esta evaluación. [Maestro](DOCUMENTO_MAESTRO.md) · [Protocolo](DOCUMENTO_MAESTRO.md#informe-T144)
+
+#### Verificación de ingeniería
+
+| Comprobación | Resultado |
+| --- | --- |
+| Entorno local | Python 3.14.7, DuckDB 2.0.0, NumPy 2.5.5, exchange-calendars 4.11.3, torch 2.11.0, transformers 4.57.6 y CustomTkinter 5.2.2. Ejecución con el entorno existente de `uv`. |
+| Sintaxis y reglas Ruff del proyecto | Los dos archivos compilan. Pasaron `E9,F63,F7,F82,F841,B023`. La configuración general de Ruff disponible emitió 52 avisos de estilo y mantenibilidad. `git diff --check` pasó. |
+| Suites internas | 12/12 superadas en conjunto. `fuente` devolvió `E_PUBLISH` dentro del sandbox y pasó fuera de él. La prueba mínima de enlace duro dentro del sandbox devolvió `WinError 5`. |
+| Aceptación | Pasaron los tres grupos específicos. Matriz fresca **49/58 acreditados y nueve parciales**, estado `incomplete`, salida 2. La matriz conserva el fallo en sandbox de `fuente`; su repetición fuera obtuvo salida 0. Los parciales son V10, V23, V24, V33, V37, V41, V42, V52 y V58. [Matriz](pruebas/T158/aceptacion/aceptacion_V01_V58.md) |
+| Interfaz de escritorio | Pasaron callbacks de `--verificar-ui`. CustomTkinter recurrió a `circle_shapes` por un aviso de carga de fuente. El alcance de esta comprobación fue funcional automático, con revisión estática de los caminos de copia, importación y panel. |
+| Datos y publicación | Lectura del registro operativo y verificación de los SHA256 del manifiesto y la base activa. Las reproducciones con escritura emplearon bases y registros temporales. [Evidencia](pruebas/T158/reproducciones.json) |
+| Alcance de herramientas | Búsqueda básica de patrones de credenciales en los dos archivos de software sin coincidencias. Tipado estático completo, cobertura de líneas, revisión visual interactiva y recorrido del estudio a escala quedan sin verificar. |
+
+La arquitectura de dos archivos se conserva. El frontend y la CLI comparten el backend y varios caminos críticos tienen pruebas de cancelación, verificación por huellas y escritor único. Para ensayar la entrega, el camino con mayor impacto es tratar primero el bloqueo de inferencia y los dos problemas de integridad, y después congelar las 50 empresas junto con el calendario, los precios y las mediciones. La lista de 50, el recorrido de escala y los nueve casos parciales siguen abiertos. [Propuesta aprobada](DOCUMENTO_MAESTRO.md#informe-T144) · [Matriz de aceptación](pruebas/T158/aceptacion/aceptacion_V01_V58.md)
+
+<a id="informe-T161"></a>
+### 16.8 Revisión del TFM y de la covarianza D10 (T161)
+
+### Revisión del TFM y de la covarianza D10 · T161
+
+23 de noviembre de 2026 · `main` en `e092a61c327f34bcb1415cb0174cf9aae6a57eb9`.
+
+**T160 desbloquea el cálculo con la opción B.** La CLI terminó los seis ajustes del piloto T157 con `clip_eigenvalues_to_zero`. La fórmula agrupada, el recorte de autovalores y el contraste publicado coinciden con un cálculo independiente. Para usar el informe como salida científica conviene resolver la ambigüedad entre las dos matrices, declarar la sensibilidad del recorte a la parametrización y tratar la dependencia temporal de los horizontes largos. El estudio definitivo de 50 empresas continúa pendiente.
+
+#### Qué se verificó matemáticamente
+
+1. Reconstruí el diseño desde DuckDB. Cada método usa las mismas 1.491 claves empresa–sesión para los tres objetivos, con 30 empresas, 1.080 fechas y 33 parámetros de rango completo. Contrasté las claves, el diseño y cada objetivo con `matriz_analisis.json` y su SHA256. [Evidencia numérica y CLI](pruebas/T161/diagnostico_covarianza.json)
+2. Estimé OLS por factorización QR y acumulé los vectores de influencia por las tres agrupaciones. La fórmula es `V = V_empresa + V_sesión − V_intersección`. Cada componente usa `G/(G−1) × (n−1)/(n−k)` con su propio número de grupos. Al existir una fila por intersección empresa–sesión, el término de intersección coincide con HC1. Los seis ajustes tienen entre 15 y 17 autovalores negativos y entre 7 y 12 elementos negativos en la diagonal de la matriz completa. El autovalor mínimo más negativo es `−2,10145 × 10⁻⁴` para LM en `r_1_20`. El cálculo confirma la causa de muestra finita documentada en T160 y corrige el extremo de su intervalo. [Implementación](software/backend.py#L4646) · [Cameron, Gelbach y Miller, secciones 2.2–2.3](https://faculty.econ.ucdavis.edu/faculty/cameron/research/JBESpaper2009version.pdf)
+3. Para una matriz simétrica, `V_PSD = Q diag(max(λ,0)) Qᵀ` es la proyección PSD en norma de Frobenius. El ajuste del backend difiere del cálculo independiente en menos de `9 × 10⁻¹⁸` por elemento en los seis ajustes. Recalculé `A = cᵀβ`, `Var(A) = cᵀV_PSDc`, el p-valor bilateral normal y Bonferroni para los tres horizontes. Los seis coinciden con el informe. El modo `none` y las configuraciones anteriores que omiten el campo devuelven `E_MATRIX_SINGULAR` y carecen de informe de éxito. [Implementación del contraste](software/backend.py#L4592) · [Evidencia](pruebas/T161/diagnostico_covarianza.json) · [Higham, 1988](https://eprints.maths.manchester.ac.uk/363/)
+
+| Método | Horizonte | Autovalores negativos | Incremento de la varianza del contraste tras el recorte | p de Bonferroni con recorte |
+| --- | --- | ---: | ---: | ---: |
+| FinBERT | `r_1` | 17 | 8,5067 % | 0,923969 |
+| FinBERT | `r_20` | 16 | 2,6345 % | 1,000000 |
+| FinBERT | `r_1_20` | 15 | 1,6747 % | 1,000000 |
+| LM | `r_1` | 16 | 0,02436 % | 0,128470 |
+| LM | `r_20` | 16 | 0,00393 % | 1,000000 |
+| LM | `r_1_20` | 15 | 0,00465 % | 1,000000 |
+
+El recorte conserva la estimación puntual e incrementa o conserva la varianza de cada contraste en la parametrización original, porque `V_PSD − V` es PSD. Los seis resultados exploratorios quedan por encima del umbral familiar de 0,05. El piloto tiene concentración desigual por empresa y estas cifras describen sus observaciones. [Resultados por horizonte](pruebas/T161/diagnostico_covarianza.json)
+
+#### Hallazgos de D10
+
+| Prioridad | Hallazgo | Implicación |
+| --- | --- | --- |
+| Alta | **El recorte de la matriz completa depende de la codificación de los efectos fijos.** Reestimé las 30 referencias de empresa por ajuste. Las predicciones, el contraste puntual y `cᵀVc` antes del recorte coinciden. En FinBERT `r_1`, el error estándar después del recorte varió entre `2,036 × 10⁻⁵` y `2,186 × 10⁻⁵`, y el p-valor de Bonferroni entre 0,8967 y 1,0000. La proyección espectral es invariante ante cambios ortogonales. Cambiar la empresa omitida con intercepto aplica una transformación general. [Diseño de efectos fijos](software/backend.py#L4793) · [Reproducción](pruebas/T161/diagnostico_covarianza.json) | Dejar explícita la parametrización del ajuste y evaluar la alternativa de absorber efectos fijos antes de informar inferencia definitiva. |
+| Alta | **El campo principal `covariance` exporta la matriz original indefinida.** El contraste usa otra matriz, guardada en `covariance_adjustment.covariance` y duplicada bajo `contrast`. En FinBERT `r_1`, `cᵀVc` usando el campo principal da `3,965869 × 10⁻¹⁰`, mientras que la varianza publicada es `4,303232 × 10⁻¹⁰`. Diez entradas de la diagonal del campo principal son negativas en ese ajuste. [Contraste y ensamblaje del informe](software/backend.py#L4808) · [JSON real](pruebas/T161/finbert/clip_eigenvalues_to_zero/analisis_asociaciones.json) | Identificar inequívocamente la matriz original y la efectiva. Verificar como invariante que la efectiva reproduce el contraste y cualquier error estándar o intervalo publicado. |
+| Media | **El umbral absoluto `−10⁻¹⁰` admite matrices indefinidas cuando la escala es pequeña.** Con `diag(10⁻¹², −2 × 10⁻¹²)` y pesos `[2,1]`, ambos modos devuelven `complete` y cero autovalores negativos contabilizados. El recorte matemático habría cambiado la varianza de `2 × 10⁻¹²` a `4 × 10⁻¹²`. [Guarda y tolerancia](software/backend.py#L4601) · [Caso sintético](pruebas/T161/diagnostico_covarianza.json) | Usar una tolerancia relativa a la escala y al redondeo. Probar la invariancia del diagnóstico al reescalar toda la matriz. Este caso es independiente del fallo observado en T157. |
+| Media | **Los horizontes largos conservan una limitación inferencial.** Dos empresas en fechas de entrada distintas pueden compartir perturbaciones de mercado dentro de una ventana de veinte sesiones. La agrupación permite dependencia dentro de empresa o de fecha de entrada y el recorte opera sobre la matriz resultante. El JSON tampoco publica intervalos de confianza explícitos. [Protocolo](DOCUMENTO_MAESTRO.md#informe-T144) · [Salida D10](software/backend.py#L4839) · [Supuesto de agrupación de CGM](https://faculty.econ.ucdavis.edu/faculty/cameron/research/JBESpaper2009version.pdf) | Definir de antemano una sensibilidad temporal para el panel definitivo y documentar su regla de incertidumbre. |
+| Media | **La covarianza tiene un coste cuadrático en el número de claves.** Por cada grupo se recorre toda la lista de filas. Con una observación por empresa–sesión, la dimensión de intersección contiene `n` grupos. [Acumulación por grupo](software/backend.py#L4666) | Acumular por grupo en una pasada y comprobar equivalencia numérica y coste antes del recorrido a escala. |
+
+##### Sensibilidad con efectos fijos absorbidos
+
+Resté a cada retorno y a cada regresor su media por empresa y repetí el cálculo para `P`, `N` y `news_count`, conservando `k=33` en la corrección de muestra finita. La covarianza obtenida coincide con el bloque correspondiente de la matriz original. Ese bloque de tres pendientes es **definido positivo en los seis ajustes**. Su autovalor mínimo va de `1,79 × 10⁻⁸` a `1,74 × 10⁻⁶`. La absorción conserva el estimando y evita que los coeficientes de las empresas influyan en el recorte de los coeficientes de interés. CGM describe este caso al discutir efectos fijos en la misma dimensión de agrupación. Este cálculo es sensibilidad de auditoría. La variante con efectos fijos absorbidos queda como propuesta para valorar antes del estudio definitivo. [Sensibilidad numérica](pruebas/T161/sensibilidad_efectos_fijos.json) · [CGM, sección 2.3](https://faculty.econ.ucdavis.edu/faculty/cameron/research/JBESpaper2009version.pdf)
+
+#### Estado del resto del proyecto
+
+- Pasaron las 12 suites internas en conjunto y los tres grupos de aceptación. La matriz fresca acredita 49/58 y conserva nueve parciales (`incomplete`, salida 2). `fuente` dio `E_PUBLISH` dentro del sandbox, la prueba mínima de enlace duro devolvió `WinError 5` y la suite pasó fuera. Compilación, Ruff con los selectores históricos y callbacks de interfaz pasaron. La interfaz interactiva y el recorrido de la población definitiva siguen pendientes. [Matriz de aceptación](pruebas/T161/aceptacion/aceptacion_V01_V58.md)
+- Reproduje en copias aisladas los problemas de T158. Las cabeceras solas borran importaciones de calendario y precios, los metadatos bastan para publicar una revisión de medición sin puntuaciones y la fecha sin hora queda excluida antes de D05. El registro operativo y su base se comprobaron en modo lectura mediante huellas. [Reproducciones](pruebas/T161/integridad.json) · [Auditoría T158](DOCUMENTO_MAESTRO.md#informe-T158)
+- La ruta Ridge sigue calculando y publicando MAE, mejoras y predicciones. La métrica complementaria de acierto direccional especificada en T159 queda pendiente de implementación en la salida. [Especificación T159](DOCUMENTO_MAESTRO.md#L1536) · [Salida de Ridge](software/backend.py#L5116)
+
+La intervención se limitó a revisión, reproducción independiente y documentación técnica. Se conservaron la decisión de T160 y las revisiones operativas. Los valores de D10 se calcularon únicamente sobre el piloto T157.
+
+<a id="informe-T162"></a>
+### 16.9 Superrevisión con correcciones técnicas (T162)
+
+### Superrevisión del TFM · T162
+
+23 de noviembre de 2026 · `main` en `9f4efd9bd7b7773b56fbe1fa0aaf7d42d9f297f5` (base de la revisión) · metodología SUPERREVISIÓN: SPEC → PLAN → CODE → TEST → REVIEW → DEPLOY, tres pasadas y seis lentes.
+
+**Veredicto:** la herramienta de ingeniería queda en estado utilizable y con las integridades críticas corregidas. **No se aprueba la entrega científica**: faltan la población definitiva de 50 empresas, el recorrido a escala y varias decisiones metodológicas que esta revisión no podía tomar sin aprobación. El promedio de lentes es 7,7/10, inferior al umbral 8,0 de la skill, y quedan ⚠ justificados por depender de decisión del usuario/tutor.
+
+El usuario autorizó expresamente el alcance «informe + corregir fallos técnicos claros». Las decisiones metodológicas (tolerancia de covarianza, parametrización de efectos fijos, fecha sin hora, sensibilidad temporal, intervalos D10) quedan documentadas como propuestas, no aplicadas.
+
+#### Pasada 1 — revisión profunda y corrección de críticos
+
+Se revisaron `software/backend.py` y `software/frontend.py` con tres agentes independientes (corrección/calidad; arquitectura/tests; documentación/spec) más revisión directa. Se cotejaron `DOCUMENTO_MAESTRO.md`, `maestro §16.1`, `ESPECIFICACIONES_TECNICAS.json`, `DIARIO_IA.md` (T158–T161) y la matriz V01–V58.
+
+##### Hallazgos 🔴 corregidos en esta pasada
+
+| ID | Lente | Ubicación (tras el cambio) | Problema y corrección |
+|---|---|---|---|
+| REV-1-001 | Corrección / integridad | `backend.py:3803`, `:3890` | `poblar_news_sessions` e `importar_precios` hacían `DELETE` y `COMMIT` con un CSV de solo cabecera: 18 mapeos o una revisión de precios podían desaparecer sin error. Ahora se valida la cabecera y se lee la primera fila **antes** de abrir la transacción; si no hay filas se lanza `ValueError` y la revisión previa queda intacta. Se usa `itertools.chain` para no cargar el CSV en memoria. |
+| REV-1-002 | Corrección / integridad | `backend.py:3967` | La etapa `measurement` solo exigía una fila en `measurements`: se podía publicar y activar una revisión con cero puntuaciones. Ahora cada `measurement_id` declarado debe tener al menos una fila en `sentiment` con `status IN ('ok','scored')`; en caso contrario `E_DATA_PENDING` y el padre sigue activo. |
+| REV-1-003 | Tests (integridad) | `backend.py:4113` (suite `publicacion`) | El propio verificador usaba la publicación vacía como caso de éxito. Ahora hay un caso negativo (`sin-puntuaciones`) que comprueba el rechazo y la conservación del padre, y el caso positivo inserta una puntuación real. |
+| REV-1-004 | Corrección | `backend.py:4618`, `:4642`, `:4765` | D10 exportaba la matriz original indefinida en `covariance` y la efectiva solo bajo `covariance_adjustment`. `contraste_lineal` ahora incluye siempre la matriz efectiva en `covariance_adjustment.covariance`, y `analizar_asociaciones` añade `covariance_original`, `covariance_effective` y `covariance_contract` indicando que varianza, EE y p proceden de la efectiva. Invariante nuevo en la suite `ciencia`: `cᵀ V_efectiva c == contrast.variance` y `cᵀ V_original c != contrast.variance`. |
+
+##### Hallazgos ⚠ corregidos en esta pasada
+
+| ID | Lente | Ubicación | Corrección |
+|---|---|---|---|
+| REV-1-005 | Corrección | `backend.py:4642` | `variance` infinita o `estimate` no finito pasaban como `complete` con p=1. Ahora se bloquea si cualquiera no es finito; regresión con desbordamiento controlado en `ciencia`. |
+| REV-1-006 | Corrección | `backend.py:3803` | Se registraba una sesión en `sessions` incluso cuando la noticia no tenía asignación empresarial aceptada. El registro se movió después de resolver `companies`. |
+| REV-1-007 | Calidad de código | `backend.py:2457` | `except Exception: pass` en el cierre de la conexión FinBERT. Ahora captura `duckdb.Error` y avisa por `ctx.emit` sin enmascarar la excepción original. |
+| REV-1-008 | Tests / arnés | `backend.py:6591`, `:7019` | `e2e` aceptaba `None` como éxito e `integracion` descartaba el retorno de sus sub-suites. Ahora exigen `0` o `{"status": "passed"}`. |
+| REV-1-009 | DevOps | `.gitignore:14` | Logs, `output/bases/`, `output/publicacion.sqlite` y directorios operativos no estaban excluidos y aparecían como `??`. Añadidas las reglas correspondientes (maestro 15.15). |
+| REV-1-010 | Documentación | `DOCUMENTO_MAESTRO.md:182` | Referencia obsoleta a la versión 0.1.29 del JSON. Sustituida por una referencia a la versión vigente del propio JSON. |
+| REV-1-011 | Spec | `backend.py:5075` | T159 exige acierto direccional complementario y la salida Ridge solo publicaba MAE. Añadido `directional_accuracy_test` por variante (hits, n, accuracy, política de ceros), definición global en el informe y aserción en `_verificar_ridge`. |
+
+##### Hallazgos ⚠ abiertos y justificados (requieren decisión, no aplicados)
+
+| ID | Lente | Ubicación | Estado y motivo |
+|---|---|---|---|
+| REV-1-012 | Corrección | `backend.py:4627`, `:4673` | Umbral absoluto `−10⁻¹⁰`: una matriz `diag(1e-12, −2e-12)` se declara PSD. Cambiar la tolerancia altera qué ajustes se bloquean: decisión metodológica pendiente (T161). Propuesta: `tol = 1e-10 * max(1, max|λ|)` con test de reescalado. |
+| REV-1-013 | Corrección | `backend.py:4820` | El recorte espectral depende de la empresa omitida en efectos fijos (T161: p de Bonferroni 0,8967–1,0000). Declarar la parametrización o absorber efectos fijos requiere aprobación antes del panel definitivo. |
+| REV-1-014 | Corrección | `backend.py:1298` | Una fecha civil se clasifica `TIME_CLOCK_MISSING` y se excluye antes de D05; la acción `use_documented_day_end` no tiene efecto en la normalización. Fijar zona/hora de cierre es una decisión de contrato (T158 P2, V58 parcial). |
+| REV-1-015 | Documentación / método | `maestro §16.1` | Sensibilidad temporal para horizontes de 20 sesiones no preespecificada; D10 no publica intervalos de confianza explícitos. Pendiente de decisión con el tutor. |
+| REV-1-016 | Corrección / rendimiento | `backend.py:4700` | Acumulación de covarianza `O(G·n)` (máscara por grupo). Con 50 empresas y 2010–2019 conviene acumular en una pasada con `np.add.at`; no aplicado sin comprobación numérica y de coste a escala. |
+| REV-1-017 | Arquitectura / estilo | `backend.py`, `frontend.py` | 47 funciones >50 líneas sin marca `domain-complex` y anotaciones incompletas en la mayoría de firmas. Refactor extenso, sin valor para la corrección científica inmediata; se registra como deuda. |
+| REV-1-018 | Tests / acreditación | `backend.py:6130` | 22 casos V se acreditan por paso de suite, no por aserción identificada por caso. La matriz 49/58 sobreestima la evidencia individual; requiere etiquetar aserciones o reclasificar esos casos como parciales. |
+| REV-1-019 | DevOps / documentación | `backend.py:3`, `frontend.py:3` | `torch==2.11.0` sin variante CUDA frente a `2.11.0+cu128` documentado; ausencia de CI y de gate automático de huella. Compatible con la arquitectura de dos archivos, pero sin barrera automática. |
+
+#### Pasada 2 — re-revisión del diff
+
+Se reejecutaron las doce suites internas y Ruff con los selectores históricos (`E9,F63,F7,F82,F841,B023`) sobre el código modificado: todo en verde. Compilación con Python 3.14.7 mediante `uv run python -m py_compile`. Se comprobó que las nuevas aserciones fallan si se revierten las correcciones: el caso `sin-puntuaciones` queda bloqueado, el CSV de cabecera sola no borra filas y el invariante de la matriz efectiva es falso con la original. No aparecieron regresiones en las rutas de cancelación, huellas ni escritor único.
+
+La matemática de D10 no se modificó: la proyección PSD, la corrección CGM y el contraste de Bonferroni siguen siendo los verificados en T161. Solo cambió la trazabilidad de la matriz y la guarda de finitud.
+
+#### Pasada 3 — verificación final y cierre
+
+| Comprobación | Resultado |
+|---|---|
+| Sintaxis y Ruff selectores históricos | Correctos. |
+| 12 suites internas (`contratos` … `integracion`) | 12/12, salida 0. |
+| Matriz V01–V58 fresca | Sin cambios respecto a T161: 49/58 acreditados, 9 parciales, salida 2 (`incomplete`). Ejecutada en directorio aislado fuera del repositorio. |
+| Aislamiento | Sin escrituras en `output/bases/`, `output/publicacion.sqlite`, bases de `pruebas/` ni en la revisión activa. Un manifiesto de diagnóstico creado por accidente se eliminó. |
+| Cobertura de líneas y tipado estático | No medidos; la arquitectura no incluye `pytest` ni configuración de cobertura. |
+| Revisión visual interactiva | No realizada en esta intervención; los parciales V24/V37/V41 siguen dependientes de revisión humana. |
+
+**No se cumple el criterio de aprobación completo de la skill**: promedio 7,7/10 (<8,0), quedan ⚠ justificados y no hay cobertura medida. Sí se cumple: 0 🔴 abiertos tras la Pasada 1, Ruff limpio con los selectores del proyecto y suites verdes.
+
+#### Puntuación por lente
+
+| Lente | Puntuación | Justificación |
+|---|---:|---|
+| Arquitectura | 7,0 | Dos archivos y separación de capas correctos; deuda de tamaño de funciones y anotaciones. |
+| Calidad de código | 7,5 | Corregidos el silenciamiento de excepciones y la finitud; duplicación y constantes compartidas pendientes. |
+| Corrección | 8,5 | Integridades críticas resueltas; quedan decisiones metodológicas de covarianza y tiempo. |
+| Tests | 7,5 | Suites verdes y nuevas regresiones; acreditación por proxy y parciales sin cerrar. |
+| DevOps | 8,0 | Git higienizado; sin CI ni pin CUDA reproducible. |
+| Documentación | 7,5 | Sincronización maestro/JSON en curso; bloques históricos del JSON señalados como tales. |
+
+#### Pendiente para la siguiente intervención
+
+1. Congelar la población de 50 empresas (2010–2019) con calendario, precios y mediciones con huella, y ejecutar el recorrido científico completo.
+2. Decidir, antes de esa ejecución: representación definitiva de la matriz D10, sensibilidad temporal, intervalos y regla de fecha sin hora.
+3. Cerrar los nueve parciales: V10/V33 con fixtures, V23/V42/V52 con decisión de modelo, V58 con decisión metodológica y V24/V37/V41 con revisión humana.
+
+<a id="informe-T163"></a>
+### 16.10 Sensibilidad de la covarianza D10 y regla de inferencia (T163)
+
+### Sensibilidad de la covarianza D10 y regla de inferencia preespecificada · T163
+
+23 de noviembre de 2026 · usuario: «adelante con tus recomendaciones» (tras la explicación sobre muestra y covarianza) · base: T162, `main` `9f4efd9` con las correcciones de T162 en el árbol de trabajo.
+
+> **Actualización T164:** la revisión metodológica fijó 20 rezagos HAC para `r_20`/`r_1_20` (5 para `r_1`) y recalculó `sensibilidad_covarianza.json` con el contraste correcto `0,01(β_P + β_N)`. Los informes de `pruebas/T163/hac/` se regeneraron con esa regla. Ver `maestro §16.11`.
+
+**Conclusión:** una muestra mayor no garantiza que la covarianza two-way sea definida positiva. En el piloto T157 los autovalores negativos persisten al reducir filas, empresas o fechas, y desaparecen solo con una parametrización distinta (efectos fijos absorbidos). Queda preespecificada y ejecutada una regla de inferencia con contraste principal sobre ese bloque, sensibilidad HAC y diagnóstico público.
+
+#### 1. Sensibilidad numérica sobre T157
+
+Entrada: los seis `matriz_analisis.json` de `pruebas/T161/*/clip_eigenvalues_to_zero/`. Reconstrucción independiente del diseño (QR/pinv), covarianza CGM `V_empresa + V_sesión − V_intersección` y conteo de autovalores con tolerancia relativa `1e-10 · max|λ|`. Semilla 42. Sin escritura en `analisis.duckdb`.
+
+| Método · objetivo | Base (n=1491, 30 empresas) | 75 % filas | 50 % filas | 20 empresas | 10 empresas | Efectos absorbidos |
+|---|---:|---:|---:|---:|---:|---:|
+| FinBERT `r_1` | 17 (−2,34e−05) | 15 (−3,38e−05) | 12 (−1,07e−05) | 11 (−1,88e−05) | 5 (−1,36e−05) | 0 (+2,02e−08) |
+| FinBERT `r_20` | 16 (−1,23e−04) | 16 (−1,31e−04) | 14 (−1,20e−04) | 12 (−1,15e−04) | 5 (−1,09e−04) | 0 (+1,74e−06) |
+| FinBERT `r_1_20` | 15 (−1,98e−04) | 15 (−1,25e−04) | 12 (−3,36e−04) | 10 (−1,26e−04) | 5 (−9,75e−05) | 0 (+1,74e−06) |
+| LM `r_1` | 16 (−2,52e−05) | 16 (−1,63e−05) | 12 (−2,32e−05) | 11 (−2,10e−05) | 6 (−1,69e−05) | 0 (+1,79e−08) |
+| LM `r_20` | 16 (−1,31e−04) | 16 (−1,45e−04) | 12 (−1,94e−04) | 12 (−1,38e−04) | 5 (−1,20e−04) | 0 (+1,01e−06) |
+| LM `r_1_20` | 15 (−2,10e−04) | 15 (−3,41e−04) | 12 (−2,19e−04) | 10 (−1,48e−04) | 6 (−1,09e−04) | 0 (+1,03e−06) |
+
+Cada celda muestra `autovalores negativos (autovalor mínimo)`. El recuento **no cae a cero** en ningún escenario con la parametrización original: al halvese las filas quedan 12–14 negativos y al reducirse a 10 empresas quedan 5–6. Tampoco es monotónico: en FinBERT `r_1_20` el mínimo empeora al reducir filas. La causa es la resta CGM de muestra finita, no el número de observaciones.
+
+Reescalado de la matriz por `1e-12`, `1` y `1e12`: con el umbral absoluto `−1e-10` el caso `1e-12` declara **cero** negativos en los seis ajustes; con la tolerancia relativa se detectan los mismos 15–17 negativos en las tres escalas. El diagnóstico ya no depende de las unidades.
+
+El bloque `P`, `N`, `news_count` con efectos de empresa absorbidos y corrección `k=33` es definido positivo en los seis ajustes; su autovalor mínimo va de `1,79e−08` a `1,74e−06`. Evidencia: `pruebas/T163/sensibilidad_covarianza.json`.
+
+#### 2. Regla de inferencia preespecificada
+
+Aprobada por el usuario antes de observar la ejecución definitiva (aún pendiente):
+
+1. **Contraste principal**: efectos de empresa absorbidos (media por empresa en `P`, `N` y controles), agrupación two-way empresa/sesión, `covariance_adjustment="none"`, `k` completo de la parametrización dummy. Si el bloque no es PSD, el ajuste se **bloquea** con `E_MATRIX_SINGULAR`: no se recorta silenciosamente la salida principal.
+2. **Sensibilidad A**: diseño dummy completo, two-way con recorte PSD documentado (`clip_eigenvalues_to_zero`), informando de la empresa omitida y de la variación del p-valor.
+3. **Sensibilidad B**: `cluster_firm_hac` (agrupación empresa con Newey–West sobre puntuaciones agregadas por fecha; pesos de Bartlett, `hac_lags=5`), sin recorte si es PSD.
+4. **Diagnóstico obligatorio** en todo ajuste: autovalor mínimo, número de negativos, escala y tolerancia, `cᵀVc` con matriz original y efectiva, empresa omitida y huella del diseño.
+5. La populación definitiva de 50 empresas (2010–2019) se ejecutará con esta regla; no se seleccionará entre variantes por su resultado.
+
+#### 3. Implementación
+
+- `contraste_lineal` y `ajustar_covarianza_psd` usan tolerancia relativa `1e-10 · max|λ|` y comprueban la simetría con la misma escala. Cierre del hallazgo ⚠ REV-1-012 de T162.
+- `analizar_asociaciones` acepta `fixed_effects="absorb_company"`: construye el diseño sin intercepto ni dummies, resta la media por empresa a regresores y objetivo, y mantiene `k` completo en la corrección de muestra finita (`correction_k` en `_estimar_ols`).
+- Nueva covarianza `cluster_firm_hac` con `hac_lags` configurable; registrada en la plantilla `p10_config.json`, que ahora propone la regla principal y las dos sensibilidades (`confirmed: False` hasta la ejecución definitiva).
+- La salida incorpora `psd_diagnostics` con todos los campos del punto 4. Regresiones en `_verificar_covarianza_t163()` dentro de la suite `ciencia`.
+
+#### 4. Ejecución sobre el piloto con la regla aprobada
+
+CLI `asociaciones` sobre `pruebas/T157/analisis.duckdb` (solo lectura), FinBERT, tres horizontes, n=1491, sin mutar la base:
+
+| Regla | Objetivo | Autovalores negativos | Mínimo | Varianza del contraste | p Bonferroni | Rechaza |
+|---|---|---:|---:|---:|---:|---|
+| Principal (absorbidos + two-way) | `r_1` | 0 | +2,02e−08 | 3,97e−10 | 0,864809 | No |
+| Principal | `r_20` | 0 | +1,74e−06 | 1,58e−08 | 1,000000 | No |
+| Principal | `r_1_20` | 0 | +1,74e−06 | 1,57e−08 | 1,000000 | No |
+| HAC (5 rezagos) | `r_1` | 0 | +3,48e−07 | 8,75e−10 | 1,000000 | No |
+| HAC (20 rezagos, T164) | `r_20` | 0 | +2,72e−06 | 2,86e−08 | 1,000000 | No |
+| HAC (20 rezagos, T164) | `r_1_20` | 0 | +2,76e−06 | 2,95e−08 | 1,000000 | No |
+
+Evidencia en `pruebas/T163/`: `primario.json`, `hac.json`, informes y matrices de ambos ajustes. Los seis resultados son exploratorios y describen solo el piloto; ninguno rechaza simetría al 5 %. La HAC duplica aproximadamente la varianza de `r_1` respecto al bloque absorbido, como cabe esperar al incorporar dependencia temporal.
+
+#### 5. Verificación y límites
+
+- Ruff con los selectores históricos, compilación Python 3.14.7 y **12/12 suites** en verde, incluida la nueva regresión. Matriz V01–V58 sin cambios: 49/58, nueve parciales.
+- No se han modificado la revisión activa, `output/bases/`, `publicacion.sqlite` ni las bases de `pruebas/`. Los productos nuevos se escribieron en `pruebas/T163/` y en un directorio aislado del sistema.
+- Siguen abiertos, por decisión o por datos: intervalos de confianza explícitos, fecha sin hora (V58), acumulación de covarianza en una sola pasada, acreditación individual de casos V y, sobre todo, la población definitiva y el recorrido a escala. La elección de 5 rezagos en `r_1` y 20 en los horizontes largos (T164) es una convención declarada, no una selección por resultado.
+
+<a id="informe-T164"></a>
+### 16.11 Revisión metodológica de la regla D10 (T164)
+
+### Revisión metodológica de la regla D10 · T164
+
+23 de noviembre de 2026 · usuario: «quiero que revises esto a nivel metodológico» y, tras los hallazgos, «sí» a registrar T164, fijar 20 rezagos HAC para horizontes largos y añadir notas de transparencia.
+
+**Veredicto:** el núcleo de la regla es metodológicamente defendible. El contraste es la suma de coeficientes exigida por el maestro; absorber efectos de empresa conserva el estimando y la varianza del bloque de interés; la conclusión del piloto es estable ante cambios de rezagos HAC. Se corrigen dos puntos: la longitud de rezagos para ventanas de 20 sesiones y una inconsistencia en la evidencia de sensibilidad generada en T163. Quedan documentadas como pendientes la validación externa del estimador HAC y la sensibilidad a críticos con pocos grupos.
+
+#### 1. Comprobaciones realizadas
+
+1. **Definición del contraste.** Las configuraciones de T161 y T163 usan `delta_positive=+0,01` y `delta_negative=+0,01`, por lo que el estadístico es `0,01(β_P + β_N)`: la suma de coeficientes que prescribe el maestro (línea 119), no una diferencia. El maestro (línea 127) exige además que las escalas de ambas polaridades sean comparables, condición ya declarada en el protocolo.
+2. **Equivalencia de la absorción.** Por Frisch–Waugh–Lovell, los coeficientes de `P`, `N` y `news_count` coinciden con los del modelo con dummies: en los tres horizontes de FinBERT la diferencia es cero a 8 decimales (`β_P = −0,00100649`, `β_N = −0,00110828` en `r_1`). La varianza del contraste con efectos absorbidos (`3,97e−10` en `r_1`) es idéntica a la del bloque `P`/`N` de la matriz original sin recortar; la versión con dummies y recorte PSD publicó `4,30e−10`. El recorte del espacio completo, no la absorción, es lo que altera la incertidumbre.
+3. **Estabilidad del resultado HAC.** Con 5, 20 y 40 rezagos sobre el piloto, los p-valores ajustados de los tres horizontes permanecen en 1,000000. La varianza de `r_20` pasa de `2,39e−08` (5 rezagos) a `2,86e−08` (20) y `2,81e−08` (40): cambio del ~20 % sin consecuencia inferencial en esta muestra.
+4. **Evidencia corregida.** El fichero `pruebas/T163/sensibilidad_covarianza.json` se generó originalmente con pesos `(+0,01, −0,01)`, inconsistentes con el backend. Se recalculó con `(+0,01, +0,01)`; los recuentos de autovalores y las conclusiones sobre PSD no cambian, y ahora la varianza del bloque absorbido reproduce exactamente la del bloque original.
+
+#### 2. Hallazgos y disposición
+
+| ID | Sev | Hallazgo | Disposición |
+|---|---|---|---|
+| REV-1-001 | ⚠ | `hac_lags=5` no cubre el solapamiento de ~20 sesiones que motivaba el HAC. | **Corregido.** `hac_lags_long=20` para `r_20`/`r_1_20`; `r_1` conserva 5. Registrado en `hac_lags` por objetivo y en la plantilla. |
+| REV-1-002 | ⚠ | Estimador HAC propio, similar pero no idéntico a Driscoll–Kraay; escala `G/(G−1)·(n−1)/(n−k)`. | **Pendiente.** Cotejar con implementación canónica sobre DGP sintético antes del panel definitivo. Se usa solo como sensibilidad, nunca como contraste principal. |
+| REV-1-003 | ⚠ | Mantener `k=33` tras absorber requiere justificación escrita. | **Documentado.** El estimando sigue siendo el modelo de 33 parámetros; la corrección conservadora coincide con T161 y se declara en el maestro 15.26.33. |
+| REV-1-004 | ⚠ | Inferencia normal con 30–50 grupos: críticos asintóticos optimistas. | **Pendiente.** Añadir como sensibilidad preespecificada bootstrap wild de clúster o críticos `t(G−1)`. |
+| REV-1-005 | ⚠ | Preespecificación formulada después del piloto. | **Documentado.** Se declara explícitamente que se fijó para el panel definitivo tras T161/T163. |
+| REV-1-006 | ⚠ | Signos esperados no siempre cumplidos: en FinBERT `r_1`, `β_P` y `β_N` son ambos negativos. | **Documentado.** La interpretación de la suma como asimetría se condiciona a `expected_signs`, campo ya publicado en cada ajuste. |
+| REV-1-007 | 🟢 | Las sensibilidades podrían usarse para elegir el mejor resultado. | **Documentado.** La regla establece que manda el contraste principal; las sensibilidades solo califican la robustez. |
+| REV-1-008 | 🟢 | Tolerancia relativa `1e-10·max|λ|` sin análisis de sensibilidad. | **Documentado.** Se publican escala, tolerancia y autovalor mínimo; variar el umbral queda como comprobación accesoria. |
+| REV-1-009 | 🟢 | Riesgo de reutilizar variables desmedias en predicción. | **Documentado.** La absorción es solo para inferencia D10; Ridge (T159) usa puntuaciones crudas. |
+
+#### 3. Cambios aplicados
+
+- `backend.py`: `hac_lags_long` con valor por defecto 20, validación de ambos parámetros, selección por objetivo (`5` en `r_1`, `20` en `r_20`/`r_1_20`) y registro del valor efectivo en cada ajuste.
+- Plantilla `p10_config.json`: nuevos campos y texto de regla que explicita cuál contraste manda.
+- Regresión `_verificar_covarianza_t163`: comprueba que un ajuste con dos horizontes aplica 3 y 20 rezagos respectivamente.
+- Evidencia `pruebas/T163/`: `hac.json` y sus informes/matrices regenerados con la regla vigente; `sensibilidad_covarianza.json` recalculado con el contraste correcto.
+- Documentación: maestro 15.26.33, JSON 0.1.127, diario T164 y `AGENTS.md`. Nota de actualización en `maestro §16.10`.
+
+#### 4. Resultado tras el cambio
+
+HAC sobre el piloto con la regla definitiva: `r_1` con 5 rezagos, varianza `8,75e−10`, p ajustado 1,000000; `r_20` y `r_1_20` con 20 rezagos, varianzas `2,86e−08` y `2,95e−08`, p ajustado 1,000000; cero autovalores negativos en los tres. La conclusión exploratoria no cambia.
+
+#### 5. Estado de la verificación
+
+Ruff con selectores históricos, compilación y doce suites internas: en verde. Matriz V01–V58: 49/58 con nueve parciales. Sin escrituras en la base de T157, la revisión activa ni las bases operativas. Los dos hallazgos pendientes (REV-1-002 y REV-1-004) no bloquean la ejecución exploratoria, pero deben resolverse antes de presentar la inferencia del panel definitivo como resultado científico.
+
+<a id="informe-T165"></a>
+### 16.12 Cierre de los dos hallazgos pendientes de T164 (T165)
+
+### Cierre de los dos hallazgos pendientes de T164 · T165
+
+23 de noviembre de 2026 · usuario: «adelante» a los dos tasks declarados en `maestro §16.11`: cotejo del HAC con una implementación canónica y sensibilidad con críticos por clúster.
+
+**Resultado:** ambos quedan resueltos. El estimador HAC del backend es congruente con Driscoll–Kraay de `linearmodels` en tres diseños sintéticos; la única diferencia es un factor de corrección por muestra finita, documentado. La referencia `t(G−1)` está implementada sin dependencias nuevas, verificada contra SciPy y aplicada al piloto sin cambiar la conclusión.
+
+#### 1. Cotejo HAC frente a Driscoll–Kraay
+
+DGP sintético con efectos de empresa, AR(1) en los residuos y choque común por fecha; estimación con efectos de empresa absorbidos, kernel de Bartlett y rezagos declarados. Referencia: `linearmodels 7.1`, `PanelOLS(..., cov_type="kernel", kernel="bartlett", bandwidth=L)`.
+
+| Empresas × fechas | Rezagos | Coefficientes: máx. diferencia | Ratio de covarianzas | Desviación máx. del ratio | Mín. autovalor ref / backend |
+|---|---:|---:|---:|---:|---:|
+| 8 × 60 | 5 | 1,7e−16 | 1,14047619 | 2,3e−14 | 1,87e−07 / 2,13e−07 |
+| 12 × 40 | 10 | 3,3e−16 | 1,08863636 | 3,6e−14 | 9,29e−08 / 1,01e−07 |
+| 6 × 80 | 20 | 3,3e−16 | 1,19750000 | 7,8e−13 | 5,08e−08 / 6,08e−08 |
+
+El ratio es **constante entre todos los elementos** de cada matriz (desviación < 1e−12), por lo que ambos estimadores son la misma forma con distinta escala. La relación exacta es:
+
+> `cov_backend = cov_DK × [G/(G−1)] × [(n−1)/n]`
+
+donde `G` es el número de empresas y `n` el de observaciones. El factor adicional es la corrección conservadora de muestra finita ya aplicada por los estimadores agrupados del backend; tiende a 1 al crecer `G`. Se conserva y se declara explícitamente para que la inferencia definitiva informe de qué escala usa. Evidencia: `pruebas/T165/dk_comparacion.json`.
+
+#### 2. Críticos t por clúster
+
+Se implementó `_beta_incompleta_regularizada` (fracción continua de Numerical Recipes) y `_p_t_bilateral`, sin añadir SciPy a las dependencias del software. Verificación contra `scipy.stats.t`: coincidencia a 12 decimales en `t = 0,277; 2,04523; 2,26216; 1,0; 5,0` con 9–49 grados de libertad. Regresiones en `_verificar_metodo_t165()`: p bilateral, colas simples y p mayor que con normal.
+
+`contraste_lineal` acepta `reference_distribution="t_clusters"` con `df_clusters = min(G_empresa, G_fecha) − 1`, y publica la distribución y los grados de libertad en `psd_diagnostics`. La plantilla nueva `p10_t_config.json` ofrece la sensibilidad C con `t_clusters`; la regla sigue siendo: manda el contraste principal normal, las sensibilidades solo califican.
+
+Sobre el piloto FinBERT con `df = 29`:
+
+| Objetivo | p normal | p t | p t ajustado (Bonferroni) |
+|---|---:|---:|---:|
+| `r_1` | 0,288270 | 0,297033 | 0,891100 |
+| `r_20` | 0,753619 | 0,755865 | 1,000000 |
+| `r_1_20` | 0,630602 | 0,634210 | 1,000000 |
+
+Ningún horizonte rechaza simetría. Evidencia: `pruebas/T165/t.json` y `t_analisis_asociaciones.json`.
+
+#### 3. Cambios y verificación
+
+- `backend.py`: helpers beta/t, parámetros `reference_distribution` y `df_clusters` en el contraste, validación en `analizar_asociaciones`, diagnóstico con distribución y grados de libertad, plantilla `p10_t_config.json` y dos regresiones nuevas.
+- Sin dependencias nuevas en los metadatos PEP 723. `linearmodels`, `pandas` y `scipy` se usaron solo en entornos efímeros de verificación, no en el software.
+- Evidencia en `pruebas/T165/`, sin escrituras en la base del piloto ni en las bases operativas.
+- Documentación: maestro 15.26.34, JSON 0.1.128, diario T165 y `AGENTS.md`.
+
+Con estos dos hallazgos cerrados, la regla de inferencia queda completa para la ejecución definitiva: contraste principal, tres sensibilidades declaradas y diagnósticos trazables. Siguen pendientes la población de 50 empresas, los intervalos de confianza explícitos, la fecha sin hora (V58) y el recorrido a escala.
+
+<a id="informe-T166"></a>
+### 16.13 Revisión técnica con Superpowers (T166)
+
+### Revisión técnica con Superpowers · T166
+
+24 de noviembre de 2026 · Código revisado `273dc7e5a4c5b74c4e38e030dd8ac69b801a332f` · Cambios recientes desde `6dad7da`.
+
+Actualización T167. Los hallazgos reproducidos se corrigieron en el código. El maestro 15.26.36 y el diario T167 registran las correcciones y sus comprobaciones.
+
+En T166 el proyecto ya tenía un piloto de 30 empresas y el protocolo aprobado para el estudio de 50 empresas en 2010–2019. Se reprodujeron dos defectos prioritarios. El HAC aplicaba rezagos a fechas fuera de orden, y la publicación podía activar una revisión que omitía transacciones confirmadas de DuckDB.
+
+#### Hallazgos
+
+| Prioridad | Ubicación | Evidencia e impacto |
+|---|---|---|
+| P1 | `software/backend.py:4804` y `:4927` | **Rezagos HAC fuera de orden.** El SQL ordena por empresa y fecha. Los códigos de fecha se asignan por primera aparición, por lo que una fecha que falta en la primera empresa puede quedar detrás de fechas posteriores. En un panel sintético de siete observaciones, permutar filas dejó los coeficientes iguales y cambió la varianza de una pendiente de 0,009060 a 0,014154. El piloto tiene 29 retrocesos en el orden de sus 1.080 fechas observadas. Ordenar globalmente antes de aplicar los rezagos y verificar la invariancia frente a permutaciones en un panel no balanceado. |
+| P1 | `software/backend.py:4014` | **La publicación puede perder cambios confirmados en el WAL.** Un subproceso confirmó una segunda cotización y terminó dejando un WAL recuperable en la copia de trabajo. La publicación `calendar` activó una hija con una cotización. Reabrir la copia de trabajo recuperó las dos. Crear un snapshot coherente con DuckDB o bloquear la publicación de una copia con WAL hasta verificar su recuperación. Revisar los otros puntos de copia física. |
+| P2 | `software/backend.py:4027–4043` | **El control de publicación acepta productos no utilizables.** Se activó una hija `measurement` con puntuación de una noticia y empresa inexistentes. La misma guarda bloqueó una medición LM válida con dos titulares puntuados por el productor y sin vínculos aceptados. En `panel`, se activaron tanto una copia sin `scientific_panels` como otra con sesiones modificadas tras construir el panel. El consumidor rechazó ambas con `E_CONFIG_PENDING` y `E_REVISION_STALE`, respectivamente. Verificar la relación entre fuente, mediciones, proyecciones y panel vigente antes de activar. |
+| P2 | `software/backend.py:3866`, `:3920` y `:4383` | **Importaciones destructivas con insumos incompletos.** Un CSV de sesiones con una fila válida cuyo titular carece de vínculo aceptado borró `mapping_v1` y terminó con cero filas. Un CSV de cobertura con solo cabecera borró una revisión previa. Un CSV de precios con una fila corta sustituyó la revisión anterior y guardó `close=NULL`. Validar cardinalidad efectiva y estructura antes de reemplazar la revisión. |
+| P2 | `software/backend.py:4539`, `:4613` y `:4389` | **Lecturas, commit e informe pueden discrepar.** Al intercalar una actualización de cotización antes de `BEGIN`, el panel guardó `r_1=0,05` y la huella del nuevo cierre, que corresponde a `r_1=0,20`. Una cancelación al empezar a guardar el informe dejó dos filas confirmadas y ningún manifiesto. Reusar el destino al importar cobertura cambió la revisión de `complete` a `gap` antes de fallar por informe existente. Usar una sola transacción de lectura y escritura para el panel y definir un punto de confirmación coherente con el informe y la cancelación. |
+| P2 | `software/backend.py:5221` y `:5272–5285` | **Ridge deriva la frontera de purga de las filas completas de prueba.** En seis sesiones, convertir únicamente el `r_20` del 2 de enero de 2018 a NULL en ambos paneles evitó purgar el 29 de diciembre de 2017 en validación y cambió la lambda LM seleccionada de 0,01 a 100. Afecta a los horizontes largos admitidos por el software. El corte debe venir de las sesiones y fechas fijadas antes de observar la disponibilidad de las etiquetas. |
+| P2 | `software/backend.py:5216` y `:5256` | **D11 permite ejecutar un estudio fuera de 2010–2019.** La ruta `r_1` con los cortes de T159 y un panel que acaba el 2 de enero de 2020 devuelve `complete` y usa esa fecha en prueba. La plantilla de panel termina en 2019. La salida etiquetada `study` debe comprobar la compatibilidad con el panel y el periodo definitivos. |
+| P2 | `software/backend.py:4980–4996` | **La salida bloqueada de D10 pierde el diagnóstico PSD.** Con 30 empresas, 150 filas, diseño de rango 3 y covarianza two-way absorbida, el autovalor mínimo fue −0,009403. La CLI salió con código 2 y `E_MATRIX_SINGULAR` sin informe ni matrices. El bloqueo es el previsto. Falta conservar los autovalores y la varianza original del contraste, junto con la identidad del ajuste bloqueado. |
+| P3 | `software/backend.py:5030` y `software/frontend.py:1369` | **Textos que contradicen la ejecución.** El informe de la sensibilidad `t_clusters` declara una referencia normal en `limitations`. Los diálogos de resultados conservan un título FinBERT al consultar o exportar LM. |
+
+#### Revisión del HAC en el piloto
+
+Se usaron las matrices de FinBERT archivadas en T163. Se conservaron filas, covariables, respuesta, corrección por muestra finita e incrementos del contraste. Se cambió únicamente el orden de las fechas observadas.
+
+| Objetivo | Varianza HAC publicada | Varianza HAC en orden cronológico | p ajustado tras ordenar |
+|---|---:|---:|---:|
+| `r_1` | 8,7530420e−10 | 8,5955420e−10 | 1 |
+| `r_20` | 2,8588580e−8 | 2,5929808e−8 | 1 |
+| `r_1_20` | 2,9487883e−8 | 2,7657365e−8 | 1 |
+
+Las sensibilidades HAC del piloto siguen sin rechazar simetría. T165 contrastó diseños balanceados donde el orden defectuoso coincide con el cronológico. En las 1.491 filas no balanceadas del piloto, se repitió el cotejo con `linearmodels 7.1` y la corrección T165. La matriz de `r_20` difiere hasta 1,40e−5 por elemento con el orden actual y converge a una diferencia máxima de 2,30e−19 con el orden cronológico.
+
+En las 2.516 sesiones oficiales XNYS de 2010–2019 faltan observaciones elegibles para todas las empresas en 1.436 fechas. Al mantener esas posiciones en el cálculo de rezagos y situar un vector de contribuciones nulo en las sesiones sin filas, la varianza de `r_20` es 2,4535433e−8. La elección del índice temporal importa si los rezagos se interpretan como sesiones XNYS. Los datos del piloto quedan como evidencia exploratoria.
+
+#### Comprobaciones y alcance
+
+- Revisión independiente del análisis D10, la integridad de datos y el flujo Ridge/CLI/interfaz con Superpowers. Las reproducciones de escritura se ejecutaron en bases sintéticas aisladas. Las lecturas del piloto usaron artefactos archivados o una conexión de solo lectura. El código y las bases operativas permanecen intactos.
+- En Python 3.14.7, con DuckDB 2.0.0 y NumPy 2.5.5, pasaron la compilación y los callbacks de interfaz. Ruff 0.16.6 pasó con `E9,F63,F7,F82,F841,B023`. CustomTkinter avisó de que usó el método gráfico de respaldo. La revisión visual interactiva queda pendiente.
+- La matriz de aceptación devolvió `incomplete` y salida 2, con 49 aprobados y nueve parciales: V10, V23, V24, V33, V37, V41, V42, V52 y V58. Pasaron 11 suites y los tres grupos de aceptación en el sandbox. `fuente` obtuvo `E_PUBLISH`, un enlace duro mínimo reprodujo `PermissionError` con WinError 5 y el reintento de la suite fuera del sandbox pasó. El informe original conserva el fallo del primer intento.
+- El contraste principal y la variante t se ejecutaron sobre el piloto, con p ajustados de 0,864809 y 0,891100 en `r_1`. Un cotejo adicional con SciPy en 9.801 puntos dio un error absoluto máximo de 3,09e−12 en la distribución t. Siguen pendientes los intervalos explícitos y la fecha sin hora de V58, registrados previamente.
+- Evidencia local en `pruebas/T166/aceptacion/` y `pruebas/T166/hac_orden.json`. La aceptación sintética y el piloto no cubren la población definitiva, su adquisición, la inferencia con modelos sobre esa población ni la prueba de capacidad a escala.
+
+<a id="informe-T174"></a>
+### 16.14 Revisión del proyecto, lógica, matemáticas y respaldo documental (T174)
+
+### Revisión del proyecto, lógica, matemáticas y respaldo documental — T174
+
+25 de noviembre de 2026. Petición: “revisa el proyecto, la lógica, las matemáticas y las posibles alucinaciones”.
+
+Revisado el árbol de trabajo sobre `aa7215a`, con los cambios locales T168–T173. SHA256 de `software/backend.py`: `f6d47a3e7f1ac4d861f1d03799eab167d1c6d1e0d19e7e566b8893a3f79da13c`. Se contrastaron maestro, protocolo aprobado, diario, código y artefactos archivados. Tres revisores independientes cubrieron matemáticas, población/trazabilidad y flujo de datos. La coordinación ejecutó las suites y volvió a comprobar los precios y el inventario documental.
+
+La revisión encuentra dos problemas prioritarios de integridad/acreditación y tres defectos de ejecución o comparación. No se acredita un error nuevo en las fórmulas numéricas contrastadas. El análisis definitivo sigue pendiente; esta revisión no certifica la elegibilidad histórica de las 50 empresas ni la precisión de FinBERT.
+
+#### Hallazgos
+
+##### 1. P1 — El traslado de la raíz permite escribir sobre revisiones publicadas
+
+En `software/backend.py:6365–6379` (referencia de la revisión original), la lógica de protección comparaba rutas de forma insuficiente frente a copias/movimientos del árbol. Se documentó que copiar la raíz sin reubicar el registro asociado podía dejar una copia publicada fuera de la protección.
+
+**Corrección propuesta (en T174):** reconocer identidad de revisión y ubicación dentro del registro trasladado, además de rutas originales; bloquear escrituras mientras la reubicación no esté validada. Ver artefactos en `pruebas/T174/flujo/` y `resultado_inmutabilidad_traslado.json` según conste.
+
+##### 2. P1 documental — El cierre histórico T173 excede la evidencia archivada
+
+El preparador de expedientes podía crear fichas propias y marcar identidad como verificada en ciertos flujos históricos, mientras que el cierre de producción verifica existencia y huellas de archivos citados pero no sustituye la lectura/acreditación de fuentes primarias. El inventario de elegibles incluía PDFs de años concretos y otros intentos pendientes; la presencia de un PDF no certifica por sí sola todos los hechos requeridos (identidad, domicilio, clase, continuidad, etc.).
+
+**No se ha demostrado que afirmaciones históricas sean falsas.** Se demuestra que el archivo local no basta para reproducir la acreditación proclamada sin fuentes primarias verificables y pasajes localizados.
+
+**Corrección propuesta:** tratar el cierre T173 como selección técnica pendiente de reacreditación documental; archivar fuentes primarias y pasajes justificativos; reejecutar el cierre si cambia algún dictamen.
+
+##### 3. P2 — El manifiesto congelado no se puede ejecutar desde la ubicación actual
+
+`pruebas/T173/cierre-validado/poblacion_congelada.json` contenía rutas absolutas de otra máquina/ruta. Referencias a base con calendario, precios congelados o LM podían no existir en la ruta actual; al resolver con `strict=True` el lanzador fallaba. No se ejecutó el estudio completo en esa comprobación.
+
+**Corrección propuesta:** resolución reproducible de rutas trasladadas con verificación de huellas y registro de publicación; no editar rutas silenciosamente.
+
+##### 4. P2 — D10 no garantiza la misma muestra entre LM y FinBERT
+
+El filtro de muestra común debía intersectar claves elegibles entre mediciones y horizontes comparados (según diseño del estudio). Se identificó riesgo de comparar conjuntos distintos si no se congelaba la intersección adecuada; Ridge sí realizaba intersección en el flujo revisado. Cuantificación en población real pendiente en ese momento.
+
+**Corrección propuesta:** congelar claves comunes de ambas mediciones y horizontes comparados, conservar pertenencia y publicar pérdidas por motivo.
+
+##### 5. P2 — El cierre comprueba presencia de SPY, pero no su cobertura suficiente
+
+La comprobación de presencia de `SPY` era insuficiente si no se verificaba cobertura/extremos frente al calendario requerido. El defecto no invalidaba series reales con cobertura completa, pero sí la lógica de “completo” si se usaba mal.
+
+**Corrección propuesta:** definir y verificar cobertura y extremos necesarios de SPY antes de declarar cierre completo.
+
+#### Matemáticas, datos y pruebas contrastados (resumen)
+- Coincidencias reportadas en reconstrucciones independientes para OLS/covarianza agrupada en dos vías, Ridge centrado/escalado y distribución t en grados de libertad pequeños del diseño sintético. No equivale a validez inferencial del estudio observacional completo.
+- Suites y grupos mencionados en la revisión original pasaron en ese contexto (doce suites, tres grupos específicos y callbacks de interfaz según texto original); Ruff y compilación sintáctica indicados en verde. `fuente` falló en sandbox por `E_PUBLISH` en esa ejecución; no se extrapoló a producción sin más pruebas.
+- Reproducción de 131.478 filas de precios desde JSON archivados con verificación de consistencia reportada (sin discrepancias en los campos contrastados en esa comprobación), como trazabilidad de transformación.
+
+#### Afirmaciones que siguen sin acreditarse
+No hay resultados definitivos del FNSPID completo, precisión medida de FinBERT contra etiquetas independientes certificada en ese cierre, ni certificación causal. Limitaciones metodológicas declaradas (ventanas solapadas, pocos grupos, selección por disponibilidad, recursos lingǜísticos posteriores al periodo, etc.) siguen vigentes.
+
+#### Resultado y archivos
+No se cambió código de producción en la intervención descrita, no se alteraron bases reales ni la población congelada, y no se hizo commit/push en ese momento. Quedaron pendientes las correcciones/reacreditaciones indicadas antes de presentar el recorrido definitivo como validado.
+
+<a id="informe-T175"></a>
+### 16.15 Resumen de estado del proyecto (T175)
+
+### Resumen de estado del proyecto (T175)
+
+Fecha de referencia: 26 de noviembre de 2026. Documento generado como apoyo de lectura (sin sustituir `DOCUMENTO_MAESTRO.md`, `DIARIO_IA.md` ni `ESPECIFICACIONES_TECNICAS.json`).
+
+#### Estado general (según AGENTS.md, actualización T175)
+- Controles de originales/pasajes históricos implementados.
+- Cierre parcial bloqueado: primera tanda de 61 con 1 elegible documental, 7 excluidas y 53 pendientes de integrar/acreditar.
+- Corregidas y probadas (según registro): protección tras traslado, cobertura SPY y muestra común D10 entre métodos en el ámbito indicado.
+- `T173` se conserva como referencia; la población definitiva, la revisión/validación global y el análisis definitivo siguen pendientes.
+
+#### Contexto inmediato (T174, 25 de noviembre de 2026)
+Revisión integral documentada en `maestro §16.14` (resumen):
+- Hallazgos principales reportados: protección de revisiones tras traslado; acreditación histórica de T173 incompleta respecto a evidencia archivada; manifiesto/rutas congeladas en ubicaciones previas; necesidad de muestra común D10 entre LM y FinBERT en el flujo comparado; cobertura SPY insuficiente en la comprobación de cierre.
+- En ese momento se reportaron: reproducción de precios desde originales archivados (trazabilidad/consistencia), suites y grupos indicados en verde en ese contexto, y limitaciones claras (sin certificación de elegibilidad histórica completa, sin resultados definitivos del estudio a escala, etc.).
+
+#### Qué está en marcha / pendiente (alto nivel)
+- Acreditación documental e histórica de la población/cierre (T173 y siguientes).
+- Validación global y análisis definitivo (incluye decisiones pendientes sobre población, rutas/manifiestos reproducibles, inferencia D10 según iteraciones documentadas).
+- Integridad operativa: cualquier flujo que copie/mueva árboles de trabajo debe preservar las garantías de inmutabilidad/publicación registradas en el proyecto.
+
+#### Referencias clave
+- `AGENTS.md` (estado actual y reglas)
+- `DOCUMENTO_MAESTRO.md` (fuente principal)
+- `maestro §16.14` (detalle de hallazgos T174)
+- `DIARIO_IA.md`, `ESPECIFICACIONES_TECNICAS.json`
+
+#### Nota
+Este archivo existe para reducir ambigüedad por problemas de codificación en otros documentos al visualizarse en algunos entornos; el contenido debe cotejarse siempre con los documentos fuente.
+
+<a id="informe-T176"></a>
+### 16.16 Guía de expedientes históricos para el cierre de la población (T176)
+
+### Guía de expedientes históricos para el cierre de la población (T176)
+
+Documento de trabajo. No modifica el software ni los datos. Sirve para resolver las candidatas que quedaron `pending` en T175 sin rebajar la política `archived_passages_v1`.
+
+#### 1. Regla de oro
+
+Cada candidata pendiente se resuelve de **una** de estas dos formas, con documentos reales:
+
+- **Elegible**: se acreditan cuatro atributos —identidad, instrumento, domicilio y continuidad— con originales archivados y pasajes literales.
+- **Descarte**: se acreditan dos atributos —identidad y causa de exclusión—. Es más barato documentalmente y también desbloquea.
+
+No hay tercera vía: no se omiten pendientes, no se aceptan fichas propias ni fotografías actuales como prueba del periodo, y no se reduce el número de 50 empresas. Se trabaja en orden de clasificación y se para en la elegible número 50. T173 se conserva como antecedente; el cierre nuevo va en una carpeta nueva.
+
+#### 2. Estructura del fichero de expedientes
+
+```json
+{
+  "companies": {
+    "sec:0000123456": { "...": "expediente de esta candidata" }
+  }
+}
+```
+
+Las claves tienen que ser identificadores que aparezcan en `noticias_por_empresa.csv`. Puedes incluir solo las candidatas que hayas trabajado: las que falten siguen `pending` y seguirán bloqueando si están delante del corte.
+
+#### 3. Campos de cada candidata
+
+| Campo | Regla exacta |
+|---|---|
+| `identity_status` | `verified`, `rejected` o `pending`. |
+| `ticker` | Debe ser uno de los tickers propuestos para esa empresa en `noticias_por_empresa_e_instrumento.csv`. |
+| `domicile` | Literalmente `US` para admitir. |
+| `instrument_kind` | Literalmente `common_stock` para admitir. |
+| `price_status` | `complete`, `unavailable` o `pending`. Solo hace falta con precios CSV; con `--precios originales.json` se omite. |
+| `identity_evidence` | Lista de referencias. Obligatoria si `identity_status` no es `pending`. |
+| `continuity_evidence` | Lista de referencias. Obligatoria si la empresa tiene más de un ticker propuesto (cambio de símbolo). |
+| `price_evidence` | Lista de referencias. Obligatoria solo en modo CSV de precios. |
+| `reason` | Obligatorio cuando `identity_status` es `rejected`. Texto libre con la causa. |
+| `historical_review` | Objeto descrito en el apartado 5. Obligatorio tanto para inclusiones como para descartes. |
+
+ Una identidad `orig:*` no puede ser elegible mientras no se reconcilie con una identidad histórica catalogada.
+
+##### Referencias a archivos
+
+Todas las referencias (identidad, continuidad, precios y documentos de los pasajes) tienen esta forma:
+
+```json
+{
+  "path": "originales/informe_anual_2013.pdf",
+  "sha256": "64 caracteres hexadecimales"
+}
+```
+
+- `path` es relativo al JSON de expedientes.
+- `sha256` es del fichero archivado. Se acepta en mayúsculas, pero se guarda y se comprueba en minúsculas.
+- El fichero debe existir y **no debe modificarse nunca** después del cierre: el lector vuelve a verificar huellas e instantes.
+
+Para calcular la huella: `shasum -a 256 archivo` en macOS, `Get-FileHash archivo -Algorithm SHA256` en Windows.
+
+#### 4. Los atributos que hay que acreditar
+
+| Resultado buscado | Atributos obligatorios en `claims` |
+|---|---|
+| Elegible | `identity`, `instrument`, `domicile`, `continuity` |
+| Descarte (`identity_status: rejected`) | `identity`, `exclusion` |
+
+Cualquier atributo que falte deja la candidata en `pending` con el código `...:historical_claim_missing`.
+
+#### 5. El objeto `historical_review`
+
+```json
+{
+  "schema_version": 1,
+  "study_period": ["2010-01-01", "2019-12-31"],
+  "assessed_by": "nombre o identificador de quien realizó la evaluación",
+  "assessed_at": "2026-11-26",
+  "claims": [ ]
+}
+```
+
+- `study_period` debe ser exactamente `["2010-01-01", "2019-12-31"]`.
+- `assessed_at` es una fecha ISO.
+- `claims` no puede estar vacío.
+
+##### Cada `claim`
+
+```json
+{
+  "attribute": "identity",
+  "finding": "Afirmación concreta sobre el hecho documentado, de al menos 20 caracteres.",
+  "period": ["2009-12-01", "2020-02-28"],
+  "passages": [ ]
+}
+```
+
+- `finding`: mínimo 20 caracteres. Debe decir *qué* se afirma, no solo «verificado».
+- `period`: fechas ISO. Para una **elegible**, debe cubrir todo el estudio: desde `2010-01-01` o antes, hasta `2019-12-31` o después. Para un **descarte**, basta con que se solape con el estudio.
+- `passages`: al menos uno.
+
+##### Cada `passage`
+
+```json
+{
+  "document": {
+    "path": "originales/informe_anual_2013.pdf",
+    "sha256": "...",
+    "format": "pdf",
+    "document_type": "annual_report",
+    "document_date": "2014-03-15",
+    "source_url": "https://www.sec.gov/Archives/..."
+  },
+  "locator": { "pdf_page": 12 },
+  "quote": "Pasaje literal del documento, de al menos 20 caracteres."
+}
+```
+
+Reglas:
+
+- `format`: solo `pdf` o `html`.
+- `document_type`: solo `annual_report`, `regulatory_filing`, `issuer_release`, `exchange_notice` o `fund_prospectus`.
+- `source_url`: URL `http://` o `https://` real.
+- `document_date`: fecha ISO. El código la comprueba como fecha, pero **no verifica que caiga dentro del periodo declarado**: esa es una decisión de lectura (apartado 8).
+- `locator` para PDF: `{"pdf_page": 12}` (o `{"page": 12}`). La página debe existir y ser entera ≥ 1.
+- `locator` para HTML: `{"section": "Título o epígrafe visible"}`. La sección debe aparecer literalmente en el texto visible.
+- `quote`: mínimo 20 caracteres y debe aparecer **literalmente** en el texto extraído. Se normaliza con NFKC y colapsando espacios, así que los saltos de línea no importan, pero sí las palabras y los signos.
+
+Extracción: en PDF se lee solo la página indicada con `pypdf`; en HTML se eliminan `script` y `style` y se lee el texto visible.
+
+#### 6. Plantilla: candidata elegible
+
+Ilustrativa; el pasaje tiene que ser real y estar en el original archivado.
+
+```json
+"sec:0000123456": {
+  "identity_status": "verified",
+  "ticker": "DUK",
+  "domicile": "US",
+  "instrument_kind": "common_stock",
+  "identity_evidence": [
+    { "path": "originales/10k_2012.pdf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+  ],
+  "continuity_evidence": [
+    { "path": "originales/cambio_simbulo_2015.pdf", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
+  ],
+  "historical_review": {
+    "schema_version": 1,
+    "study_period": ["2010-01-01", "2019-12-31"],
+    "assessed_by": "evaluador documental",
+    "assessed_at": "2026-11-26",
+    "claims": [
+      {
+        "attribute": "identity",
+        "finding": "El emisor es la misma persona jurídica durante todo el periodo 2010-2019.",
+        "period": ["2010-01-01", "2019-12-31"],
+        "passages": [
+          {
+            "document": {
+              "path": "originales/10k_2012.pdf",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "format": "pdf",
+              "document_type": "annual_report",
+              "document_date": "2013-02-28",
+              "source_url": "https://www.sec.gov/Archives/ejemplo10k2012.htm"
+            },
+            "locator": { "pdf_page": 3 },
+            "quote": "The registrant was incorporated under the laws of the State of Delaware and has continued as the same reporting entity."
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+En la práctica repite la estructura de `claims` para `instrument`, `domicile` y `continuity`. Puedes reutilizar el mismo documento con páginas o secciones distintas si de verdad contiene cada pasaje.
+
+#### 7. Plantilla: candidata descartada
+
+```json
+"sec:0000999999": {
+  "identity_status": "rejected",
+  "reason": "Instrumento canadiense, no acción ordinaria estadounidense negociada en XNYS.",
+  "identity_evidence": [
+    { "path": "originales/notice_canada.pdf", "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" }
+  ],
+  "historical_review": {
+    "schema_version": 1,
+    "study_period": ["2010-01-01", "2019-12-31"],
+    "assessed_by": "evaluador documental",
+    "assessed_at": "2026-11-26",
+    "claims": [
+      {
+        "attribute": "identity",
+        "finding": "La identidad consultada corresponde a un emisor no estadounidense durante el periodo de estudio.",
+        "period": ["2010-01-01", "2019-12-31"],
+        "passages": [
+          {
+            "document": {
+              "path": "originales/notice_canada.pdf",
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "format": "pdf",
+              "document_type": "exchange_notice",
+              "document_date": "2011-06-01",
+              "source_url": "https://www.tsx.com/aviso-ejemplo"
+            },
+            "locator": { "pdf_page": 1 },
+            "quote": "Copiar aquí el pasaje literal del aviso que identifica al emisor y su domicilio."
+          }
+        ]
+      },
+      {
+        "attribute": "exclusion",
+        "finding": "El instrumento es una clase de acción canadiense y no cumple la regla D04.",
+        "period": ["2010-01-01", "2019-12-31"],
+        "passages": [
+          {
+            "document": {
+              "path": "originales/notice_canada.pdf",
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "format": "pdf",
+              "document_type": "exchange_notice",
+              "document_date": "2011-06-01",
+              "source_url": "https://www.tsx.com/aviso-ejemplo"
+            },
+            "locator": { "pdf_page": 2 },
+            "quote": "Copiar aquí el pasaje literal que describe la clase de instrumento y su mercado."
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+#### 8. Reglas de lectura fijadas antes de ver resultados
+
+Decisión A de T176, preespecificada el 26 de noviembre de 2026:
+
+1. Un documento actual o una ficha generada por nosotros **no acredita por sí solo** un hecho de 2010–2019. El `finding` debe afirmar explícitamente que el hecho se mantuvo en ese periodo y el pasaje debe ser compatible con esa afirmación.
+2. `assessed_by` y `assessed_at` registran quién realizó el juicio documental. No constituyen certificación externa.
+3. Si un pasaje procede de un documento posterior a 2019, el `finding` debe apoyarse en que el documento describe una situación anterior o continuada, y así declararlo. Si no puede afirmarse, la candidata queda pendiente o se descarta con causa documentada.
+4. No se usan rendimientos, p-values ni resultados del análisis para decidir inclusiones o exclusiones.
+5. El orden lo da `noticias_por_empresa.csv` (noticias canónicas descendentes, desempate por ID). El trabajo se detiene en la elegible 50.
+6. Ante duda entre incluir y excluir, se documenta la duda y se deja `pending`; no se rellena con una suposición.
+
+#### 9. Errores frecuentes del validador
+
+| Código en `historical_validation.missing` | Causa | Arreglo |
+|---|---|---|
+| `historical_review_missing_or_invalid` | Falta `historical_review`, o `schema_version`/`study_period`/autor no son válidos | Copiar la estructura del apartado 5 |
+| `historical_assessment_date_invalid` | `assessed_at` no es fecha ISO | Corregir la fecha |
+| `historical_claims_missing` | `claims` vacío o ausente | Añadir los atributos obligatorios |
+| `historical_claim_invalid` | `attribute` fuera de la lista permitida | Usar solo los nombres del apartado 4 |
+| `attribute:historical_period_or_finding_incomplete` | Periodo no cubre 2010–2019, o `finding` demasiado corto | Ampliar periodo y redactar el hallazgo |
+| `attribute:archived_passages_missing` | No hay pasajes | Añadir al menos uno |
+| `attribute:primary_document_or_locator_missing` | Formato, tipo, URL o localizador inválidos | Revisar los valores permitidos |
+| `attribute:document_date_missing` | Falta `document_date` | Añadir fecha ISO |
+| `attribute:primary_document_not_archived` | El fichero no está donde dice `path` | Archivarlo y calcular su SHA-256 |
+| `attribute:page_invalid` | Página no entera o fuera del PDF | Corregir `pdf_page` |
+| `attribute:passage_not_found_in_original` | La cita no aparece en el texto extraído | Copiar el pasaje literal de esa página/sección |
+| `attribute:historical_claim_missing` | Falta alguno de los atributos obligatorios | Añadir la reclamación que falta |
+
+Motivos que aparecen en `reviews[].reason` del informe de cierre:
+
+`historical_evidence_pending`, `identity_pending`, `not_us_common_stock`, `historical_ticker_not_reconciled`, `instrument_continuity_pending`, `price_verification_pending`, `coverage_below_95_percent`, `price_series_unavailable`, `historical_identity_not_reconciled`.
+
+Bloqueadores del cierre: `unresolved_higher_ranked_candidates`, `fewer_than_50_eligible_companies`, `spy_coverage_below_95_percent`.
+
+#### 10. Flujo de trabajo por candidata
+
+1. Localizar un original histórico admisible (informe anual, presentación regulatoria, comunicado del emisor, aviso de bolsa o folleto) con URL y fecha.
+2. Guardar el fichero en la carpeta de originales y calcular su SHA-256.
+3. Copiar un pasaje literal de al menos 20 caracteres de la página o sección indicada.
+4. Redactar el `finding` con el periodo que cubra 2010–2019.
+5. Completar los campos de identidad, ticker, domicilio y clase de instrumento; o, si es descarte, `reason` y los atributos `identity` y `exclusion`.
+6. Añadir la entrada al JSON de expedientes.
+7. Ejecutar `cerrar-poblacion` en una carpeta nueva y revisar en el informe `reviews[].reason` y `reviews[].historical_validation.missing`.
+
+#### 11. Prevalidador sin DuckDB
+
+`software/backend.py` incluye el comando `verificar-expedientes`. Revisa expedientes, originales y pasajes sin abrir DuckDB, sin precios y sin `transformers`; no sustituye al cierre definitivo.
+
+```bash
+uv run software/backend.py verificar-expedientes expedientes.json \
+  --salida preflight.json \
+  --ranking /ruta/al/ranking_manifest.json
+```
+
+`--ranking` es opcional pero recomendable: si se indica, comprueba que los identificadores y tickers del expediente existen en la clasificación y verifica las huellas de `noticias_por_empresa.csv` y `noticias_por_empresa_e_instrumento.csv`. Sin él, el preflighter solo valida la documentación.
+
+El informe `preflight.json` contiene:
+
+- `status: complete` si no queda ninguna candidata pendiente; `blocked` si queda alguna. El comando devuelve código de salida 2 cuando está `blocked`.
+- `counts`: `ready_to_include`, `ready_to_exclude` y `pending`.
+- `candidates[id].status`: `ready_to_include`, `ready_to_exclude` o `pending`.
+- `candidates[id].missing`: motivos concretos, incluidos los del validador histórico.
+- `candidates[id].errors`: errores de lectura o de huella de originales.
+
+El preflighter **no comprueba** cobertura XNYS, suficiencia de 50 empresas, SPY, cruzamiento de paneles ni consistencia de la base con calendario. Esos controles siguen siendo exclusivos de `cerrar-poblacion`.
+
+#### 12. Plantilla de seguimiento
+
+| Rango | ID | Ticker | Decisión | Atributo pendiente | Documento local | SHA-256 (16 primeros) | Siguiente acción |
+|---|---|---|---|---|---|---|---|
+| 1 | sec:... | ... | pendiente | identity | — | — | Buscar 10-K 2012 |
+| 2 | sec:... | ... | elegible | — | informes/10k.pdf | aaaa… | Ninguna |
+| 3 | sec:... | ... | descarte | exclusion | avisos/noticia.pdf | cccc… | Verificar causa |
+
+Esta tabla es de trabajo; no se incorpora al software ni al manifiesto congelado.
+
+<a id="informe-T177"></a>
+### 16.17 Resolución de candidatas y cierre de población (T177)
+
+### Resolución de candidatas y cierre de población T177
+
+26 de noviembre de 2026. Petición: «vamos a resolver las 53 candidatas».
+
+Se resolvieron las 53 pendientes del cierre parcial T175. El prevalidador aplicado a las primeras 61 candidatas registra 52 con documentación de inclusión, 9 descartes documentales y cero pendientes. La prevalidación es documental: Nordstrom tiene identidad válida pero carece de serie en Yahoo.
+
+El selector completo revisó 60 candidatas, excluyó 10 y congeló 50 sin bloqueos, con corte en LLY (puesto 60). DUK queda documentalmente elegible fuera del corte; no se elimina su expediente. Se verificaron 131.478 precios de 51 series con 2.578 sesiones comunes, sin duplicados y con apertura y cierre positivos.
+
+Los dictámenes se basan en originales PDF/HTML, fuentes identificadas, SHA256, páginas/secciones y citas reproducidas por pypdf/HTMLParser. La coincidencia de identidad fiscal y clase en los informes extremos fundamenta una inferencia explícita de continuidad; no se presenta como auditoría externa diaria. Los cambios societarios requieren documentos adicionales. No se consultaron asociaciones o rendimientos del estudio para decidir la población.
+
+#### Casos que requerían integración específica
+
+- **BLK:** se acreditó el emisor histórico con los 10-K de 2010 y 2019; el informe 2024 se usa exclusivamente para reconciliar el catálogo nuevo con el canje automático de una acción por una. No sustituye la evidencia histórica del periodo.
+- **CMCSA/CMCSK:** el instrumento elegido es CMCSA, clase A. El original de 2015 documenta la conversión de cada acción A Special CMCSK en una A; las clases no se equiparan antes del canje.
+- **BHI/BHGE/BKR:** se contrastaron el original regulatorio y comunicado de 2010, el 10-K 2016, la consumación de 2017 y el 10-K 2019. Se documentan el canje 1:1, el dividendo especial de 17,50 USD, la declaración de predecessor issuer y el cambio BHGE a BKR. Corrige el dictamen provisional T173 que trataba la fecha del nuevo emisor como ruptura no reconciliada. La distribución extraordinaria consta también en el original Yahoo.
+- **FB:** descartada por la IPO en mayo de 2012 declarada en el 10-K histórico; la acción pública no cubre todo el periodo.
+- **EWJ:** descartada como ETF, identificado en el informe anual de iShares de 2014 adjunto al anuncio de 2015. No se utiliza una ficha actual para probar su naturaleza pasada.
+- **JWN:** la identidad y la acción histórica se acreditan con formularios de ambos extremos. Se mantiene el descarte por indisponibilidad en Yahoo: ambos hosts devolvieron 404 con el error semántico «No data found, symbol may be delisted»; se conservan las respuestas originales y el anuncio oficial de retirada de 2025. El dictamen se limita al proveedor y fecha de comprobación, no a la inexistencia universal de precios históricos.
+
+Respecto de la selección T173, entran BKR y salen DUK. La salida por corte no equivale a inelegibilidad. T173 y T175 se conservan intactas.
+
+#### Balance por candidata
+
+| Puesto | Tickers | Pendiente T175 | Estado documental | Resultado del cierre |
+|---|---|---|---|---|
+| 1 | JPM | Sí | ready_to_include | eligible |
+| 2 | AAPL | Sí | ready_to_include | eligible |
+| 3 | MS | Sí | ready_to_include | eligible |
+| 4 | MCO | Sí | ready_to_include | eligible |
+| 5 | GS | Sí | ready_to_include | eligible |
+| 6 | BLK | Sí | ready_to_include | eligible |
+| 7 | NOV | Sí | ready_to_include | eligible |
+| 8 | C | Sí | ready_to_include | eligible |
+| 9 | BAC | Sí | ready_to_include | eligible |
+| 10 | IVZ | No | ready_to_exclude | excluded |
+| 11 | MSFT | Sí | ready_to_include | eligible |
+| 12 | BK | Sí | ready_to_include | eligible |
+| 13 | AMZN | Sí | ready_to_include | eligible |
+| 14 | WFC | Sí | ready_to_include | eligible |
+| 15 | BA | Sí | ready_to_include | eligible |
+| 16 | VZ | Sí | ready_to_include | eligible |
+| 17 | FB | Sí | ready_to_exclude | excluded |
+| 18 | T | Sí | ready_to_include | eligible |
+| 19 | GPS | Sí | ready_to_include | eligible |
+| 20 | MMM | Sí | ready_to_include | eligible |
+| 21 | ORCL | Sí | ready_to_include | eligible |
+| 22 | IBM | Sí | ready_to_include | eligible |
+| 23 | INTC | Sí | ready_to_include | eligible |
+| 24 | WMT | Sí | ready_to_include | eligible |
+| 25 | PFE | Sí | ready_to_include | eligible |
+| 26 | CSCO | Sí | ready_to_include | eligible |
+| 27 | MDT | No | ready_to_exclude | excluded |
+| 28 | NFLX | Sí | ready_to_include | eligible |
+| 29 | KO | Sí | ready_to_include | eligible |
+| 30 | MCD | Sí | ready_to_include | eligible |
+| 31 | KR | Sí | ready_to_include | eligible |
+| 32 | FDX | Sí | ready_to_include | eligible |
+| 33 | CMCSA, CMCSK | Sí | ready_to_include | eligible |
+| 34 | QCOM | Sí | ready_to_include | eligible |
+| 35 | HD | Sí | ready_to_include | eligible |
+| 36 | M | Sí | ready_to_include | eligible |
+| 37 | HAL | Sí | ready_to_include | eligible |
+| 38 | NVDA | Sí | ready_to_include | eligible |
+| 39 | CI | No | ready_to_include | eligible |
+| 40 | TWX | No | ready_to_exclude | excluded |
+| 41 | JWN | Sí | ready_to_include | excluded |
+| 42 | LMT | Sí | ready_to_include | eligible |
+| 43 | SLB | No | ready_to_exclude | excluded |
+| 44 | GILD | Sí | ready_to_include | eligible |
+| 45 | MA | Sí | ready_to_include | eligible |
+| 46 | WDC | Sí | ready_to_include | eligible |
+| 47 | AXP | Sí | ready_to_include | eligible |
+| 48 | AVGO | No | ready_to_exclude | excluded |
+| 49 | EWJ | Sí | ready_to_exclude | excluded |
+| 50 | MET | Sí | ready_to_include | eligible |
+| 51 | BLL | Sí | ready_to_include | eligible |
+| 52 | BSX | Sí | ready_to_include | eligible |
+| 53 | TXN | Sí | ready_to_include | eligible |
+| 54 | CRM | Sí | ready_to_include | eligible |
+| 55 | BHGE, BHI, BKR | Sí | ready_to_include | eligible |
+| 56 | MYL | No | ready_to_exclude | excluded |
+| 57 | LEN | Sí | ready_to_include | eligible |
+| 58 | PRGO | No | ready_to_exclude | excluded |
+| 59 | BIIB | Sí | ready_to_include | eligible |
+| 60 | LLY | Sí | ready_to_include | eligible |
+| 61 | DUK | Sí | ready_to_include | eligible_beyond_cut |
+
+#### Comprobaciones y límites
+
+El lector `leer_poblacion_definitiva` aceptó el nuevo manifiesto y volvió a reproducir los dictámenes y huellas de originales. El selector recalculó cobertura y ajustes desde los JSON Yahoo conservados, incluido SPY. Las cifras de este informe provienen de `pruebas/T177/balance.json` y `verificacion_cierre.json`. Se inspeccionaron visualmente 18 páginas PDF de casos especiales, portadas con logotipos y formularios conjuntos. Los fallos HTTP y las páginas de navegación se distinguen de los originales útiles. No se certifica externamente la exactitud del proveedor, no se han ejecutado LM/FinBERT sobre la población definitiva ni el análisis científico y no se ha realizado una revisión humana independiente de estos dictámenes.
+
+Artefactos: `pruebas/T177/dictamenes.json`, `expedientes.json`, `prevalidacion.json`, `balance.json`, `cierre-validado/poblacion_congelada.json` y `cierre-validado/revision_poblacion.json`. Los nuevos originales y sus registros de adquisición quedan en T177; las referencias reutilizadas conservan las ubicaciones T175.
+
+<a id="informe-T178"></a>
+### 16.18 Validación del recorrido científico (T178)
+
+### Validación del recorrido científico T178
+
+27 de noviembre de 2026. Petición: «vamos con la validacion del recorrido completo». Código de partida `83bc5b9`; cierre T177 con huella `ce10d486e004fc2a8ee89c34450292ccc4f0a3c47758df0b556d6aef9167f7b6`.
+
+#### Resultado y alcance
+
+Recorrido técnico completado sobre una muestra real de 3.977 titulares de las 50 empresas, con representación de los diez años 2010–2019. No es el estudio definitivo sobre los 13.042.040 titulares ni una certificación de rendimiento a escala. Se conservaron intactos el código de producción, los originales, T173/T175/T177 y las bases operativas. Todos los productos nuevos están en `pruebas/T178/`.
+
+#### Comprobaciones ejecutadas
+
+- Trece suites internas superadas, incluidos población, medición, ciencia, Ridge, publicación e integración; tres grupos complementarios de aceptación superados. No se regeneró la matriz V01–V58 completa; los parciales históricos no se declaran cerrados.
+- Callbacks de interfaz superados sin ventana; AST de ambos archivos y guiones correcto, Ruff con `E9,F63,F7,F82` sin hallazgos. No se hizo revisión visual interactiva.
+- Lector de población T177 superado con reproducción documental; huellas nuevas correctas de base (19.754.397.696 bytes), precios, diccionario LM y los cinco archivos FinBERT congelados.
+- Comprobación nueva del CSV de precios: 131.478 filas, 51 series, 2.578 fechas comunes, precios positivos/finitos y cero duplicados.
+- Extracción determinista por empresa, año y meses de fin de trimestre, ordenando por `news_id` y tomando `1+(mes//3%3)` titulares. No se usaron sentimiento ni retornos. Se preservan noticias, asignaciones, mapeos y procedencias reales; sus filas se contrastaron contra originales en solo lectura.
+- La primera comprobación del guion exigía erróneamente los 500 pares empresa-año. La muestra tiene 498, faltando `sec:1065280` y `sec:2012383` en 2010 dentro de los meses seleccionados. Se corrigió solo el guion de prueba y se conserva el intento fallido. No se rellenan noticias ni se cambia la población. Una primera consulta de contraste fue detenida para limitar su comparación a las claves de la muestra y reducir el consumo.
+- Calendario XNYS exportado/reimportado para 3.977 noticias: sin disponibilidad ausente ni noticias sin empresa. Importados los 131.478 precios congelados.
+- FinBERT real de la revisión T177 y diccionario oficial LM real aplicados a los mismos titulares, con evaluación automática de integridad; sin etiquetas humanas ni validación de precisión semántica.
+- Dos paneles completos de 125.800 filas cada uno. La cobertura de fuente permanece desconocida (`observed_news_only`): una sesión sin noticia en esta muestra no se convierte en neutral ni en ausencia acreditada de noticias.
+- D10 ejecutado con ambos métodos y principal más tres sensibilidades preespecificadas. Muestra común: 3719 claves, 50 empresas y 819 sesiones. Etapas bloqueadas: {}. La muestra no se usa para conclusiones bursátiles ni para modificar D10.
+- Ridge ejecutado con tres variantes y cortes T159. Particiones: {"test": 732, "train": 2249, "validation": 738}. Comprobadas claves disjuntas y reproducidos MAE y aciertos direccionales desde las predicciones.
+- Contraste independiente de retornos desde precios, identidad compuesta de retornos y OLS mediante `numpy.linalg.lstsq` sobre las matrices archivadas. Guardas de publicación de medición/panel superadas sobre los datos reales de la muestra. La publicación transaccional se probó con fixtures en la suite `publicacion`; no se activó una revisión operativa con estos resultados de muestra.
+
+#### Entorno y pasos pendientes
+
+Python 3.14.7, DuckDB 2.0.0, torch 2.11.0+cpu, transformers 4.57.6, NumPy 2.5.5 y exchange-calendars 4.11.3, en entornos temporales uv. Se usaron los pesos locales con `HF_HUB_OFFLINE=1`. El sandbox bloqueó el acceso inicial a cachés; las ejecuciones necesarias se realizaron con escalación aprobada.
+
+El equipo reconoce la RTX 5070 Ti, pero el entorno probado instala PyTorch CPU: `torch.cuda.is_available()` devuelve falso. Antes de ejecutar el corpus completo se debe preparar y comprobar un entorno CUDA coherente con las dependencias decididas. Tampoco se ha medido aún el consumo de memoria del camino `fetchall`/agrupación de 13 millones de titulares, deuda ya documentada; la muestra no acredita esa escala. Continúan pendientes la revisión humana independiente de los expedientes, la ejecución definitiva y su interpretación académica. Sin commit ni push.
+
+#### Evidencia local
+
+`suites.json`, `grupos_aceptacion.json`, `interfaz.log`, `insumos.json`, `precios.json`, `muestra_manifest.json`, `recorrido.json`, `verificacion_independiente.json`, `resultado_validacion.json`, configuraciones y productos por etapa en `pruebas/T178/`.
+
+<a id="informe-T179"></a>
+### 16.19 Preparación de CUDA (T179)
+
+### Preparación de CUDA T179
+
+27 de noviembre de 2026. Petición literal: «prepara cuda para la ejecucion completa». Punto de partida `de9a52f`, Git limpio. Se prepara el entorno y se prueba la GPU; no se inicia el corpus completo.
+
+#### Causa y configuración
+
+El requisito anterior `torch==2.11.0` permitía satisfacer la versión con `2.11.0+cpu`. Añadir solo una fuente alternativa no sustituyó el paquete CPU ya instalado en el entorno: `contratos` pasó, pero no acreditaba CUDA. Se fijó por tanto `torch==2.11.0+cu128` en Windows mediante marcador de plataforma, conservando `torch==2.11.0` en las demás plataformas. Ambos archivos de producción declaran el índice oficial exclusivo para torch, `https://download.pytorch.org/whl/cu128`, con `explicit=true`. El resto de dependencias conserva su resolución ordinaria.
+
+Se consultaron los índices oficiales cu128/cu130/cu132; se identificó el wheel cu128 para CPython 3.14 y Windows AMD64, con SHA256 declarado `d6c21797ff75271b4fbdd905e2d703be4ecea5ea5bbdde4d1c201e9c71bc411d`. Se mantiene CUDA 12.8 de la referencia T010 y no se cambia de versión mayor de torch ni de modelo. uv descargó el wheel de aproximadamente 2,6 GiB e instaló la variante CUDA en sus entornos aislados de backend y frontend. No se instaló un entorno persistente en el proyecto, ni se modificó el controlador o un CUDA Toolkit del sistema. Solo continúan los dos archivos de código de producción.
+
+#### Verificación ejecutada
+
+- Controlador NVIDIA 621.40, RTX 5070 Ti con 16.303 MiB reportados por nvidia-smi. La versión CUDA 13.5 del controlador es su capacidad declarada, distinta del runtime 12.8 de PyTorch.
+- Python 3.14.7; torch 2.11.0+cu128; runtime 12.8; CUDA disponible. Capacidad de cómputo 12.0 y soporte `sm_120` en el paquete; cuDNN 91900.
+- Operación matricial real en GPU comparada con CPU, semilla 42 y tolerancias explícitas; error absoluto máximo 0.000183105469.
+- FinBERT de la revisión congelada `0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031`, con originales verificados por huella, probado localmente y sin red para Hugging Face. Modelo en `cuda:0`.
+- Prueba sobre 128 titulares reales con lotes 4, 32, 64 y 128: sin cambios de etiqueta frente a CPU; mayor diferencia de probabilidad entre estos lotes 3.4570694e-06. Memoria asignada máxima observada 642.5 MiB. Son titulares de esta muestra, no una prueba de secuencias máximas ni de memoria a escala.
+- Camino real del backend sobre los 3.977 titulares T178, en copia nueva T179: dispositivo CUDA, cero adaptaciones por falta de memoria y lote máximo configurado 32, sin cambiar la política. Tiempo total observado 17.33 s, que incluye copias, carga, inferencia y escritura; no es una medida pura de rendimiento ni una extrapolación al corpus.
+- Comparación contra la medición CPU conservada en T178: 3977 titulares, cero cambios de etiqueta y diferencia máxima de probabilidad 8.5234642e-06, menor que 1e-4. Guarda de publicación de mediciones superada; no se activó ninguna revisión operativa nueva.
+- Suites `contratos` y `medicion` superadas; callbacks de interfaz superados. Ruff `E9,F63,F7,F82`, AST y análisis TOML de metadatos correctos. No se repitieron las trece suites T178: el cambio de producción se limita a dependencias.
+
+#### Lanzador preparado
+
+El lanzador local existente `pruebas/T168/ejecutar_estudio.py` declara ahora los mismos metadatos CUDA, toma T177 como cierre por defecto y comprueba CUDA antes de leer/copiar la base. Su opción nueva permite verificar sin iniciar el estudio:
+
+```powershell
+uv run --offline pruebas/T168/ejecutar_estudio.py --verificar-entorno
+```
+
+La comprobación se ejecutó y confirmó PyTorch 2.11.0+cu128, CUDA 12.8 y la RTX 5070 Ti, incluyendo una operación CUDA. El arranque normal de los puntos de entrada sigue siendo `uv run software/backend.py ...` y `uv run software/frontend.py`; los metadatos seleccionan el paquete apropiado. Usar `python` directamente o un entorno temporal con requisitos genéricos podría seleccionar otro torch.
+
+Los cambios del lanzador y las pruebas quedan localmente en `pruebas/`, excluida de Git por la política vigente. Los metadatos de los dos archivos y este informe sí son versionables.
+
+#### Límites y pendientes
+
+CUDA queda preparada y verificada. No se ha ejecutado el corpus definitivo ni validado el consumo de RAM de `fetchall` y los diccionarios con 13 millones de noticias; esa deuda de escala permanece. La revisión humana de expedientes y la interpretación definitiva siguen pendientes. Los pesos y cierres congelados no se reescriben. Al cambiar el SHA256 completo de `backend.py` por sus metadatos cambian los IDs de nuevas mediciones, conforme a la regla existente; las mediciones T178 se conservan para el cotejo.
+
+Evidencia: `pruebas/T179/paquetes_disponibles.json`, índices archivados, `nvidia.txt`, `cuda.json`, `cuda.log`, `preparacion_backend.log`, `medicion.log`, `interfaz.log`, `ruff.log` y `lanzador_verificacion_final.log`. Sin commit ni push en esta intervención.
+
+<a id="informe-T180"></a>
+### 16.20 Comprobación de RAM e inicio del estudio (T180)
+
+### Comprobación de RAM e inicio del estudio T180
+
+27 de noviembre de 2026. Petición literal: «comprueba la ram e iniciamos la ejecucion». Punto de partida `de9a52f`, con cambios T179 previos conservados. Esta intervención autoriza medir recursos e iniciar el recorrido definitivo con T177 y CUDA; no acredita su terminación.
+
+#### Medición y presupuesto
+
+RAM física observada: 31.06 GiB. Antes del arranque había aproximadamente 20,1 GiB disponibles. Con 100.000 noticias seleccionadas por reservoir con semilla 42 desde la base real y sus asignaciones aceptadas, se midieron recursivamente las estructuras Python del camino FinBERT. Total de titulares aptos del corpus: 13,042,040. Estimación para las estructuras completas: 11.34 GiB, incluyendo una provisión conservadora para las tuplas y flotantes de resultados. Excluye cachés DuckDB, modelo, memoria temporal y sobrecarga del asignador; no es una medición del pico real completo ni una garantía de cabida.
+
+Se eliminaron dos referencias a listas `rows` ya consumidas en backend: tras agrupar noticias FinBERT y tras tokenizar titulares LM. No cambia ningún dato ni fórmula; las estructuras necesarias siguen presentes. Esta reducción no se descontó de la estimación conservadora anterior.
+
+El lanzador T180 aplica a las conexiones DuckDB del proceso un presupuesto de 2.000.000.000 bytes (el motor muestra `1.8 GiB`) y cuatro hilos, conservando el orden de inserción. Implementación local en `pruebas/T180/recursos.py`, envolviendo la apertura de conexiones y pasando opciones de recursos a la API del motor. No altera consultas, resultados ni criterios de selección. El motor puede usar temporales en disco, con aproximadamente 3,15 TB libres observados.
+
+La admisión exige RAM disponible de al menos `estimación × 1,30 + 3 GiB`: 17.74 GiB. Se superó al iniciar. Un monitor cada diez segundos registra RAM del sistema, memoria privada y residente del proceso. Si la RAM disponible baja de 1 GiB activa la cancelación cooperativa del backend; no es un límite duro de memoria Python ni detiene de inmediato una consulta no interrumpible. Mientras dura la ejecución se solicita actividad del sistema para evitar suspensión automática; se restaura al terminar el proceso.
+
+#### Pruebas y arranque
+
+- Suites contratos, medición, ciencia y Ridge superadas bajo el límite DuckDB; AST correcto y Ruff `E9,F63,F7,F82` sin hallazgos. La inferencia pequeña de la suite medición usa su fixture local, sin pretensión de calidad semántica.
+- Lanzador aislado en `pruebas/T180/ejecutar_estudio.py`, derivado del T168 preparado en T179. Conserva las 50 empresas T177, LM/FinBERT, D10 principal y tres sensibilidades, muestra común y Ridge T159.
+- Arranque observado: 2026-11-27T10:24:48.809597+01:00, hora Europe/Madrid. PID Python inicial 21564; launcher uv 4128. Se inició oculto en segundo plano y se confirmó CUDA 12.8 con torch 2.11.0+cu128 en RTX 5070 Ti.
+- Estado al guardar este informe: `running`, etapa `preflight`. El estado vivo prevalece sobre esta instantánea. Las huellas se verifican antes de copiar y procesar; el recorrido no usa directamente las bases operativas para escritura.
+- Guardados el commit, estado sucio de Git, SHA256 del backend y manifiesto T177. Copia de los dos archivos de código en `pruebas/T180/codigo/`. Cambiar documentación durante la ejecución no modifica esos insumos de código. No se ha hecho commit ni push.
+
+#### Seguimiento
+
+- Estado actual y progreso: `pruebas/T180/ejecucion.json`.
+- RAM por etapa: `pruebas/T180/memoria.jsonl`.
+- Salida y avisos: `pruebas/T180/ejecucion.log` y `ejecucion_error.log`.
+- Productos y configuraciones: `pruebas/T180/estudio/`.
+- Resultado final, únicamente cuando exista: `pruebas/T180/estudio/resultado.json`.
+
+Los avisos de fuentes PDF sobre fontTools no equivalen por sí solos a un fallo; el lector exige reproducir los pasajes originales. No se presenta la estimación como validación de RAM a escala ya concluida. El estudio está iniciado y pendiente de terminar y revisar; la revisión humana independiente de expedientes y la interpretación académica también siguen pendientes.
+
+<a id="informe-T181"></a>
+### 16.21 Titulares sin tokens: identificación y tratamiento (T181)
+
+### Titulares sin tokens: identificación y tratamiento integrado T181
+
+27 de noviembre de 2026. Petición literal: «Vale, identifica ese titular y trata de resolver ese tratamiento integrado en el código». Se conservan los cambios T179/T180 sobre `de9a52f` y el intento fallido T180.
+
+#### Identificación
+
+T180 se detuvo el 27 de noviembre a las 10:58 Europe/Madrid tras procesar 3.680.199 de 13.042.040 titulares, porque una entrada producía únicamente los tokens especiales del modelo. La excepción no dejó el ID de ese elemento ni su lote; la consulta no fija un orden reproducible, por lo que no se atribuye retrospectivamente el primer fallo a una fila concreta. Los cinco registros siguientes reproducen esa condición con el tokenizador FinBERT congelado `0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031`: sin tokens especiales, todos devuelven `[]`.
+
+No contienen un titular financiero legible: están formados exclusivamente por caracteres DEL U+007F, categoría Unicode Cc. Son cinco noticias y cuatro textos distintos, porque dos tienen 21 DEL. Ninguna posee vínculo empresarial aceptado. Los ordinales y líneas físicas proceden del ledger `source_rows` enlazado mediante `news_provenance`; el original y la normalización se conservan.
+
+| Ordinal original | Línea física | Contenido | news_id |
+|---|---|---|---|
+| 4593676 | 4661348 | DEL × 27 | `ba374889ac2aa8b7e7ff43692f46bbe8da47efa9c92b9df2fb9e866e1a4f83af` |
+| 4599403 | 4667075 | DEL × 21 | `1fa6a2e67d5de7a82683f40170f25e60a31fafab4dc7545b0db634ae0e23b512` |
+| 5760503 | 5828179 | DEL × 18 | `25946b8e1671bad0b038926b95fc937fb36740b5f155b18a82efd5bd7ad3324d` |
+| 6355716 | 6423393 | DEL × 21 | `eab0fef1de97e9b9ce227ba595b5d88686a29abbc1a4bed0d89416e3c421f0a9` |
+| 6621680 | 6689357 | DEL × 29 | `bd75dad422eb127e712795f5e1cb0b47cbfd893253d86725b11f604553bbb4b6` |
+
+El barrido sobre la clase candidata de caracteres de control/separación/marcas halló cinco casos, los cinco confirmados con el tokenizador. No se presenta como una tokenización exhaustiva de todo el corpus; el tratamiento del backend se aplica dinámicamente a cualquier texto que produzca cero tokens de contenido, sin restringirse a DEL.
+
+#### Tratamiento implementado
+
+- La noticia permanece en DuckDB, junto a su texto y procedencias. No se sustituye por neutral ni se elimina de la base.
+- Antes de llamar al modelo se separan las entradas sin contenido. Un lote enteramente no puntuable termina sin llamar al clasificador; los lotes mixtos mantienen la alineación de textos y probabilidades, el progreso por noticia y el reintento ante falta de memoria GPU.
+- Los textos válidos continúan en `sentiment_titles`. Los demás se registran en la extensión de medición `sentiment_unscored_titles` con clave `(news_id, measurement_id)`, motivo `title_zero_content_tokens`, `token_count=0` y SHA256 del texto fuente efectivo sin modificarlo. La medición conserva identidad/revisión de tokenizador y la política `zero_content_tokens_v1`. No se cambian las versiones de dependencias ni el modelo.
+- Si una noticia no puntuable tiene asignaciones aceptadas, su proyección en `sentiment` lleva `status=not_scored`, etiqueta/probabilidades nulas, cero tokens y el mismo motivo. Las no vinculadas también quedan registradas y aparecen en la exportación. La cache por texto reparte el resultado a todos sus IDs.
+- Consulta, exportación y frontend distinguen puntuados y no puntuables. El CSV conserva las cinco noticias reales con probabilidades vacías y motivo explícito.
+- Cobertura y evaluación separan no puntuables explicados de titulares aún sin explicar. La publicación comprueba completitud, ausencia de solapamiento con puntuaciones, huella del texto, motivo, política y proyección; admite una medición íntegramente no puntuable, pero no una ausencia de resultados sin explicación. Las bases antiguas sin la nueva tabla siguen siendo legibles.
+- El panel conserva su regla de `score_gap` cuando falte puntuación en una asignación; D10 mantiene la intersección entre métodos. Los cinco reales no tienen vínculo y no introducen observaciones en el panel empresarial. No se cambia la selección T177 ni se fabrica sentimiento a partir de precios.
+
+#### Pruebas efectivamente ejecutadas
+
+Regresión roja antes de corregir: la suite medición reproducía el mismo error. Verde posterior con lote 1/4, casos vinculados/sin vínculo, lotes íntegramente no puntuables, exportación, cobertura y guardas. Se rechaza una huella de texto manipulada y se comprueba que un lote íntegramente no puntuable no llama al modelo. Se corrigió una mezcla de fixtures que conservaba una medición LM anterior a nuevas noticias sintéticas; no fue un defecto de producción.
+
+Trece suites internas superadas en esta intervención: medición, publicación y ciencia por CLI, más las diez de `suites.json`. Tres grupos complementarios de aceptación y callbacks superados; AST y Ruff `E9,F63,F7,F82` correctos. No se regeneró la matriz V01–V58 completa ni se cerraron sus parciales históricos.
+
+Prueba real aislada en GPU con los 3.977 titulares T178 y los cinco originales causantes: 3.982 entradas, 3.977 puntuadas y cinco no puntuables, sin abortar; CSV de 3.982 filas y procedencia de los cinco conservada. LM y evaluación completados con cero errores de proyección; ambos paneles completos y 3.719 claves comunes, iguales a T178. Las 3.977 etiquetas normales y sus probabilidades coinciden con T179, diferencia máxima observada 0.0. No es una validación semántica frente a etiquetas humanas ni un resultado definitivo del estudio.
+
+El primer guion de extracción de la muestra real falló por una referencia fuera del alcance de un SEMI JOIN. Se corrigió el guion y se ejecutó una copia nueva `muestra-real-v2`; se preserva el log y la copia del intento técnico fallido.
+
+#### Reinicio y estado
+
+T180 no guardó una medición final y su staging fue retirado al fallar; no se reanuda desde el 28,2 %. Se inicia de cero un intento nuevo T181, manteniendo cierre T177, CUDA, configuraciones D10/Ridge y guardas de RAM T180. Arranque observado 2026-11-27T11:47:28.994791+01:00, PID Python inicial 11636, launcher uv 24476. Estado al guardar: `running`, etapa `preflight`; el JSON vivo prevalece sobre esta instantánea. Los originales, cierres, base operativa e intento fallido T180 no se reescriben.
+
+Estado/progreso: `pruebas/T181/ejecucion.json`; memoria: `memoria.jsonl`; logs: `ejecucion.log` y `ejecucion_error.log`; productos: `pruebas/T181/estudio/`. Se capturan SHA256 y copia de los dos archivos de código. La nueva ejecución sigue pendiente de terminar y revisar; no se afirma estudio completado. Sin commit ni push.
+
+Evidencia de la corrección: `titulares_identificados.json`, `identificacion.log`, `regresion_roja.log`, `regresion_verde.log`, `regresion_real.json`, `regresion_real.log`, `paridad_normales.json`, `suites.json`, logs de publicación/ciencia/interfaz y `ruff.log` en `pruebas/T181/`.
+
+<a id="informe-T182"></a>
+### 16.22 Seguimiento robusto en Windows (T182)
+
+### Seguimiento robusto en Windows T182
+
+27 de noviembre de 2026. Durante el seguimiento cada quince minutos solicitado por el usuario, T181 se detuvo a las 12:12 Europe/Madrid con 583.298 titulares por WinError 5 al reemplazar ejecucion.json desde el callback. Los resultados de inferencia no llegaron a la medición final. No se trató de un fallo científico ni de RAM; T181 se conserva sin sobrescribir.
+
+El módulo local de recursos T182 mantiene el estado en memoria y limita las instantáneas de progreso a una por segundo. Las etapas y estados finales solicitan escritura inmediata. Se reintentan errores de escritura/reemplazo cuatro veces con espera acotada; si persisten, se registra el error de telemetría y un aviso, pero no se propaga al cálculo. La lectura de RAM y la cancelación por RAM baja se realizan antes de escribir su log; un fallo de ese log tampoco interrumpe el monitor.
+
+Regresión roja con PermissionError simulado. Verde tras la corrección, incluyendo un handle nativo Windows que impide el reemplazo, recuperación al liberar el archivo y 300 actualizaciones con 4.620 lecturas concurrentes: cero JSON corruptos y 245 errores de telemetría tolerados en el estrés. Son pruebas de robustez de seguimiento, no nuevas validaciones científicas. El código backend/frontend y las dependencias siguen siendo exactamente T181; sus pruebas científicas no se repitieron.
+
+Se reinicia de cero el recorrido autorizado en pruebas/T182/, conservando CUDA, T177 y el presupuesto de RAM. Se capturan las huellas del backend, lanzador y módulo de recursos y una copia de los cuatro archivos. Estado vivo: pruebas/T182/ejecucion.json; memoria: memoria.jsonl; logs y productos bajo T182. El seguimiento de quince minutos se mantiene en el chat activo, con aviso adelantado de fallos o finalización; no se creó una automatización para vigilar este trabajo concreto.
+
+Evidencia: pruebas/T182/roja.log, verde.log, probar_seguimiento.py, recursos.py y los registros del nuevo intento.
+
+#### Resultado del intento T182 · 28 de noviembre de 2026
+
+El proceso terminó con `status=failed` a las 2026-11-28T04:42:12.858727+00:00 UTC (05:42:12 Europe/Madrid), durante `finbert`, tras completar la inferencia de 13.042.040/13.042.040 noticias. Falló el `commit` de la transacción que inserta `sentiment_titles`: DuckDB no pudo fijar un bloque de 256 KiB porque alcanzó el límite interno configurado de 1,8 GiB (`1.8 GiB/1.8 GiB used`). El error no indica falta de memoria física: el registro reportó 9.200.435.200 bytes disponibles (~8,57 GiB) y un pico residente del proceso de 11.785.355.264 bytes. El traceback termina en `software/backend.py:2434`, dentro de `_puntuar_copia_finbert`.
+
+La inferencia completa no equivale a resultados guardados. La etapa no cerró, no apareció manifiesto FinBERT ni `resultado.json`, y no comenzaron LM, paneles o análisis. La base `pruebas/T182/estudio/base-precios/precios.duckdb` se conserva (19.754.397.696 bytes al comprobarla); no se certifican puntuaciones guardadas ni resultados reutilizables de esta transacción. El intento, los logs y el estado `failed` se conservan sin borrar ni reintentar.
+
+El estado también registra dos errores de telemetría al reemplazar `ejecucion.json` (WinError 5), pero el estado final sí quedó escrito con el error de DuckDB y el traceback; el error que detuvo el estudio fue el límite interno de memoria de DuckDB. No se modificó código ni se lanzó otra ejecución. El proceso Python del estudio ya no figura activo.
+
+El usuario autorizó apagar el equipo cinco minutos después de finalizar, también en caso de fallo, una vez registrado el resultado. Este registro del fallo se completó antes de iniciar el plazo de cinco minutos. El análisis definitivo y la revisión independiente siguen pendientes.

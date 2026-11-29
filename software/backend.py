@@ -1,6 +1,12 @@
 # /// script
 # requires-python = "==3.14.7"
-# dependencies = ["duckdb==2.0.0", "pytz==2026.6", "torch==2.11.0", "transformers==4.57.6", "exchange-calendars==4.11.3", "numpy==2.5.5", "pypdf==7.1.0", "cryptography==50.0.2"]
+# dependencies = ["duckdb==2.0.0", "pytz==2026.6", "torch==2.11.0+cu128; sys_platform == 'win32'", "torch==2.11.0; sys_platform != 'win32'", "transformers==4.57.6", "exchange-calendars==4.11.3", "numpy==2.5.5", "pypdf==7.1.0", "cryptography==50.0.2"]
+# [tool.uv.sources]
+# torch = { index = "pytorch-cu128", marker = "sys_platform == 'win32'" }
+# [[tool.uv.index]]
+# name = "pytorch-cu128"
+# url = "https://download.pytorch.org/whl/cu128"
+# explicit = true
 # ///
 """Contratos y ejecución del TFM."""
 
@@ -1906,13 +1912,43 @@ def indicio_idioma_titular(title: str) -> str:
     return "indeterminado"
 
 
+def _hay_no_puntuables(connection) -> bool:
+    return bool(connection.execute("SELECT 1 FROM information_schema.tables WHERE table_catalog=current_database() AND table_schema='main' AND table_name='sentiment_unscored_titles'").fetchone())
+
+
+def _no_puntuables(connection, measurement_id: str) -> int:
+    return (connection.execute("SELECT count(*) FROM sentiment_unscored_titles WHERE measurement_id=?", [measurement_id]).fetchone()[0]
+            if _hay_no_puntuables(connection) else 0)
+
+
+def _errores_no_puntuables(connection, measurement_id: str) -> int:
+    if not _hay_no_puntuables(connection):
+        return 0
+    invalid = connection.execute("""SELECT count(*) FROM sentiment_unscored_titles u
+        LEFT JOIN news n USING(news_id) LEFT JOIN measurements m USING(measurement_id)
+        WHERE u.measurement_id=? AND (n.news_id IS NULL OR m.system IS DISTINCT FROM 'finbert'
+        OR (m.rules_json->>'unscored_title_policy') IS DISTINCT FROM 'zero_content_tokens_v1'
+        OR u.reason IS DISTINCT FROM 'title_zero_content_tokens' OR u.token_count IS DISTINCT FROM 0
+        OR u.input_sha256 IS DISTINCT FROM sha256(coalesce(n.title_clean,n.title_original))
+        OR EXISTS (SELECT 1 FROM sentiment_titles t WHERE t.news_id=u.news_id AND t.measurement_id=u.measurement_id))""", [measurement_id]).fetchone()[0]
+    invalid += connection.execute("""SELECT count(*) FROM sentiment_unscored_titles u
+        JOIN assignments a USING(news_id) LEFT JOIN sentiment s ON s.news_id=a.news_id
+        AND s.company_id=a.company_id AND s.measurement_id=u.measurement_id
+        WHERE u.measurement_id=? AND a.validity_status='accepted' AND
+        (s.status IS DISTINCT FROM 'not_scored' OR s.reason IS DISTINCT FROM u.reason
+         OR s.token_count IS DISTINCT FROM 0 OR s.label IS NOT NULL OR s.p_positive IS NOT NULL
+         OR s.p_negative IS NOT NULL OR s.p_neutral IS NOT NULL)""", [measurement_id]).fetchone()[0]
+    return invalid
+
+
 def calidad_medicion_finbert(connection, measurement_id: str, coverage: dict) -> dict:
     rows = connection.execute(
         "SELECT language_signal, count(*), count(*) FILTER (WHERE truncated) "
         "FROM sentiment_titles WHERE measurement_id=? GROUP BY 1 ORDER BY 1",
         [measurement_id]).fetchall()
-    if sum(row[1] for row in rows) != coverage["news_eligible"]:
-        raise ValueError("La puntuación por titular no cubre todos los titulares aptos.")
+    unscored = _no_puntuables(connection, measurement_id)
+    if sum(row[1] for row in rows) + unscored != coverage["news_eligible"] or _errores_no_puntuables(connection, measurement_id):
+        raise ValueError("Los titulares puntuados y no puntuables no explican los titulares aptos.")
     links = connection.execute("""
         SELECT a.assignment_source, count(*),
                count(*) FILTER (WHERE a.ticker_observed IS NOT NULL AND a.ticker_inferred IS NOT NULL
@@ -1920,7 +1956,7 @@ def calidad_medicion_finbert(connection, measurement_id: str, coverage: dict) ->
         FROM assignments a JOIN sentiment_titles t USING (news_id)
         WHERE t.measurement_id=? AND a.validity_status='accepted' GROUP BY 1 ORDER BY 1
     """, [measurement_id]).fetchall()
-    return {"language_signals": {signal: count for signal, count, _ in rows},
+    return {"language_signals": {signal: count for signal, count, _ in rows}, "unscored_titles": unscored,
             "truncated_titles": sum(row[2] for row in rows),
             "links_by_method": {method: {"links": count, "ticker_disagreements": disagreements}
                                 for method, count, disagreements in links}}
@@ -1991,18 +2027,39 @@ def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/fi
     output = ctx.output_dir / "sentimiento.duckdb"
     if output.exists():
         raise FileExistsError(output)
-    with TemporaryDirectory(dir=ctx.output_dir) as temporary:
-        staged = Path(temporary) / output.name
-        stamp = fingerprint(db_path)
-        _copiar_duckdb_estable(db_path, staged)
-        source_hash = hash_file(staged, ctx)
+    staged = ctx.output_dir / "sentimiento_parcial.duckdb"
+    resume_path = ctx.output_dir / "sentimiento_parcial.json"
+    stamp = fingerprint(db_path)
+    identity = {"source_path": str(db_path), "source_fingerprint": list(stamp),
+                "code_sha256": _hash_archivo(Path(__file__)), "model_name": model_name,
+                "model_revision": model_revision, "scope": scope, "batch_size": batch_size}
+    if staged.exists():
+        if forzar:
+            raise ValueError("No se puede forzar una copia parcial; utiliza otra carpeta de salida.")
+        if not resume_path.is_file():
+            raise ValueError("La copia parcial carece de identidad; se conserva para revisión.")
+        saved = json.loads(resume_path.read_bytes())
+        if any(saved.get(key) != value for key, value in identity.items()):
+            raise ValueError("La copia parcial no corresponde a la fuente, código y modelo actuales.")
+        source_hash = saved["source_sha256"]
+    else:
+        if resume_path.exists():
+            resume_path.unlink()
+        copying = ctx.output_dir / "sentimiento_copiando.duckdb"
+        if copying.exists():
+            copying.unlink()
+        _copiar_duckdb_estable(db_path, copying)
+        source_hash = hash_file(copying, ctx)
         check_unchanged(db_path, stamp)
-        result = _puntuar_copia_finbert(staged, model_name=model_name, scope=scope,
-                                      batch_size=batch_size, forzar=forzar, ctx=ctx, model_revision=model_revision)
-        check_cancelled(ctx)
-        check_unchanged(db_path, stamp)
-        import duckdb
-        with closing(duckdb.connect(str(staged), read_only=True)) as connection:
+        write_json(resume_path, {**identity, "source_sha256": source_hash})
+        copying.rename(staged)
+    result = _puntuar_copia_finbert(staged, model_name=model_name, scope=scope,
+                                      batch_size=batch_size, forzar=forzar, ctx=ctx,
+                                      model_revision=model_revision, source_hash=source_hash)
+    check_cancelled(ctx)
+    check_unchanged(db_path, stamp)
+    import duckdb
+    with closing(duckdb.connect(str(staged), read_only=True)) as connection:
             coverage = cobertura_finbert(connection)
             invalid = connection.execute(
                 "SELECT count(*) FROM sentiment_titles WHERE measurement_id=? AND "
@@ -2015,7 +2072,8 @@ def aplicar_sentimiento_finbert(db_path: Path, *, model_name: str = "ProsusAI/fi
             if invalid:
                 raise ValueError("La medición contiene probabilidades o etiquetas inválidas.")
             quality = calidad_medicion_finbert(connection, result["measurement_id"], coverage)
-        staged.rename(output)
+    staged.rename(output)
+    resume_path.unlink()
     write_json(ctx.output_dir / "sentimiento_manifest.json", {
         "run_id": ctx.run_id, "status": "complete", "measurement_id": result["measurement_id"],
         "source": {"path": str(db_path), "sha256": source_hash},
@@ -2120,6 +2178,12 @@ def exportar_sentimiento(db_path: Path, destino: Path, *, measurement_id: str | 
                         "FROM sentiment s JOIN news n USING(news_id) JOIN assignments a ON a.news_id=s.news_id AND a.company_id=s.company_id "
                         "WHERE s.measurement_id=? AND NOT EXISTS (SELECT 1 FROM sentiment_titles t WHERE t.news_id=s.news_id AND t.measurement_id=s.measurement_id)")
                 params.append(result["measurement_id"])
+                if _hay_no_puntuables(connection):
+                    sql += (" UNION ALL SELECT n.news_id,NULL,NULL,NULL,n.title_original,coalesce(n.title_clean,n.title_original),n.published_date,"
+                            "u.measurement_id,NULL,NULL,NULL,NULL,u.token_count,false,'not_scored',u.reason "
+                            "FROM sentiment_unscored_titles u JOIN news n USING(news_id) WHERE u.measurement_id=? "
+                            "AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.news_id=u.news_id AND a.validity_status='accepted')")
+                    params.append(result["measurement_id"])
             cursor = connection.execute(sql + " ORDER BY 1,2", params)
             with staged.open("w", encoding="utf-8-sig", newline="") as stream:
                 writer = csv.writer(stream)
@@ -2158,6 +2222,9 @@ def consultar_sentimiento(db_path: Path, measurement_id: str | None = None) -> d
         scope = rules.get("scope", "title")
         news = connection.execute(f"SELECT count(DISTINCT news_id) FROM {score_table} WHERE measurement_id=?",
                                   [measurement_id]).fetchone()[0]
+        unscored = _no_puntuables(connection, measurement_id) if by_title else 0
+        scored_titles = news
+        news += unscored
         assignments = sum(distribution.values())
         export_rows = assignments
         if by_title:
@@ -2165,6 +2232,10 @@ def consultar_sentimiento(db_path: Path, measurement_id: str | None = None) -> d
                 SELECT count(*) FROM sentiment_titles t WHERE measurement_id=? AND NOT EXISTS
                 (SELECT 1 FROM sentiment s WHERE s.news_id=t.news_id AND s.measurement_id=t.measurement_id)
             """, [measurement_id]).fetchone()[0]
+            if unscored:
+                export_rows += connection.execute("""SELECT count(*) FROM sentiment_unscored_titles u
+                    WHERE measurement_id=? AND NOT EXISTS (SELECT 1 FROM assignments a
+                    WHERE a.news_id=u.news_id AND a.validity_status='accepted')""", [measurement_id]).fetchone()[0]
             distribution = dict(connection.execute(
                 "SELECT label,count(*) FROM sentiment_titles WHERE measurement_id=? GROUP BY 1 ORDER BY 1",
                 [measurement_id]).fetchall())
@@ -2173,6 +2244,7 @@ def consultar_sentimiento(db_path: Path, measurement_id: str | None = None) -> d
             f"FROM {score_table} s JOIN news n USING(news_id) WHERE s.measurement_id=? "
             "ORDER BY s.news_id LIMIT 12", [measurement_id]).fetchall()
     return {"measurement_id": measurement_id, "database_path": str(db_path),
+            "scored_titles": scored_titles, "unscored_titles": unscored,
             "system": selected[1], "model": rules.get("model_name", selected[2]), "scope": scope, "by_title": by_title,
             "news": news, "assignments": assignments, "export_rows": export_rows,
             "device": "ejecución guardada", "distribution": distribution, "examples": examples}
@@ -2181,7 +2253,7 @@ def consultar_sentimiento(db_path: Path, measurement_id: str | None = None) -> d
 def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert",  # domain-complex
                                 scope: str = "title", batch_size: int = 32,
                                 forzar: bool = False, ctx: ExecutionContext | None = None,
-                                model_revision: str | None = None) -> dict:
+                                model_revision: str | None = None, source_hash: str) -> dict:
     """Aplica FinBERT sobre el titular de las noticias publicadas en DuckDB.
 
     Calcula un sentimiento por (news_id, company_id) a partir de las asignaciones
@@ -2233,6 +2305,7 @@ def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert
     measurement_id = sha256(json_bytes([model_name, resolved_revision, scope, code_sha, "finbert_v3"]))
     ctx.emit(f"measurement_id = {measurement_id[:12]}…")
 
+    checkpoint = None
     con = duckdb.connect(str(db_path))
     try:
         con.execute("""CREATE TABLE IF NOT EXISTS sentiment_titles (
@@ -2240,6 +2313,10 @@ def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert
             label VARCHAR NOT NULL, p_positive DOUBLE NOT NULL, p_negative DOUBLE NOT NULL,
             p_neutral DOUBLE NOT NULL, token_count BIGINT NOT NULL, truncated BOOLEAN NOT NULL,
             language_signal VARCHAR NOT NULL, PRIMARY KEY (news_id, measurement_id))""")
+        con.execute("""CREATE TABLE IF NOT EXISTS sentiment_unscored_titles (
+            news_id VARCHAR NOT NULL, measurement_id VARCHAR NOT NULL, reason VARCHAR NOT NULL,
+            token_count BIGINT NOT NULL, input_sha256 VARCHAR NOT NULL,
+            PRIMARY KEY (news_id,measurement_id))""")
         # Idempotencia: si ya existe, no recalcular salvo --forzar.
         exists = con.execute(
             "SELECT count(*) FROM measurements WHERE measurement_id = ?", [measurement_id]).fetchone()[0]
@@ -2253,125 +2330,226 @@ def _puntuar_copia_finbert(db_path: Path, *, model_name: str = "ProsusAI/finbert
         if exists and forzar:
             con.execute("DELETE FROM sentiment WHERE measurement_id = ?", [measurement_id])
             con.execute("DELETE FROM sentiment_titles WHERE measurement_id = ?", [measurement_id])
+            con.execute("DELETE FROM sentiment_unscored_titles WHERE measurement_id = ?", [measurement_id])
             con.execute("DELETE FROM measurements WHERE measurement_id = ?", [measurement_id])
 
-        sql = ("SELECT n.news_id, COALESCE(n.title_clean, n.title_original) AS texto, "
-               "a.company_id FROM news n LEFT JOIN assignments a ON n.news_id = a.news_id "
-               "AND a.validity_status = 'accepted' "
-               "WHERE trim(coalesce(n.title_clean, n.title_original, '')) <> ''")
-        rows = con.execute(sql).fetchall()
-        if not rows:
+        total = con.execute("SELECT count(*) FROM news WHERE trim(coalesce(title_clean,title_original,'')) <> ''").fetchone()[0]
+        if not total:
             raise ValueError("No hay titulares válidos en la base.")
-
-        # Agrupar por news_id para no repetir inferencia.
-        por_noticia = {}
-        for news_id, texto, company_id in rows:
-            por_noticia.setdefault(news_id, {"texto": texto, "companies": []})
-            if company_id is not None:
-                por_noticia[news_id]["companies"].append(company_id)
-
-        total = len(por_noticia)
-        ctx.emit(f"Aplicando FinBERT sobre {total:,} titulares…")
-
         # FinBERT (ProsusAI) usa id2label con NEGATIVE/NEUTRAL/POSITIVE.
         id2label = getattr(model.config, "id2label", None) or {}
         # Normalizar a minúsculas.
         id2label = {int(k): str(v).lower() for k, v in id2label.items()}
 
-        resultados = {}  # news_id -> (label, p_pos, p_neg, p_neu, token_count, truncated)
-        hechas = 0
-        # Cache por texto realmente puntuado dentro de la revisión del modelo.
-        text_news = {}
-        for nid, info in por_noticia.items():
-            text_news.setdefault(info["texto"].strip(), []).append(nid)
-        items = list(text_news)
-        i, effective_batch, maximum_batch = 0, min(4, batch_size), batch_size
+        # Durable cache outside the disposable DuckDB copy. Each model batch is atomic.
+        import sqlite3
+        checkpoint = sqlite3.connect(str(ctx.output_dir / ("finbert-" + measurement_id + ".sqlite")))
+        checkpoint.execute("PRAGMA synchronous=FULL")
+        checkpoint.execute("CREATE TABLE IF NOT EXISTS scores (text TEXT PRIMARY KEY, result TEXT NOT NULL)")
+        checkpoint.execute("CREATE TABLE IF NOT EXISTS seen (text TEXT PRIMARY KEY)")
+        if forzar:
+            checkpoint.execute("DELETE FROM scores")
+            checkpoint.execute("DELETE FROM seen")
+            checkpoint.commit()
+        con.execute("""CREATE TABLE IF NOT EXISTS finbert_progress (
+            singleton INTEGER PRIMARY KEY, measurement_id VARCHAR NOT NULL,
+            source_sha256 VARCHAR NOT NULL, code_sha256 VARCHAR NOT NULL,
+            last_rowid BIGINT NOT NULL, completed_news BIGINT NOT NULL,
+            assignment_rows BIGINT NOT NULL, unscored_titles BIGINT NOT NULL)""")
+        progress = con.execute("SELECT measurement_id,source_sha256,code_sha256,last_rowid,"
+                               "completed_news,assignment_rows,unscored_titles "
+                               "FROM finbert_progress WHERE singleton=1").fetchone()
+        if progress:
+            if progress[:3] != (measurement_id, source_hash, code_sha):
+                raise ValueError("El punto de recuperación FinBERT no coincide con esta fuente o medición.")
+            last_rowid, hechas, insertados, unscored_total = progress[3:]
+            ctx.emit(f"Reanudando DuckDB desde {hechas:,} noticias confirmadas.")
+        else:
+            last_rowid, hechas, insertados, unscored_total = -1, 0, 0, 0
+            con.execute("INSERT INTO finbert_progress VALUES (1,?,?,?,?,?,?,?)",
+                        [measurement_id, source_hash, code_sha, -1, 0, 0, 0])
+            con.commit()
         adaptations = []
-        while i < len(items):
+        # A separate cursor preserves the bounded source stream while COPY writes on con.
+        reader = con.cursor()
+        reader.execute("SELECT rowid,news_id,coalesce(title_clean,title_original) FROM news "
+                       "WHERE rowid > ? AND trim(coalesce(title_clean,title_original,'')) <> '' "
+                       "ORDER BY rowid", [last_rowid])
+        while block := reader.fetchmany(10000):
             check_cancelled(ctx)
-            textos = items[i:i + effective_batch]
-            # Tokenizar para contar y detectar truncamiento.
-            enc = tokenizer(textos, truncation=True, max_length=512, padding=True,
-                            return_tensors="pt", return_length=True)
-            # Detectar truncamiento: si algún texto tiene más de 512 tokens.
-            enc_full = tokenizer(textos, truncation=False, padding=False)
-            full_lens = [len(ids) for ids in enc_full["input_ids"]]
-            if any(length <= tokenizer.num_special_tokens_to_add() for length in full_lens):
-                raise ValueError("Un titular no produce tokens de contenido; no se asigna neutral por defecto.")
-            truncated_flags = [fl > 512 for fl in full_lens]
+            por_noticia = {nid: {"texto": text, "companies": []} for _, nid, text in block}
+            # Resolve assignments in SQL against this bounded block, without a corpus-wide join in Python.
+            ids = list(por_noticia)
+            for nid, company in con.execute("SELECT news_id,company_id FROM assignments WHERE validity_status='accepted' AND news_id IN (SELECT unnest(?))", [ids]).fetchall():
+                por_noticia[nid]["companies"].append(company)
+            resultados = {}
+            no_puntuables = {}
+            # Cache por texto realmente puntuado dentro de la revisión del modelo.
+            text_news = {}
+            for nid, info in por_noticia.items():
+                text_news.setdefault(info["texto"].strip(), []).append(nid)
+            items = []
+            for text, news_ids in text_news.items():
+                saved = checkpoint.execute("SELECT result FROM scores WHERE text=?", [text]).fetchone()
+                if saved is None:
+                    items.append(text)
+                    continue
+                value = json.loads(saved[0])
+                for nid in news_ids:
+                    if value is None:
+                        no_puntuables[nid] = sha256(por_noticia[nid]["texto"].encode("utf-8"))
+                    else:
+                        resultados[nid] = tuple(value)
+                hechas += len(news_ids)
+            ctx.emit(f"Recuperación/inferencia · {hechas:,}/{total:,} noticias")
+            i, effective_batch, maximum_batch = 0, min(4, batch_size), batch_size
+            while i < len(items):
+                check_cancelled(ctx)
+                batch_texts = items[i:i + effective_batch]
+                enc_full = tokenizer(batch_texts, truncation=False, padding=False)
+                all_lens = [len(ids) for ids in enc_full["input_ids"]]
+                special_count = tokenizer.num_special_tokens_to_add()
+                invalid_texts = [text for text, length in zip(batch_texts, all_lens, strict=True) if length <= special_count]
+                textos = [text for text, length in zip(batch_texts, all_lens, strict=True) if length > special_count]
+                full_lens = [length for length in all_lens if length > special_count]
+                if not textos:
+                    for text in invalid_texts:
+                        for news_id in text_news[text]:
+                            no_puntuables[news_id] = sha256(por_noticia[news_id]["texto"].encode("utf-8"))
+                        hechas += len(text_news[text])
+                    checkpoint.executemany("INSERT OR REPLACE INTO scores VALUES (?,?)",
+                                           [(text, "null") for text in invalid_texts])
+                    checkpoint.commit()
+                    i += len(batch_texts)
+                    _informar(ctx, hechas, total, f"Sentimiento · {hechas:,}/{total:,} noticias")
+                    continue
+                # Tokenizar para contar y detectar truncamiento.
+                enc = tokenizer(textos, truncation=True, max_length=512, padding=True,
+                                return_tensors="pt", return_length=True)
+                # Detectar truncamiento: si algún texto tiene más de 512 tokens.
+                truncated_flags = [fl > 512 for fl in full_lens]
 
-            try:
-                with torch.no_grad():
-                    outputs = model(**{key: value.to(model.device) for key, value in enc.items()
-                                       if key in tokenizer.model_input_names})
-                    probs = torch.softmax(outputs.logits, dim=-1).cpu()
-                    del outputs
-            except torch.OutOfMemoryError:
-                if device < 0:
+                try:
+                    with torch.no_grad():
+                        outputs = model(**{key: value.to(model.device) for key, value in enc.items()
+                                           if key in tokenizer.model_input_names})
+                        probs = torch.softmax(outputs.logits, dim=-1).cpu()
+                        del outputs
+                except torch.OutOfMemoryError:
+                    if device < 0:
+                        raise
+                    torch.cuda.empty_cache()
+                    if effective_batch > 1:
+                        effective_batch = max(1, effective_batch // 2)
+                        maximum_batch = effective_batch
+                        adaptations.append({"action": "reduce_batch", "batch_size": effective_batch})
+                    else:
+                        model.to("cpu")
+                        device = -1
+                        adaptations.append({"action": "cpu_fallback", "batch_size": 1})
+                    ctx.emit("Memoria insuficiente: " + str(adaptations[-1]))
+                    continue
+
+                for j, text in enumerate(textos):
+                    p = probs[j]
+                    # Mapear índices a labels según id2label.
+                    scores = _probabilidades_finbert(p, id2label)
+                    p_pos = scores.get("positive", 0.0)
+                    p_neg = scores.get("negative", 0.0)
+                    p_neu = scores.get("neutral", 0.0)
+                    label = max(scores, key=scores.get)
+                    tc = min(full_lens[j], 512)
+                    for news_id in text_news[text]:
+                        resultados[news_id] = (label, p_pos, p_neg, p_neu, tc, truncated_flags[j])
+                    hechas += len(text_news[text])
+                for text in invalid_texts:
+                    for news_id in text_news[text]:
+                        no_puntuables[news_id] = sha256(por_noticia[news_id]["texto"].encode("utf-8"))
+                    hechas += len(text_news[text])
+                checkpoint.executemany("INSERT OR REPLACE INTO scores VALUES (?,?)",
+                    [(text, json.dumps(resultados[text_news[text][0]])) for text in textos]
+                    + [(text, "null") for text in invalid_texts])
+                checkpoint.commit()
+                i += len(batch_texts)
+                effective_batch = min(maximum_batch, effective_batch * 2)
+                _informar(ctx, hechas, total, f"Sentimiento · {hechas:,}/{total:,} noticias")
+
+            checkpoint.executemany("INSERT OR IGNORE INTO seen VALUES (?)", [(text,) for text in text_news])
+            checkpoint.commit()
+            unscored_total += len(no_puntuables)
+            # Bulk CSV import in bounded transactions; temporary scores survive a failed copy.
+            title_rows, unscored_rows, assignment_rows = [], [], []
+            def flush_scores():
+                nonlocal insertados
+                transfers = []
+                try:
+                    for table, values in (("sentiment_titles", title_rows),
+                                          ("sentiment_unscored_titles", unscored_rows),
+                                          ("sentiment", assignment_rows)):
+                        if not values:
+                            continue
+                        transfer = db_path.parent / (table + ".csv")
+                        with transfer.open("w", encoding="utf-8", newline="") as stream:
+                            csv.writer(stream).writerows(values)
+                        transfers.append((table, transfer))
+                    con.execute("BEGIN TRANSACTION")
+                    for table, transfer in transfers:
+                        escaped = str(transfer).replace("'", "''")
+                        con.execute(f"COPY {table} FROM '{escaped}' (FORMAT CSV, HEADER FALSE, NULL '')")
+                    con.execute("UPDATE finbert_progress SET last_rowid=?,completed_news=?,"
+                                "assignment_rows=?,unscored_titles=? WHERE singleton=1",
+                                [block[-1][0], hechas, insertados + len(assignment_rows), unscored_total])
+                    con.execute("COMMIT")
+                except BaseException:
+                    con.execute("ROLLBACK")
                     raise
-                torch.cuda.empty_cache()
-                if effective_batch > 1:
-                    effective_batch = max(1, effective_batch // 2)
-                    maximum_batch = effective_batch
-                    adaptations.append({"action": "reduce_batch", "batch_size": effective_batch})
+                finally:
+                    for _, transfer in transfers:
+                        transfer.unlink(missing_ok=True)
+                insertados += len(assignment_rows)
+                title_rows.clear()
+                unscored_rows.clear()
+                assignment_rows.clear()
+            for number, (news_id, info) in enumerate(por_noticia.items(), 1):
+                check_cancelled(ctx)
+                if news_id in no_puntuables:
+                    unscored_rows.append([news_id, measurement_id, "title_zero_content_tokens", 0,
+                                          no_puntuables[news_id]])
+                    for company_id in info["companies"]:
+                        assignment_rows.append([news_id, company_id, measurement_id, None, None, None,
+                            None, None, None, 0, "not_scored", False, "title_zero_content_tokens"])
                 else:
-                    model.to("cpu")
-                    device = -1
-                    adaptations.append({"action": "cpu_fallback", "batch_size": 1})
-                ctx.emit("Memoria insuficiente: " + str(adaptations[-1]))
-                continue
+                    label, p_pos, p_neg, p_neu, tc, trunc = resultados[news_id]
+                    title_rows.append([news_id, measurement_id, label, p_pos, p_neg, p_neu, tc, trunc,
+                                       indicio_idioma_titular(info["texto"])])
+                    for company_id in info["companies"]:
+                        assignment_rows.append([news_id, company_id, measurement_id, label, p_pos, p_neg,
+                            p_neu, int(label == "positive"), int(label == "negative"), tc, "ok", trunc, None])
+            flush_scores()
 
-            for j, text in enumerate(textos):
-                p = probs[j]
-                # Mapear índices a labels según id2label.
-                scores = _probabilidades_finbert(p, id2label)
-                p_pos = scores.get("positive", 0.0)
-                p_neg = scores.get("negative", 0.0)
-                p_neu = scores.get("neutral", 0.0)
-                label = max(scores, key=scores.get)
-                tc = min(full_lens[j], 512)
-                for news_id in text_news[text]:
-                    resultados[news_id] = (label, p_pos, p_neg, p_neu, tc, truncated_flags[j])
-                hechas += len(text_news[text])
-            i += len(textos)
-            effective_batch = min(maximum_batch, effective_batch * 2)
-            _informar(ctx, hechas, total, f"Sentimiento · {hechas:,}/{total:,} noticias")
-
+            _informar(ctx, hechas, total, f"Guardado FinBERT · {hechas:,}/{total:,}")
+        reader.close()
+        unique_texts = checkpoint.execute("SELECT count(*) FROM seen").fetchone()[0]
         # Escribir measurement.
         con.execute("INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?)",
                     [measurement_id, "finbert", resolved_revision, resolved_revision,
                      json.dumps({"scope": scope, "batch_size": batch_size, "by_title": True,
                                  "model_name": model_name, "model_revision": resolved_revision,
                                  "max_length": 512, "truncation": True, "device": "cuda" if device >= 0 else "cpu",
-                                 "adaptations": adaptations, "unique_texts": len(text_news),
+                                 "adaptations": adaptations, "unique_texts": unique_texts,
+                                 "unscored_title_policy": "zero_content_tokens_v1",
                                  "cache_rule": "exact_stripped_scored_text_model_revision_v1"}), code_sha])
-
-        # Escribir sentiment por asignación.
-        insertados = 0
-        for news_id, info in por_noticia.items():
-            check_cancelled(ctx)
-            label, p_pos, p_neg, p_neu, tc, trunc = resultados[news_id]
-            con.execute("INSERT INTO sentiment_titles VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        [news_id, measurement_id, label, p_pos, p_neg, p_neu, tc, trunc,
-                         indicio_idioma_titular(info["texto"])])
-            for company_id in info["companies"]:
-                con.execute("""INSERT INTO sentiment
-                    (news_id, company_id, measurement_id, label, p_positive, p_negative, p_neutral,
-                     positive_count, negative_count, token_count, status, truncated, reason)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    [news_id, company_id, measurement_id, label, p_pos, p_neg, p_neu,
-                     1 if label == "positive" else 0,
-                     1 if label == "negative" else 0,
-                     tc, "ok", trunc, None])
-                insertados += 1
 
         con.commit()
         ctx.emit(f"Sentimiento aplicado: {insertados:,} filas en sentiment.")
         return {"measurement_id": measurement_id, "status": "applied", "news": total,
                 "assignments": insertados, "model": model_name, "scope": scope,
-                "model_revision": resolved_revision, "unique_texts": len(text_news),
+                "unscored_titles": unscored_total,
+                "model_revision": resolved_revision, "unique_texts": unique_texts,
                 "adaptations": adaptations, "device": "cuda" if device >= 0 else "cpu"}
     finally:
+        if checkpoint is not None:
+            checkpoint.close()
         try:
             con.close()
         except duckdb.Error as error:
@@ -3934,6 +4112,9 @@ def _errores_proyeccion(con, mid, system):
 
 def _validar_mediciones_publicables(con, tables):
     """Comprueba las puntuaciones y su proyección a las empresas aceptadas."""
+    if "sentiment_unscored_titles" in tables and con.execute("""SELECT 1 FROM sentiment_unscored_titles u
+            LEFT JOIN measurements m USING(measurement_id) WHERE m.measurement_id IS NULL LIMIT 1""").fetchone():
+        raise StageError("E_INVARIANT", "Titular no puntuable sin medición.", Status.BLOCKED)
     if con.execute(f"""SELECT 1 FROM sentiment s
             LEFT JOIN measurements m USING(measurement_id)
             LEFT JOIN news n USING(news_id)
@@ -3954,6 +4135,7 @@ def _validar_mediciones_publicables(con, tables):
         if by_title:
             has_scores = "sentiment_titles" in tables and con.execute(
                 "SELECT 1 FROM sentiment_titles WHERE measurement_id=? LIMIT 1", [mid]).fetchone()
+            has_scores = has_scores or _no_puntuables(con, mid)
         else:
             has_scores = con.execute("SELECT 1 FROM sentiment WHERE measurement_id=? AND status IN ('ok','scored') LIMIT 1",
                                      [mid]).fetchone()
@@ -3965,12 +4147,17 @@ def _validar_mediciones_publicables(con, tables):
         # al menos una letra [a-z] tras convertir el titular a minúsculas.
         eligible = ("regexp_matches(lower(coalesce(title_clean,title_original)), '[a-z]')"
                     if system == "loughran_mcdonald" else "trim(coalesce(title_clean,title_original,'')) <> ''")
+        explained = "SELECT news_id FROM sentiment_titles WHERE measurement_id=?"
+        params = [mid]
+        if _hay_no_puntuables(con):
+            explained += " UNION ALL SELECT news_id FROM sentiment_unscored_titles WHERE measurement_id=?"
+            params.append(mid)
         if con.execute(f"""WITH eligible AS (SELECT news_id FROM news WHERE {eligible}),
-                scored AS (SELECT news_id FROM sentiment_titles WHERE measurement_id=?)
+                scored AS ({explained})
                 SELECT 1 FROM eligible e FULL JOIN scored s USING(news_id)
-                WHERE e.news_id IS NULL OR s.news_id IS NULL LIMIT 1""", [mid]).fetchone():
+                WHERE e.news_id IS NULL OR s.news_id IS NULL LIMIT 1""", params).fetchone():
             raise StageError("E_INVARIANT", f"Los titulares puntuados de {mid} difieren de los aptos.", Status.BLOCKED)
-        if _errores_proyeccion(con, mid, system):
+        if _errores_proyeccion(con, mid, system) or _errores_no_puntuables(con, mid):
             raise StageError("E_INVARIANT", f"La proyección empresarial de {mid} no coincide con los titulares.", Status.BLOCKED)
 
 
@@ -3998,7 +4185,7 @@ def publicar_revision_cientifica(db_path, parent_revision_id, stage, ctx, *, wor
     import duckdb
     allowed = {
         "calendar": {"sessions", "prices", "news_sessions"},
-        "measurement": {"measurements", "sentiment", "sentiment_titles", "annotations", "adjudications", "annotation_batch_items"},
+        "measurement": {"measurements", "sentiment", "sentiment_titles", "sentiment_unscored_titles", "annotations", "adjudications", "annotation_batch_items"},
         "panel": {"sessions", "aggregates", "panel", "scientific_panels", "aggregate_membership", "coverage_evidence"},
     }
     if stage not in allowed or not isinstance(parent_revision_id, str) or not parent_revision_id:
@@ -5951,6 +6138,7 @@ def aplicar_sentimiento_diccionario(db_path: Path, dict_path: Path,
                 pos = sum(1 for t in tokens if t in words_pos)
                 neg = sum(1 for t in tokens if t in words_neg)
                 por_noticia[news_id] = (pos, neg, n, indicio_idioma_titular(title))
+            del rows
             connection.execute(
                 "INSERT INTO measurements VALUES (?,?,?,?,?,?)",
                 [measurement_id, "loughran_mcdonald", dictionary_sha, "lexical_regex_v1",
@@ -6421,11 +6609,17 @@ def evaluar_mediciones(db_path: Path, measurement_ids, ctx: ExecutionContext) ->
                 WHERE t.measurement_id=? AND trim(coalesce(n.title_clean,n.title_original,''))<>''""", [mid]).fetchone()[0]
             labels = dict(con.execute("SELECT label,count(*) FROM sentiment_titles WHERE measurement_id=? GROUP BY label", [mid]).fetchall())
             language = dict(con.execute("SELECT language_signal,count(*) FROM sentiment_titles WHERE measurement_id=? GROUP BY 1", [mid]).fetchall())
-            projection_errors = _errores_proyeccion(con, mid, measurement[0])
+            unscored_titles = _no_puntuables(con, mid)
+            projection_errors = _errores_proyeccion(con, mid, measurement[0]) + _errores_no_puntuables(con, mid)
+            unexplained = max(0, coverage["news_eligible"] - eligible_scored - unscored_titles)
+            if measurement[0] == "finbert" and rules.get("unscored_title_policy") == "zero_content_tokens_v1":
+                projection_errors += unexplained
             results.append({"measurement_id": mid, "system": measurement[0], "model_revision": measurement[1],
                             "tokenizer_revision": measurement[2], "rules": rules, "code_sha256": measurement[4],
                             "scale": "lexical_frequency" if measurement[0] == "loughran_mcdonald" else "class_probability",
                             "scored_titles": total, "unscored_eligible_titles": coverage["news_eligible"] - eligible_scored,
+                            "unscored_titles": unscored_titles,
+                            "unexplained_eligible_titles": unexplained,
                             "invalid_rows": invalid + orphan, "projection_errors": projection_errors,
                             "labels": labels, "language_signals": language, "truncated_titles": truncated})
         for i, left in enumerate(ids):
@@ -8563,6 +8757,90 @@ def verificar_sistema(suite: str) -> int:
             for arow, brow in zip(scores_one, scores_many):
                 assert arow[:2] == brow[:2]
                 assert all(math.isclose(a, b, abs_tol=1e-6) for a, b in zip(arow[2:], brow[2:]))
+            # T183: interrupt after inference, then recover with model execution forbidden.
+            resume_ctx = context("resume-checkpoint")
+            original_informar = _informar
+            def interrupt_save(ctx, done, total, text):
+                if text.startswith("Guardado FinBERT"):
+                    raise RuntimeError("fixture interruption during save")
+                return original_informar(ctx, done, total, text)
+            with patch.object(torch.cuda, "is_available", return_value=False):
+                with patch(__name__ + "._informar", side_effect=interrupt_save):
+                    try:
+                        aplicar_sentimiento_finbert(model_db, model_name=str(model_dir), ctx=resume_ctx)
+                    except RuntimeError as error:
+                        assert "fixture interruption" in str(error)
+                    else:
+                        raise AssertionError("No se interrumpió el guardado")
+                assert not (resume_ctx.output_dir / "sentimiento.duckdb").exists()
+                assert list(resume_ctx.output_dir.glob("finbert-*.sqlite"))
+                partial = resume_ctx.output_dir / "sentimiento_parcial.duckdb"
+                assert partial.is_file()
+                with closing(duckdb.connect(str(partial), read_only=True)) as con:
+                    saved_progress = con.execute("SELECT completed_news FROM finbert_progress WHERE singleton=1").fetchone()[0]
+                    assert saved_progress == one["news"]
+                with patch.object(BertForSequenceClassification, "forward",
+                                  side_effect=AssertionError("Se repitió inferencia guardada")):
+                    recovered = aplicar_sentimiento_finbert(model_db, model_name=str(model_dir), ctx=resume_ctx)
+            assert not partial.exists()
+            assert recovered["news"] == one["news"]
+            with closing(duckdb.connect(recovered["database_path"], read_only=True)) as con:
+                recovered_scores = con.execute("SELECT news_id,label,p_positive,p_negative,p_neutral FROM sentiment_titles WHERE measurement_id=? ORDER BY news_id", [one["measurement_id"]]).fetchall()
+            for arow, brow in zip(scores_one, recovered_scores, strict=True):
+                assert arow[:2] == brow[:2]
+                assert all(math.isclose(a, b, abs_tol=1e-6) for a, b in zip(arow[2:], brow[2:]))
+            # T181: DEL-only titles remain traceable without a fabricated label,
+            # including titles without assignments and entirely unscorable batches.
+            zero_db = root / "zero-content.duckdb"
+            shutil.copyfile(model_db, zero_db)
+            with closing(duckdb.connect(str(zero_db))) as con:
+                for table in ("sentiment", "sentiment_titles", "measurements"):
+                    con.execute("DELETE FROM " + table)
+                for nid, text in (("zero-linked", "\x7f" * 27), ("zero-unlinked", "\x7f" * 21)):
+                    con.execute("INSERT INTO news VALUES (?,?,NULL,'source',NULL,NULL,NULL,'unknown',1)", [nid, text])
+                con.execute("INSERT INTO assignments VALUES ('zero-linked','c',NULL,NULL,'catalog','accepted')")
+            for batch_size in (1, 4):
+                with patch.object(torch.cuda, "is_available", return_value=False):
+                    zero = aplicar_sentimiento_finbert(zero_db, model_name=str(model_dir), batch_size=batch_size,
+                                                       ctx=context(f"zero-{batch_size}"))
+                assert zero["news"] == one["news"] + 2 and zero["unscored_titles"] == 2
+                with closing(duckdb.connect(zero["database_path"], read_only=True)) as con:
+                    assert con.execute("SELECT count(*) FROM sentiment_titles WHERE news_id LIKE 'zero-%'").fetchone()[0] == 0
+                    assert con.execute("SELECT count(*) FROM sentiment_unscored_titles").fetchone()[0] == 2
+                    assert con.execute("SELECT status,reason,label,p_positive,p_negative,p_neutral,token_count FROM sentiment WHERE news_id='zero-linked'").fetchone() == (
+                        "not_scored", "title_zero_content_tokens", None, None, None, None, 0)
+                    _validar_mediciones_publicables(con, {r[0] for r in con.execute("SHOW TABLES").fetchall()})
+                exported_zero = root / f"zero-{batch_size}.csv"
+                assert exportar_sentimiento(Path(zero["database_path"]), exported_zero, measurement_id=zero["measurement_id"])["rows"] == one["export_rows"] + 2
+                with exported_zero.open(encoding="utf-8-sig", newline="") as stream:
+                    no_scores = [r for r in csv.DictReader(stream) if r["news_id"].startswith("zero-")]
+                assert len(no_scores) == 2 and all(r["status"] == "not_scored" and not r["p_neutral"] for r in no_scores)
+                quality_zero = evaluar_mediciones(Path(zero["database_path"]), [zero["measurement_id"]], context(f"zero-quality-{batch_size}"))
+                assert quality_zero["status"] == "complete" and quality_zero["measurements"][0]["unscored_titles"] == 2
+            with closing(duckdb.connect(zero["database_path"])) as con:
+                con.execute("UPDATE sentiment_unscored_titles SET input_sha256='altered' WHERE news_id='zero-linked'")
+            corrupted_zero = evaluar_mediciones(Path(zero["database_path"]), [zero["measurement_id"]], context("corrupt-zero"))
+            assert corrupted_zero["status"] == "blocked"
+            with closing(duckdb.connect(zero["database_path"], read_only=True)) as con:
+                try:
+                    _validar_mediciones_publicables(con, {r[0] for r in con.execute("SHOW TABLES").fetchall()})
+                except StageError:
+                    pass
+                else:
+                    raise AssertionError("Se publicó un no puntuable con texto alterado")
+            only_zero_db = root / "only-zero.duckdb"
+            with closing(duckdb.connect(str(only_zero_db))) as con:
+                con.execute(BASE_DDL)
+                con.execute("INSERT INTO companies VALUES ('c','Company','catalog','fixture')")
+                for nid, text in (("only-linked", "\x7f" * 27), ("only-unlinked", " \x7f\u00a0")):
+                    con.execute("INSERT INTO news VALUES (?,?,NULL,'source',NULL,NULL,NULL,'unknown',1)", [nid, text])
+                con.execute("INSERT INTO assignments VALUES ('only-linked','c',NULL,NULL,'catalog','accepted')")
+            with patch.object(torch.cuda, "is_available", return_value=False), patch.object(
+                    BertForSequenceClassification, "forward", side_effect=AssertionError("Modelo llamado sin contenido")):
+                only_zero = aplicar_sentimiento_finbert(only_zero_db, model_name=str(model_dir), ctx=context("only-zero"))
+            assert only_zero["news"] == only_zero["unscored_titles"] == 2 and only_zero["distribution"] == {}
+            with closing(duckdb.connect(only_zero["database_path"], read_only=True)) as con:
+                _validar_mediciones_publicables(con, {r[0] for r in con.execute("SHOW TABLES").fetchall()})
             compare = evaluar_mediciones(Path(one["database_path"]), None, context("compare"))
             assert compare["comparisons"][0]["common_titles"] == 4
             assert compare["comparisons"][0]["interpretation"] == "agreement_not_accuracy"
