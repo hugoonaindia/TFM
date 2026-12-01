@@ -1,0 +1,696 @@
+{
+  "population_sha256": "ce10d486e004fc2a8ee89c34450292ccc4f0a3c47758df0b556d6aef9167f7b6",
+  "all_reference_paths_exist": true,
+  "file_sha256_rechecked_below_500MB": [
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T154\\piloto\\yahoo_SPY_original.json",
+      "sha256": "94e1b08efe307840cc0b9901d16b64a3624cc19e9af77b0df3b095d6b7f30a1c"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\JPM-2010-oficial.pdf",
+      "sha256": "2aab39edb8b2dcc02b3a2b9f0fbef7c77bc7016db4852fde421d796dbc6d79d4"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\JPM-2019-oficial.pdf",
+      "sha256": "0b92afe80434d40701c7bc9cdb621daac5d57fad62cc901b1ad9ecac691323ab"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\JPM.json",
+      "sha256": "b689b45161c950b36e79b7c1b3d95e78b263b69bfc606c40f50dd787eb11734d"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\AAPL-2010-53944b6e.pdf",
+      "sha256": "1f1d4c98f2ad553b1032409845b6c321bd25874afdac6137f826f63b3f457a55"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\AAPL-2020-543f4729.pdf",
+      "sha256": "3124ceca51cd7692daad881a615b2ace112287a2cdffaa5a7c88cd1fdab85d81"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\AAPL.json",
+      "sha256": "cb7339b4b4e2f01ec98a15eb779181dbe8c908bf9b82ef1361c05040b9a66136"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\MS-2010-oficial.pdf",
+      "sha256": "140c1d0d2a1cdce1a2271bc78bd55d71e0ce2c38fd11c17f4620b8ee9910f226"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\MS-2019-oficial.pdf",
+      "sha256": "c809861efd1f126798a1c3334a777c28351615187c4d112e011622fd6500fc4b"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\MS.json",
+      "sha256": "dd4c53f1ba850852b9d3ab4fa446f02c3eeab7e42b6267152496a705de17f799"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\MCO-2011-bc8ddc49.pdf",
+      "sha256": "ba1e5f8b55d0f8e244a79f3147a9876e1984b465ca1bc7c16b9a3d21c3119053"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\MCO-2020-ad24e308.pdf",
+      "sha256": "9b209facba941936f43a9116332776feeb047d0d8c688c7638a831ff105745ba"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\MCO.json",
+      "sha256": "95c189e6dfb70414b41f5fea885280994fbb666695727f5b9d14df468220993d"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\GS-2011-8d56065d.pdf",
+      "sha256": "2f5833a46f60e063de710f0fb4007490f8ffe5aaed5592573807cc13f28cc8d4"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\GS-2020-86359f23.pdf",
+      "sha256": "433a83370a9172b6878416a61bd811e979619c06c2ee021c863ebc29e13ff914"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\GS.json",
+      "sha256": "63ff0aeb05b2235752e404acd9b72dee1d35112996605cd2da2a2b57c1838ccf"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BLK-2011-9df1c6e2.pdf",
+      "sha256": "95600a2571fde234c5bab480fa1fb7cf3ab13118a963d063a22c55e3cde0c931"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BLK-2020-56610538.pdf",
+      "sha256": "e28390f0f81d0dfdbed81cb420784d6127e899ff6018d06e44717d49f8e156f9"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\casos\\BLK\\originals\\BLK-2024.pdf",
+      "sha256": "c9b6cc09e8052ad9f03c6c6e783251bc3bf9b1b8c6a07ea7f794a5291c85ca1a"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T173\\originales\\BLK.json",
+      "sha256": "1ac5d8a4cc239af1dfdedaa5c9f047cb1c9c97c3f6bc7dfb55408f493a1eea0a"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\NOV-2010.pdf",
+      "sha256": "0091607fe07377966abed04b3b4adae98bb44598f0acc12971e3fd986d7e4056"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\NOV-2019.pdf",
+      "sha256": "bcd950e2e0e295343f79b7801e5c68b3a46417322045c47021c5f3d918a09927"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\NOV.json",
+      "sha256": "0e30cfc8a6a6a95b875cc9bac1b4a02ea5a2f3987faf5eef28ddb68614f0ba0c"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\C-2010-oficial.pdf",
+      "sha256": "1525ea9814a8dee79a5c4bb1c4a2cea79cd7f399d149a50096934b3282bea271"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\C-2019-oficial.pdf",
+      "sha256": "10e5f4dfb303b3d40509db23a584dd87eea042dafebcdbc5ebed4aacacdecdec"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\C.json",
+      "sha256": "d7edee9d9ab0efeca34e69c3f83b659ae8d0502568876b927e753419aa375ed3"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\BAC-2010-oficial.html",
+      "sha256": "7ed92ce7dbd49bcf8766ac749a31809beb154cabbb3105bd1538bfdc01ba9d87"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\BAC-2019-oficial.html",
+      "sha256": "f7d4f37adec0941942de374cf48625ea53ee27b0d3b9bb0890499a3c2a31ad97"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\BAC.json",
+      "sha256": "2fc9c67a7891a823c5f78117f200f2ded98ce64ef4fa5781d3071e9f130dc917"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\MSFT-2010-21e2f9b3.pdf",
+      "sha256": "a1ac7b746ed9b7edcb09c40f18b7b1450ad1168a1f481d67ecc8eec37f9cb5b9"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\MSFT-2020-257058ab.pdf",
+      "sha256": "9211bac19ebfd651a1420106b746b7477483c27e40b7dafe74a954e55fd8c389"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T154\\piloto\\yahoo_MSFT_original.json",
+      "sha256": "df2366f71405a1f6350399009b26d0d8491ca0e21441932345e94add085625f8"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BK-2010mirror-84c685cf.html",
+      "sha256": "edb90d232c3d35b37782b28e17d3ee39c7c2afb6f250d14309da63019f1a2c08"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BK-2019-7ec9339d.pdf",
+      "sha256": "e772dbb669ba2deafe6f8a16f294a65a7330295b617de21dd192849dee263b60"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T173\\originales\\BNY.json",
+      "sha256": "5eb7e415dfccbdd015871679216ec20be07272e813e747582a5ab112118dc5b5"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T173\\eventos\\BNY-ticker.html",
+      "sha256": "fc5d3890841a84a13c5ecc2c6d2238685398b6f9b4007b81c87f21a5631fef29"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\AMZN-2011-165a7333.pdf",
+      "sha256": "91343855622a571ab31856df6e63c9b05d7e165f656af1b925e4a460cb1e4d0c"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\AMZN-2020-49e8d42c.pdf",
+      "sha256": "b796f0730eca1da3754e9c599f97d7f3271ec59f4f439971d58a45a17bd07031"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\AMZN.json",
+      "sha256": "336b64cc6efcca20d65a428d81d6bd18ad8633c1cb6ac0981010f66ed4b62def"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\WFC-2011-22504108.pdf",
+      "sha256": "2722b737d62ffe493ce8d50acbc5f52c6d2ebb9caf5c5896cc9751a1f6194ba0"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\WFC-2020-70f78cc0.pdf",
+      "sha256": "b9cc981ff987513425b0578655970b083dc5089678b3bb237440d6ae8ea1e61f"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\WFC.json",
+      "sha256": "13c680993e8d38905607d6502315bb3c6f5c1eb156eb31d46e18f97bc4344a41"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\BA-2010-oficial.pdf",
+      "sha256": "b09cc9c7b22705af817b99f9e13223329ae342686ce531410453f04e4235fe78"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BA-2019.pdf",
+      "sha256": "3604f06167fa6478e0f88bcdc934a859ca3eb240376a5883fcf8083a8a1272aa"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\BA.json",
+      "sha256": "405cb3a27e8622f8f075a8b40e734db9f3e871715159e278769ae84aa630e29e"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\VZ-2011-8ab39806.pdf",
+      "sha256": "c593ea5f81d1dad3930d9dad740297e8852723c70ad9a4ea45643d95b8c8c95c"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\VZ-2020-f17c5451.pdf",
+      "sha256": "5107bdf7888202530e275457b0c371447e088c869be08a4d2a9cbfb4241627ad"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\VZ.json",
+      "sha256": "03db97394a875b3ea1562ed87b825934dc200a6631db27ee4746492cda6ee410"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\T-2011-9d217bcd.pdf",
+      "sha256": "b72960aea302f1b08ab574fa368f7a28ba0b983e049d8e7a09deb48000ad0b11"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\T-2020-a51433ac.pdf",
+      "sha256": "694b1164ec89a354b192098731cc7498d5c89597f944071e9580dbec8d84cd4d"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\T.json",
+      "sha256": "b0290fb6c6e5ca15681c687dc15e4452a13ba6a37a5476c0350ce4884bbf2f5a"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\GPS-2010-9660c9fc.pdf",
+      "sha256": "285aba3210e2878d3289162df0fe9c2f4cd15971916e161e81ed9f1bc309e807"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\GPS-2019-oficial.pdf",
+      "sha256": "35fcbf374dff1573b0aa378d8d7157132796d7139a3c32c64addf40397f86b46"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T173\\originales\\GAP.json",
+      "sha256": "f9ec8cb67a80e070fc33a4efea56c95fce760daab8226685accd96c9575defcb"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T173\\eventos\\GAP-ticker-issuer.html",
+      "sha256": "a773f83dbb52d16514ffea802cfdc1979d36f7ebf7cebd9d27b515d844ad0414"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\MMM-2011-7dd11e7b.pdf",
+      "sha256": "cffe7b8adac6cdcaa748e181f29f3b2b243ad96e3f94ae453e0684e62a38ad2c"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\MMM-2020-2426ceef.pdf",
+      "sha256": "962b1eaf3f203fd13635346a78762e27a3cc6fd97ed46d2ba82c00ebb4303b3b"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\MMM.json",
+      "sha256": "c264b98316e4f850f69ccc30a3fd010eb6c8a3f4149212f494461003b110dc17"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\ORCL-2010-d7267b21.pdf",
+      "sha256": "540e87955f250b7eb6462bb479e56235a2baa5e427fde51a8582517e63cebf71"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\ORCL-2020-b4562390.pdf",
+      "sha256": "61fe2dcfd26bad42348167016089aeeed49d6650e5eb77b37a16f8246bb3e86a"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\ORCL.json",
+      "sha256": "27f58fc93c4af61a27036d167fd1222d10bfdc19be44d4cb754d4edff45223b8"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\IBM-2011-0bf581b7.pdf",
+      "sha256": "b6d6428b3129352767974e89bd68de17573d8fd62b5a85bde115cda3b5cb32cd"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\IBM-2020-863c3046.pdf",
+      "sha256": "23d15f337a2e34ae5321b318d3feb5ea93d48a44792383410efc916884f19a37"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\IBM-2010-oficial.pdf",
+      "sha256": "80098d0c60196266e616ab9c9d17e5a66046f24ab2bb6f3e05c26494caf6785a"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\IBM.json",
+      "sha256": "d8f012540c2f5b80f892b8a2fc7a6540f4dc39c1c0eb95e51853600dae58b115"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\INTC-2010-oficial.pdf",
+      "sha256": "a5e85f6cdff6a92c81ef20f689c883d86b35e327087a8afade7904b32e5bd099"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\INTC-2019-oficial.pdf",
+      "sha256": "a69590374f06fd55320b0609eb58f560bdf8294f7d33a1046e14454489fdaa22"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\INTC.json",
+      "sha256": "0d214cc0a05841b806184c6e39bc5a28f69f48af88b0a6a48697fd63f9063839"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\WMT-2011-31a7cc0a.pdf",
+      "sha256": "7de21df3c2f8151052b5956ac5d76ce6ff564ee5078672da3f4c51b8bd0fcf30"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\WMT-2020-db050ea2.pdf",
+      "sha256": "936263e53e7819f4dc3924201b035b0e71620903c37224632a891c43313ec65c"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\WMT.json",
+      "sha256": "67ba6593ad030a1696585778beb304ba5a3de7bc272a4f16c7282edf6bad5814"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\PFE-2011-4a126509.pdf",
+      "sha256": "1e27c8b8e4f64f6f90e114547b1ccb4fe2e2fbd5f16dd7f017a2cb594c3a3c75"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\PFE-2020-17a7b44e.pdf",
+      "sha256": "f5c05e5df828d17873aaf1f0554a55e677a59e65ee67cff0307793ecdc7e8127"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\PFE.json",
+      "sha256": "a00bf33b5e727949e12cea75549c1de4e83ce43050a5f97a722433ea06919012"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\CSCO-2010-8340c494.pdf",
+      "sha256": "3ffc4f79d5381897bf7ffad6e24ba0727c869eae8332c2a2f6ecede3d56cb0e0"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\CSCO-2020-073502a0.pdf",
+      "sha256": "1fa1368ca9ed4227be5855cabd32fd6b4fe07ee52e286c9a26a579780b51b7d3"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\CSCO.json",
+      "sha256": "d2d096060cf040cf869d2e129fc2365dbbe4886b4ab937526ab52ed3f1230bd5"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\NFLX-2010-oficial.pdf",
+      "sha256": "e81a1af725bde59e9f5943f10c6c8f31ce530e3114e25308c6ef10715b7d4298"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\NFLX-2019-oficial.pdf",
+      "sha256": "1e76a76111a4d2b2b9c57a1e5d3a425bd880f6ab801e499c6415e3c785073ac0"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\NFLX.json",
+      "sha256": "47cf73779277122153329946c7f333aca18f0e93038d582da14a5b8ee2b80fad"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\KO-2011-7b0e75e8.pdf",
+      "sha256": "5ed3013ec05e5a3913297326edba033b92124ed90ef7f1af4e31980611f6e48c"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\KO-2020-cdaffcbd.pdf",
+      "sha256": "141d071f0ecb559f3198a7d129a2395f821b5e7d47045dea277ff3e7b20346ee"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\KO.json",
+      "sha256": "d3984988290d93df2633ff37c404704f6492ec3dd45f9406ff36915c9e3dbdd1"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\MCD-2011-a5bb5e4a.pdf",
+      "sha256": "ae71ae0a279083a1b3748471022743f304111481d8f7d0d02f22f7de42f81cc0"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\MCD-2020-222e858f.pdf",
+      "sha256": "d75b2cf4d8ffac1846995d55ebd8eecc21f5e17446e9ec4ce7e13301361c774d"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\MCD.json",
+      "sha256": "8d516632bd7b63afc105393108701891c6eb5d3575e31e6505f87381f73082ba"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\KR-2010-1ca98490.pdf",
+      "sha256": "65501275084cf5937d83d4154b0a9c974c59c52b8ac77c9504fe15b9419e9a84"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\KR-2020-953111ea.pdf",
+      "sha256": "8537492990d213284ae7ca4eae968df6251d5869ca66d9fb63216d794c321179"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\KR.json",
+      "sha256": "70a8eea7512df7c74b245f32e87249f1875e80464fc8fbda5b2a9d15ee097b87"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\FDX-2010-6c110625.pdf",
+      "sha256": "17a32a97e80d6b18f4ae4a60e8eb067b3bb788ab8421f94c0f9d197ba992b125"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\FDX-2020-39933721.pdf",
+      "sha256": "982226440d376ff16bf7b37278335296ec65a342fbed3d02605b5007b8cccae9"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\FDX.json",
+      "sha256": "a6b28eea3d4961a3f4bcf5bdd4ae9435d7c834e053968f118c9861f701a2abbd"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\CMCSA-2011-9ac7a5bb.pdf",
+      "sha256": "a120e0449aca9e73476e4b4954eb3530db42ee800716ee279455d4572d229de1"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\CMCSA-2020-232f093a.pdf",
+      "sha256": "96c10f208314578be514fbf7b861da59f58410743b1970f6014a51db4968e99f"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\casos\\CMCSA\\originals\\reclassification-2015.html",
+      "sha256": "56efb2df2cfc1bcd4ec8aae37246e8d3b7946d0f602e84ec9495d89d2b8a31ff"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\CMCSA.json",
+      "sha256": "b151d55bf6c64347107be04a454df199be609754194d857debdfe5693ccf5acd"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\QCOM-2010-fb342527.pdf",
+      "sha256": "890c38af27368798db32ed3db364393847eb002f8edf2557dcdbac5d0913dec5"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\QCOM-2020-8bb72f59.pdf",
+      "sha256": "95e2b494ba6efbeb95c7cd9271f8b87425d41f983a63dce5d9ed9d997bb93bbc"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\QCOM.json",
+      "sha256": "87e22c2aa7696550bfa4405c8cc9904198b96c13b1031b489e4db900d990429e"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\HD-2010-oficial.pdf",
+      "sha256": "e62a65a7c9dd284fb4cdda0e7910912c2f10b8cff6b26317a0403a83d74de46f"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\HD-2019-oficial.pdf",
+      "sha256": "1297d4bb338a6b65cca1f21c7b6b2879fbb43d018ec5d3dbab7d9c67e36a200e"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\HD.json",
+      "sha256": "67529b1c38293837b39c5f9346f15a0d7f6a971baa9126af567e0c780f2ec081"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\M-2011-c63e5835.pdf",
+      "sha256": "29b0d2edce7242f853650846ea4c4fdf92092224e9ecd58f791c2aae43e8980c"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\M-2020-71b3cc44.pdf",
+      "sha256": "85abc54bee306b68bb120a21e92be65819a84e725780ca8281808c2763bb2754"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\M.json",
+      "sha256": "6ea57b8c3d7b143c4825122254126e2a2bc0e8a36b063617ecca86bb35082325"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\HAL-2011-3259d689.pdf",
+      "sha256": "475b5c9d67ca5c9d4ef33be635c219960b7d764f433eec08005b439890cc5c9b"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\HAL-2020-b23af8d5.pdf",
+      "sha256": "57de847e661263e45739bf74b4e7e99bf7fdfafd0f1b8883b45312e9e63fbd9d"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\HAL.json",
+      "sha256": "48ad8518562650f76b8cfe9e69c3e1288113f44c2ec9eea4209243549ef7f7a9"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\NVDA-2010-ea6e6f67.pdf",
+      "sha256": "bb93bfc2b2ae97379eef0f04fdc76873a2007f30b36be94a5e4bf71c79753c57"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\NVDA-2020-7c8ccc8b.pdf",
+      "sha256": "8ef7023915ade92cd4089e87fbb80b528beee8da940b2d35ff54742eaac9a777"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\NVDA.json",
+      "sha256": "c984629ae95481b9f4d72e49a222ae3e9d1349b2ca7b681348030550966262c4"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T173\\fichas\\CI-continuidad.json",
+      "sha256": "2b174cf7d6fe0769e8051ced54cc30e5dfc26c404afa3909de52156e1b704bba"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\casos\\CI\\originals\\CI-2010.pdf",
+      "sha256": "fdae0c47afaad0f62e6585f8be6e26dede7978be7de5ed8b5552474a46f4c6db"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\casos\\CI\\originals\\CI-2019.pdf",
+      "sha256": "36349d86f65866c4b2a58936da54e7acf92269d0eb8d71a63ce8352dab6225f7"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T173\\fichas\\CI.json",
+      "sha256": "2be56ecf816236aa485a379869efb93f41a57132ed19fb0c0c5df36b1b1281a2"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T173\\sec-presentaciones\\1739940.json",
+      "sha256": "aa21f8d424802451dba177a93d4d0fa65a377c4a99b14316459a93628fa025ea"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\CI.json",
+      "sha256": "75246cbdae42f6b65a43dd089207ac6444c7c3401b653a2dc7efd48e09edc872"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\temprana\\LMT-2010.pdf",
+      "sha256": "09fab0440b5cda66e9d567a6ad5b65156086e959e77f785d6006071f9083725a"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\LMT-2019-oficial.pdf",
+      "sha256": "32f144f0c5e4920bbdbdd24580a1a4271c835baad1dc6c37d467ec9dffc29ff2"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\LMT.json",
+      "sha256": "732b1b26f8e1148c570cfca1945f2c436ec76496a9a9aefed15c5e4cba04c058"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\GILD-2011-4a3b0294.pdf",
+      "sha256": "7054216332f89662cd88a91751d2334da68a78f0521be4c26a244d16ee7b95be"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\GILD-2020-3bda4044.pdf",
+      "sha256": "50117eb2973f1d378a588334c1aa877d89aaf2ce4a6c3d76df2ba1a5fb441f96"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\GILD.json",
+      "sha256": "66a476c22082df47a3d1ffc73232712c114d89ba25b702b9d0b18774b538481c"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\MA-2010-oficial.pdf",
+      "sha256": "9a66868643f5d34a463e51d1a871753c56e34ca6b2df997da7483d79e5745ca2"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\MA-2019-oficial.pdf",
+      "sha256": "01002ca7d722c16950853cd4e33105c9c36dcbc3c9f42931d6a5ff1fd79397e6"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\MA.json",
+      "sha256": "274ac6cac89c241ffd5ae18485b916f4940264e4ff52a0383a209c35d1e47695"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\WDC-2010-4342aa9d.pdf",
+      "sha256": "039b3147fbb46d3a1c0d5ccfaba2d02147242d7176e6b2267be4593f45b2dee1"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\WDC-2020-3202aa99.pdf",
+      "sha256": "ebf98f78790d340c14f009784bb19465589f10dead0a9895b099caa1cd83f259"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\WDC.json",
+      "sha256": "4201f4a8c267dbcf14b7e9883ecb285db81e854e80be27fb4cc3d5d75e890fbf"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\AXP-2011-95079696.pdf",
+      "sha256": "1f3e566d79ca08367fa7606b56c2a4c9d6d724e966a2ffc9e81790d66d6c14ba"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\AXP-2020-792369c8.pdf",
+      "sha256": "cfc4e730adcdabc5f8eaf5fc4671b13451949ec7728b24c9567c2d510650d3bc"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\AXP.json",
+      "sha256": "8088f69b67cbe7a68f9d8b85ef6552ef9866b844cfeaecc15752a4e2da0971bb"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\MET-2011-d423f0db.pdf",
+      "sha256": "7754d210607be1e4a16cf7c072581679610a66dabb4d765f0d46d88fcdfe3038"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\MET-2020-5732fb8e.pdf",
+      "sha256": "f2217293ef12955fac746f01a7a3758a4297314c97e52c66a16e0399543858be"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\MET.json",
+      "sha256": "cd7ca504e4d54e2ece427e01d92fc4195e97b4775e707aae42a111638f0cb50e"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BLL-2011-c65cbb9e.pdf",
+      "sha256": "fa578e97abd836f1b4eca7bcd46a8389e0132494314358784df54972a42a6b57"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BLL-2020-c0fc0ece.pdf",
+      "sha256": "fe97ec1310bf66006a8a766c3afc35844eb615f447e07604d1038286cd4f9c01"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T173\\originales\\BALL.json",
+      "sha256": "ea22d679cd712479f009cdef3a18ce64481ff3d7a0fbf4f65486530124394783"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T173\\fichas\\BALL-ticker.json",
+      "sha256": "017206d05643c567bde2cd5e39b26f6e9ee05c8eeec23212fbe92297b1d3549b"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BSX-2011-2a262136.pdf",
+      "sha256": "f6ce59d39beee156b5a08ec522930e328f6423c07e8011c0f09ddd557eba25b6"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BSX-2020-1b52ef92.pdf",
+      "sha256": "183d883fc1e35bfa1ed9b16d5f61ccda0920ae7fc75ff37a6363a900883a724a"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\BSX.json",
+      "sha256": "ea87b392904f1b91090e0801bbb2d02eb29a097db91de6df102e905acfec3520"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\TXN-2011-11ffc06c.pdf",
+      "sha256": "fc65933ea1a6baf1e1ab3e01885f061e7b2c2e38f11b7f5c152ddcaaa1e24c85"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\TXN-2020-cc677939.pdf",
+      "sha256": "155ee4bbb34fafe206042ecb60d7cb9fbdb39b39cbf65663fb214835d6f62455"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\TXN.json",
+      "sha256": "012b03525a3184581d7bd15e63b1b0de3bfccd771303bd8171b72b46ffc502a8"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\CRM-2010-0d2397bd.pdf",
+      "sha256": "0e8b74c5a535e3b3b2ed7d83ae8864edbae2d7c0caa70021070c130d79ba22d7"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\CRM-2020-5650745d.pdf",
+      "sha256": "34e4663a50136645f4adb84883733f985c95529b1a256016e682641b7779034e"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\CRM.json",
+      "sha256": "f485956c9ac3b19fd2d3c76c22cffeab1fc412a8ed4b2d8b52113d371480e2c4"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\casos\\BKR\\originals\\BHI-2010-federal-register.pdf",
+      "sha256": "0d595b86c47798306bea9961c14bc4d0540f50b2bd096805d0dc678262789d7f"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\casos\\BKR\\originals\\BHI-2010-acquisition.html",
+      "sha256": "7a982eeb7c0aa540bda9a2c88ed9517de018a66dfe3503252bfda6a4f3dccb2e"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\casos\\BKR\\originals\\BHI-2016.pdf",
+      "sha256": "54337a56c5c20be28098af3b8042dde96474973bdd45e696027902a124cc9584"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\casos\\BKR\\originals\\combination-2017.html",
+      "sha256": "6bb51c6a67edcffdc86908738cb4df2df1928ebc2c0cf3c16897693ebbd27d9e"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\casos\\BKR\\originals\\BKR-2019.pdf",
+      "sha256": "55bb82f3b4cfe2b8e44ff1671532067839f9270370987a9c521daf4291da69d3"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\BKR.json",
+      "sha256": "1399f264a6c59a1586d8c9d9511876fb31a68ff4874f97d2ca7417d8850b0b75"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\temprana\\LEN-2010.pdf",
+      "sha256": "d8264d3d46528e6a3701ba53076c56be8922f088ebae2d34d60b8724b19f503d"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\poblacion\\originales\\LEN-2019-oficial.pdf",
+      "sha256": "3b8564012f1699e312947d4d10036fcc8b1d5fc2619b42cd5ad67adbf0524cc0"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\LEN.json",
+      "sha256": "fa4de277ba7b8284e325b2fe1399304ac41d09574db4e29697f8c8ded0420be8"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BIIB-2011-5a81edd1.pdf",
+      "sha256": "5b35075f018d9edf8184b704ea7111e83179e114325688e4b3748f138f42b813"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BIIB-2020-46086bf8.pdf",
+      "sha256": "6e1eaf73b735fe71bc7f975d05d18cf13f697925e7fefa412e1782b151e32d1c"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T157\\originales\\BIIB.json",
+      "sha256": "ad24c88a9338e1c4cd28f0462502f5f49faa579f5aec6402565648f6922a2451"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\LLY-2011-8b42b31e.pdf",
+      "sha256": "2b145066f2230902e13489a3e26728b54e1c3a18365d2dbd480816a139dbd7fd"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\LLY-2020-128f377a.pdf",
+      "sha256": "905b742ed1f9e0a38b7db51aefc6ce45c4e4ce074d05f419f43db90d13d21491"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T172\\originales\\LLY.json",
+      "sha256": "8d40d4ca6eff08c4a8ebf0916bf372cc37f5a410b12db63621bf5c9e73c781a0"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\expedientes.json",
+      "sha256": "4f786579584c77191d3bd040f80807e65f394b932404b37285887017674e575a"
+    },
+    {
+      "path": "C:\\Users\\hugoo\\.cache\\huggingface\\hub\\models--ProsusAI--finbert\\blobs\\e3d6323dc93e170f3eef66cebb32dbaf4589aee0",
+      "sha256": "f6449ddda85eb726207a40be59c0cd3bd4b142ccb27298d5e45f9ae3396b1abe"
+    },
+    {
+      "path": "C:\\Users\\hugoo\\.cache\\huggingface\\hub\\models--ProsusAI--finbert\\blobs\\e5897858ff819aad7629b96ce521ae5477952d03634ef5dd30ed2d76357a9f00",
+      "sha256": "e5897858ff819aad7629b96ce521ae5477952d03634ef5dd30ed2d76357a9f00"
+    },
+    {
+      "path": "C:\\Users\\hugoo\\.cache\\huggingface\\hub\\models--ProsusAI--finbert\\blobs\\e7b0375001f109a6b8873d756ad4f7bbb15fbaa5",
+      "sha256": "303df45a03609e4ead04bc3dc1536d0ab19b5358db685b6f3da123d05ec200e3"
+    },
+    {
+      "path": "C:\\Users\\hugoo\\.cache\\huggingface\\hub\\models--ProsusAI--finbert\\blobs\\cd79adc84d3c96daa03456853766c63141aef734",
+      "sha256": "ffc7913f6084b138dad68de5a0c2f0ee25ac983709260901e01f53be5796b9d9"
+    },
+    {
+      "path": "C:\\Users\\hugoo\\.cache\\huggingface\\hub\\models--ProsusAI--finbert\\blobs\\fb140275c155a9c7c5a3b3e0e77a9e839594a938",
+      "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T154\\piloto\\LM_1993-2025_exportacion_oficial.csv",
+      "sha256": "147cb24a1687ccde60363a0fa29c62be4097debcc698c01a83e51bb8a176dbb3"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T177\\cierre-validado\\precios_congelados.csv",
+      "sha256": "2995b6f87e13ba868ce06db0f76b428cee21e5ea470a85191ee8d78d0aeb1b25"
+    },
+    {
+      "path": "D:\\proyectos\\TFM\\pruebas\\T175\\cierre-parcial-insumos\\ranking_manifest.json",
+      "sha256": "1be6a77f4def243697ec912b154186f20b124091e75532549090c25d2e13d38f"
+    }
+  ],
+  "large_database_validation": "SHA256 y estabilidad comprobados por cerrar_poblacion_estudio; no se repite su lectura de 19,75 GB.",
+  "count_rechecked": 172
+}

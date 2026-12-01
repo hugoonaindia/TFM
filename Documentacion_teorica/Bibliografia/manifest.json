@@ -122,5 +122,193 @@
     "citation": "Loughran, T., y McDonald, B. (2020). Textual Analysis in Finance. Annual Review of Financial Economics, 12, 357–375.",
     "doi_url": "https://doi.org/10.1146/annurev-financial-012820-032249",
     "note": "Referencia incorporada; descarga bloqueada por el editor (HTTP 403). Alternativa de consulta: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3470272"
+  },
+  {
+    "file": "12_Lopez_Lira_Tang_2026_ChatGPT_Return_Predictability.pdf",
+    "url": "https://arxiv.org/pdf/2304.07619",
+    "final_url": "https://arxiv.org/pdf/2304.07619",
+    "note": "JFE 2026; version arXiv v6. Descargado el 29 de noviembre de 2026; firma PDF, tamaño, SHA256 y lectura de la primera página comprobados.",
+    "pages": 142,
+    "bytes": 1146958,
+    "sha256": "a410e809cfffc39badcfb46bad31021aad3573f7f1800365507fb3fa6f8c3ca8",
+    "first_page": "Can ChatGPT Forecast Stock Price Movements? Return Predictability and Large Language Models ∗ Alejandro Lopez-Lira and Yuehua Tang University of Florida First Version: April 6, 2023; This Version: October 30, 2025 Abstract We document the capability of large language models (LLMs) like ChatGPT to predict stock market reactions from news headlines without direct financial training. Using post- knowledge-cutoff headlines, GPT-4 captures initial market responses, achieving approximately 90% portfolio-day hit rates for the non-tradable initial reaction. GPT-4 scores also signifi- cantly predict the subsequent drift, especially for small stocks and negative news. Forecasting ability generally increases with model size, suggesting that financial reasoning is an emerging capacity of complex LLMs. Strategy returns decline as LLM adoption rises, consistent with improved price efficiency. To ratio",
+    "status": "descargado"
+  },
+  {
+    "file": "13_Kirtac_Germano_2024_LLM_Financial_Sentiment.pdf",
+    "url": "https://aclanthology.org/2024.wassa-1.1.pdf",
+    "final_url": "https://aclanthology.org/2024.wassa-1.1.pdf",
+    "note": "WASSA 2024, ACL Anthology. Descargado el 29 de noviembre de 2026; firma PDF, tamaño, SHA256 y lectura de la primera página comprobados.",
+    "pages": 10,
+    "bytes": 187485,
+    "sha256": "f4c42cd1c2ce3d52305cac333335ecf69674004df53c9fe78b4e5fa7e23c7121",
+    "first_page": "Proceedings of the 14th Workshop on Computational Approaches to Subjectivity, Sentiment, & Social Media Analysis, pages 1–10 August 15, 2024 ©2024 Association for Computational Linguistics Enhanced Financial Sentiment Analysis and Trading Strategy Development Using Large Language Models Kemal Kirtac and Guido Germano Department of Computer Science, University College London, 66–72 Gower Street, London WC1E 6EA, United Kingdom kemal.kirtac.21@ucl.ac.uk, g.germano@ucl.ac.uk Abstract This study proposes a novel methodology for enhanced financial sentiment analysis and trad- ing strategy development using large language models (LLMs) such as OPT, BERT, FinBERT, LLAMA 3 and RoBERTa. Utilizing a dataset of 965,375 U.S. financial news articles from 2010 to 2023, our research demonstrates that the GPT-3-based OPT model significantly out- performs other models, achieving a prediction accuracy of ",
+    "status": "descargado"
+  },
+  {
+    "file": "14_Sentiment_Trading_LLMs_2024.pdf",
+    "url": "https://arxiv.org/pdf/2412.19245",
+    "final_url": "https://arxiv.org/pdf/2412.19245",
+    "note": "arXiv 2412.19245; etiquetas con retorno futuro. Descargado el 29 de noviembre de 2026; firma PDF, tamaño, SHA256 y lectura de la primera página comprobados.",
+    "pages": 9,
+    "bytes": 1009617,
+    "sha256": "1c2d1dd420de5143e09a1abb21e78ba88ef3f4012a431c8d5e1991cdfc30eb75",
+    "first_page": "Finance Research Letters 62 (2024) 105227 Available online 15 March 2024 1544-6123/© 2024 The Authors. Published by Elsevier Inc. This is an open access article under the CC BY license (http://creativecommons.org/licenses/by/4.0/). Contents lists available at ScienceDirect Finance Research Letters journal homepage: www.elsevier.com/locate/frl Sentiment trading with large language models Kemal Kirtac a,∗, Guido Germano a,b a Department of Computer Science, University College London, 66–72 Gower Street, London WC1E 6EA, United Kingdom b Systemic Risk Centre, London School of Economics and Political Science, Houghton Street, London WC2A 2AE, United Kingdom A R T I C L E I N F O JEL classification: C53 G10 G11 G12 G14 G17 Keywords: Natural language processing (NLP) Large language models Generative pre-trained transformer (GPT) Machine learning in stock return prediction Artificial intelligen",
+    "status": "descargado"
+  },
+  {
+    "file": "15_Financial_Sentiment_LLMs_FinBERT_2024.pdf",
+    "url": "https://arxiv.org/pdf/2410.01987",
+    "final_url": "https://arxiv.org/pdf/2410.01987",
+    "note": "arXiv 2410.01987. Descargado el 29 de noviembre de 2026; firma PDF, tamaño, SHA256 y lectura de la primera página comprobados.",
+    "pages": 6,
+    "bytes": 1828033,
+    "sha256": "a27b8755dcd934bce44c5b5cdbd0e08f2b0c0f59caa28d188c18b761a1fbe98b",
+    "first_page": "Financial Sentiment Analysis on News and Reports Using Large Language Models and FinBERT Yanxin Shen* Zhejiang University Hangzhou, Zhejiang, China ssyysyx@zju.edu.cn Pulin Kirin Zhang Lehigh University Bethlehem, Pennsylvania, USA kirinpzhang@gmail.com Abstract—Financial sentiment analysis (FSA) is crucial for evaluating market sentiment and making well -informed financial decisions. The emergence of large language models (LLMs) like BERT and its financial variant, FinBERT, has notably enhanced sentiment analysis capabilities. This paper investigates the application of LLMs and FinBERT for FSA, comparing their performance on news articles , financial reports and company announcements. The study emphasizes the advantages of prompt engineering with zero -shot and few-shot strategy to improve sentiment classification accuracy. Experimental results indicate that GPT-4o, with few -shot examp",
+    "status": "descargado"
+  },
+  {
+    "file": "18_Newey_West_1987_HAC_Covariance.pdf",
+    "url": "https://users.ssc.wisc.edu/~kdwest/publications/1980/A%20Simple%20PSD%20HAC%20Covariance%20Matrix.pdf",
+    "final_url": "https://users.ssc.wisc.edu/~kdwest/publications/1980/A%20Simple%20PSD%20HAC%20Covariance%20Matrix.pdf",
+    "note": "Econometrica 1987; copia del autor. Descargado el 29 de noviembre de 2026; firma PDF, tamaño, SHA256 y lectura de la primera página comprobados.",
+    "pages": 6,
+    "bytes": 543940,
+    "sha256": "efc06a3c0f97fd0221103c818ac1481053289582040c51ccd7d5c47c336db20a",
+    "first_page": "",
+    "status": "descargado"
+  },
+  {
+    "file": "19_Hoechle_2007_Driscoll_Kraay_Stata.pdf",
+    "url": "https://www.stata-journal.com/sjpdf.html?articlenum=st0128",
+    "final_url": "https://www.stata-journal.com/sjpdf.html?articlenum=st0128",
+    "note": "Stata Journal 2007, 7(3), 281-312; texto completo. Descargado el 29 de noviembre de 2026; firma, tamano, SHA256 y lectura comprobados.",
+    "pages": 33,
+    "bytes": 477470,
+    "sha256": "d7aebf2883c85f5706ccb369f47877395009fbe7af250fe459d7002ff44b3089",
+    "first_page": "The Stata Journal Editor H. Joseph Newton Department of Statistics Texas A & M University College Station, Texas 77843 979-845-3142; FAX 979-845-3144 jnewton@stata-journal.com Editor Nicholas J. Cox Department of Geography Durham University South Road Durham City DH1 3LE UK n.j.cox@stata-journal.com Associate Editors Christopher F. Baum Boston College Rino Bellocco Karolinska Institutet, Sweden and Univ. degli Studi di Milano-Bicocca, Italy A. Colin Cameron University of California{Davis David Clayton Cambridge Inst. for Medical Research Mario A. Cleves Univ. of Arkansas for Medical Sciences William D. Dupont Vanderbilt University Charles Franklin University of Wisconsin{Madison Joanne M. Garrett University of North Carolina Allan Gregory Queen’s University James Hardin University of South Carolina Ben Jann ETH Zurich, Switzerland Stephen Jenkins University of Essex Ulrich Kohler WZB, B",
+    "status": "descargado"
+  },
+  {
+    "file": "20_Bauer_Pavlov_Schotman_2005_Cross_Section.pdf",
+    "url": "https://cris.maastrichtuniversity.nl/ws/portalfiles/portal/1036218/guid-5172091a-8f0d-469b-b2b4-665fa6c1da98-ASSET1.0.pdf",
+    "final_url": "https://cris.maastrichtuniversity.nl/ws/portalfiles/portal/1036218/guid-5172091a-8f0d-469b-b2b4-665fa6c1da98-ASSET1.0.pdf",
+    "note": "LIFE Working Paper 008, 2005. Descargado el 29 de noviembre de 2026; firma PDF, tamaño, SHA256 y lectura de la primera página comprobados.",
+    "pages": 43,
+    "bytes": 362545,
+    "sha256": "b45941c6f374c48ea8d518b13c86c7cb8378beb29d8aea3a11ca3a4ad0fc5bc3",
+    "first_page": " Firm characteristics, industry and time effects, and the cross-section of expected stock returns Citation for published version (APA): Bauer, R. M. M. J., Pavlov, B. B., & Schotman, P. C. (2005). Firm characteristics, industry and time effects, and the cross-section of expected stock returns. METEOR, Maastricht University School of Business and Economics. LIFE Working Paper No. 008 Document status and date: Published: 01/01/2005 Document Version: Publisher's PDF, also known as Version of record Please check the document version of this publication: • A submitted manuscript is the version of the article upon submission and before peer-review. There can be important differences between the submitted version and the official published version of record. People interested in the research are advised to contact the author for the final version of the publication, or visit the DOI to the publ",
+    "status": "descargado"
+  },
+  {
+    "file": "21_Hansen_2005_SPA_Test.pdf",
+    "url": "https://cdr.lib.unc.edu/downloads/zp38wf793?locale=en",
+    "final_url": "https://cdr.lib.unc.edu/downloads/zp38wf793?locale=en",
+    "note": "JBES 2005; repositorio UNC. Descargado el 29 de noviembre de 2026; firma PDF, tamaño, SHA256 y lectura de la primera página comprobados.",
+    "pages": 16,
+    "bytes": 376630,
+    "sha256": "e6f4585659d4453432c944e9b4dce340d68a7aa2f75076a8733c814c6c633a1d",
+    "first_page": "A Test for Superior Predictive Ability Peter Reinhard HANSEN Stanford University, Department of Economics, 579 Serra Mall, Stanford, CA 94305 ( peter.hansen@stanford.edu) We propose a new test for superior predictive ability. The new test compares favorably to the reality check (RC) for data snooping, because it is more powerful and less sensitive to poor and irrelevant alternatives. The improvements are achieved by two modiﬁcations of the RC. We use a studentized test statistic that reduces the inﬂuence of erratic forecasts and invoke a sample-dependent null distribution. The advantages of the new test are conﬁrmed by Monte Carlo experiments and an empirical exercise in which we compare a large number of regression-based forecasts of annual U.S. inﬂation to a simple random-walk forecast. The random-walk forecast is found to be inferior to regression-based forecasts and, interestingly, t",
+    "status": "descargado"
+  },
+  {
+    "file": "22_Benjamini_Hochberg_1995_FDR.pdf",
+    "url": "https://www.dcscience.net/Benjamini-Hochberg-1995-FDR.pdf",
+    "final_url": "https://www.dcscience.net/Benjamini-Hochberg-1995-FDR.pdf",
+    "note": "JRSS B 1995; copia academica. Descargado el 29 de noviembre de 2026; firma PDF, tamaño, SHA256 y lectura de la primera página comprobados.",
+    "pages": 12,
+    "bytes": 1369105,
+    "sha256": "4d56c465dd4dfd6bcfd97f92acdc17f8d535325d6e760dc5a4ce5427b9766229",
+    "first_page": "J. R. Statist. Soc. B (1995) 57, No. 1, pp. 289-300 Controlling the False Discovery Rate: a Practical and Powerful Approach to Multiple Testing By YOAV BENJAMINIt and YOSEF HOCHBERG Tel Aviv University, Israel [Received January 1993. Revised March 1994] SUMMARY The common approach to the multiplicity problem calls for controlling the familywise error rate (FWER). This approach, though, has faults, and we point out a few. A different approach to problems of multiple significance testing is presented. It calls for controlling the expected proportion of falsely rejected hypotheses—the false discovery rate. This error rate is equivalent to the FWER when all hypotheses are true but is smaller otherwise. There- fore, in problems where the control of the false discovery rate rather than that of the FWER is desired, there is potential for a gain in power. A simple sequential Bonferroni- type pro",
+    "status": "descargado"
+  },
+  {
+    "file": "23_White_2000_Reality_Check.pdf",
+    "url": "https://www.ssc.wisc.edu/~bhansen/718/White2000.pdf",
+    "final_url": "https://users.ssc.wisc.edu/~behansen/718/White2000.pdf",
+    "note": "Econometrica 2000; copia academica. Descargado el 29 de noviembre de 2026; firma PDF, tamaño, SHA256 y lectura de la primera página comprobados.",
+    "pages": 30,
+    "bytes": 259584,
+    "sha256": "675eb3226dee3af4dfa8089410f9bbf0a2798c7b58985c8334c42fb4983a9743",
+    "first_page": "\u000e.Econometrica, Vol. 68, No. 5 September, 2000 , 1097]1126 A REALITY CHECK FOR DATA SNOOPING BY HALBERT WHITE1 Data snooping occurs when a given set of data is used more than once for purposes of inference or model selection. When such data reuse occurs, there is always the possibility that any satisfactory results obtained may simply be due to chance rather than to any merit inherent in the method yielding the results. This problem is practically unavoidable in the analysis of time-series data, as typically only a single history measuring a given phenomenon of interest is available for analysis. It is widely acknowledged by empirical researchers that data snooping is a dangerous practice to be avoided, but in fact it is endemic. The main problem has been a lack of sufﬁciently simple practical methods capable of assessing the potential dangers of data snooping in a given situation. Our p",
+    "status": "descargado"
+  },
+  {
+    "file": "25_Romano_Wolf_2005_Stepwise_Multiple_Testing.pdf",
+    "url": "https://users.ssc.wisc.edu/~behansen/718/RomanoWolf2005.pdf",
+    "final_url": "https://users.ssc.wisc.edu/~behansen/718/RomanoWolf2005.pdf",
+    "note": "Econometrica 2005; copia academica. Descargado el 29 de noviembre de 2026; firma PDF, tamaño, SHA256 y lectura de la primera página comprobados.",
+    "pages": 46,
+    "bytes": 315991,
+    "sha256": "70954e9cf3567018ab47e6f0d02c114e99f7e18a721569e331f97d9792651743",
+    "first_page": "Econometrica, Vol. 73, No. 4 (July, 2005), 1237–1282 STEPWISE MULTIPLE TESTING AS FORMALIZED DATA SNOOPING BY JOSEPH P. R OMANO AND MICHAEL WOLF1 In econometric applications, often several hypothesis tests are carried out at once. The problem then becomes how to decide which hypotheses to reject, accounting for the multitude of tests. This paper suggests a stepwise multiple testing procedure that as- ymptotically controls the familywise error rate. Compared to related single-step meth- ods, the procedure is more powerful and often will reject more false hypotheses. In addition, we advocate the use of studentization when feasible. Unlike some stepwise methods, the method implicitly captures the joint dependence structure of the test sta- tistics, which results in increased ability to detect false hypotheses. The methodology is presented in the context of comparing several strategies to a ",
+    "status": "descargado"
+  },
+  {
+    "file": "27_FNSPID_2024_Dataset.pdf",
+    "url": "https://arxiv.org/pdf/2402.06698",
+    "final_url": "https://arxiv.org/pdf/2402.06698",
+    "note": "KDD 2024 / arXiv. Descargado el 29 de noviembre de 2026; firma PDF, tamaño, SHA256 y lectura de la primera página comprobados.",
+    "pages": 11,
+    "bytes": 1168637,
+    "sha256": "545df02494067468b930dbdca7019491e60bf94b7eb029a99355b488be51e03c",
+    "first_page": "FNSPID: A Comprehensive Financial News Dataset in Time Series Zihan Dong∗ zdong7@ncsu.edu North Carolina State University Raleigh, North Carolina, USA Xinyu Fan SiChuan University SiChuan, Sichuan, China fanxinyu@stu.scu.edu.cn Zhiyuan Peng North Carolina State University Raleigh, North Carolina, USA ABSTRACT Financial market predictions utilize historical data to anticipate fu- ture stock prices and market trends. Traditionally, these predictions have focused on the statistical analysis of quantitative factors, such as stock prices, trading volumes, inflation rates, and changes in in- dustrial production. Recent advancements in large language models motivate the integrated financial analysis of both sentiment data, particularly market news, and numerical factors. Nonetheless, this methodology frequently encounters constraints due to the paucity of extensive datasets that amalgamate both",
+    "status": "descargado"
+  },
+  {
+    "file": null,
+    "requested_file": "11_Sias_Starks_Turtle_2023_Negativity_Bias.pdf",
+    "url": "https://repository.arizona.edu/bitstream/handle/10150/672257/Negativity%20Bias%20and%20Stock%20Return%20Expectations%201%205%202023.pdf?sequence=1",
+    "status": "pendiente_descarga",
+    "error": "HTTP 403 Forbidden en todos los intentos (29 de noviembre de 2026); requiere acceso institucional o descarga manual.",
+    "citation": "Sias, Starks y Turtle (2023), JFE 147(3), 627–657. doi:10.1016/j.jfineco.2023.01.003"
+  },
+  {
+    "file": null,
+    "requested_file": "16_Chen_etal_2025_Conflicting_News_Negativity.pdf",
+    "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5425854",
+    "status": "pendiente_descarga",
+    "error": "HTTP 403 Forbidden en todos los intentos (29 de noviembre de 2026); requiere acceso institucional o descarga manual.",
+    "citation": "Chen, Chen, Kumar y Zhang, Conflicting News, Negativity Bias, and Short-Term Return Predictability (SSRN 5425854)."
+  },
+  {
+    "file": null,
+    "requested_file": "17_Gambarelli_Muzzioli_2025_News_Sentiment_Europe.pdf",
+    "url": "https://iris.unimore.it/handle/11380/1386248",
+    "status": "pendiente_descarga",
+    "error": "HTTP 403 Forbidden en todos los intentos (29 de noviembre de 2026); requiere acceso institucional o descarga manual.",
+    "citation": "Gambarelli y Muzzioli (2025), News sentiment indicators and the cross-section of stock returns."
+  },
+  {
+    "file": null,
+    "requested_file": "24_Driscoll_Kraay_1998_Spatially_Dependent_Panels.pdf",
+    "url": "https://doi.org/10.1162/003465398557825",
+    "status": "pendiente_descarga",
+    "error": "HTTP 403 Forbidden en todos los intentos (29 de noviembre de 2026); requiere acceso institucional o descarga manual.",
+    "citation": "Driscoll y Kraay (1998), REStat 80(4), 549–560."
+  },
+  {
+    "file": null,
+    "requested_file": "28_Asymmetric_Media_Sentiment_2026.pdf",
+    "url": "https://doi.org/10.1080/23322039.2026.2725312",
+    "status": "pendiente_descarga",
+    "error": "HTTP 403 Forbidden en todos los intentos (29 de noviembre de 2026); requiere acceso institucional o descarga manual.",
+    "citation": "The asymmetric effect of media sentiment on aggregate market and firm-level activity (2026)."
+  },
+  {
+    "file": null,
+    "requested_file": "29_Clarke_Romano_Wolf_2020_Rwolf.pdf",
+    "url": "https://doi.org/10.1177/1536867X20976314",
+    "status": "pendiente_descarga",
+    "error": "HTTP 403 Forbidden en todos los intentos (29 de noviembre de 2026); requiere acceso institucional o descarga manual.",
+    "citation": "Clarke, Romano y Wolf (2020), Stata Journal 20(4)."
+  },
+  {
+    "file": null,
+    "requested_file": "30_Anghel_2021_Data_Snooping.pdf",
+    "url": "https://doi.org/10.1016/j.jbankfin.2021.106113",
+    "status": "pendiente_descarga",
+    "error": "HTTP 403 Forbidden en todos los intentos (29 de noviembre de 2026); requiere acceso institucional o descarga manual.",
+    "citation": "Anghel (2021), Journal of Banking & Finance 126, 106113."
   }
 ]

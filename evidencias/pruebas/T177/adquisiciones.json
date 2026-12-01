@@ -1,0 +1,120 @@
+[
+  {
+    "symbol": "BLK",
+    "report_period": "2010",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/b/NYSE_BLK_2010.pdf",
+    "http_status": 200,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/b/NYSE_BLK_2010.pdf",
+    "status": "archived",
+    "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BLK-2010.pdf",
+    "sha256": "87110b7863a527f712fe465a9ad3f5f5f865993b9ffd61114f1e3c8845010dab",
+    "bytes": 3885638
+  },
+  {
+    "symbol": "BLK",
+    "report_period": "2019",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/b/NYSE_BLK_2019.pdf",
+    "http_status": 404,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/b/NYSE_BLK_2019.pdf",
+    "status": "pending",
+    "error": "404 Client Error: Not Found for url: https://www.annualreports.com/HostedData/AnnualReportArchive/b/NYSE_BLK_2019.pdf"
+  },
+  {
+    "symbol": "NOV",
+    "report_period": "2010",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/n/NYSE_NOV_2010.pdf",
+    "http_status": 200,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/n/NYSE_NOV_2010.pdf",
+    "status": "archived",
+    "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\NOV-2010.pdf",
+    "sha256": "0091607fe07377966abed04b3b4adae98bb44598f0acc12971e3fd986d7e4056",
+    "bytes": 587028
+  },
+  {
+    "symbol": "NOV",
+    "report_period": "2019",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/n/NYSE_NOV_2019.pdf",
+    "http_status": 200,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/n/NYSE_NOV_2019.pdf",
+    "status": "archived",
+    "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\NOV-2019.pdf",
+    "sha256": "bcd950e2e0e295343f79b7801e5c68b3a46417322045c47021c5f3d918a09927",
+    "bytes": 1131985
+  },
+  {
+    "symbol": "AMZN",
+    "report_period": "2010",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/a/NASDAQ_AMZN_2010.pdf",
+    "http_status": 200,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/a/NASDAQ_AMZN_2010.pdf",
+    "status": "archived",
+    "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\AMZN-2010.pdf",
+    "sha256": "4f6104db1bdf3974fca4a9bd7459f7289ee67a0ce962d449537373bffd90c41f",
+    "bytes": 367225
+  },
+  {
+    "symbol": "BA",
+    "report_period": "2019",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/b/NYSE_BA_2019.pdf",
+    "http_status": 200,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/b/NYSE_BA_2019.pdf",
+    "status": "archived",
+    "path": "D:\\proyectos\\TFM\\pruebas\\T177\\originales\\BA-2019.pdf",
+    "sha256": "3604f06167fa6478e0f88bcdc934a859ca3eb240376a5883fcf8083a8a1272aa",
+    "bytes": 22920610
+  },
+  {
+    "symbol": "FB",
+    "report_period": "2010",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/f/NASDAQ_FB_2010.pdf",
+    "http_status": 429,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/f/NASDAQ_FB_2010.pdf",
+    "status": "pending",
+    "error": "429 Client Error: Too Many Requests for url: https://www.annualreports.com/HostedData/AnnualReportArchive/f/NASDAQ_FB_2010.pdf"
+  },
+  {
+    "symbol": "FB",
+    "report_period": "2019",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/f/NASDAQ_FB_2019.pdf",
+    "http_status": 429,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/f/NASDAQ_FB_2019.pdf",
+    "status": "pending",
+    "error": "429 Client Error: Too Many Requests for url: https://www.annualreports.com/HostedData/AnnualReportArchive/f/NASDAQ_FB_2019.pdf"
+  },
+  {
+    "symbol": "GPS",
+    "report_period": "2010",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/g/NYSE_GPS_2010.pdf",
+    "http_status": 429,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/g/NYSE_GPS_2010.pdf",
+    "status": "pending",
+    "error": "429 Client Error: Too Many Requests for url: https://www.annualreports.com/HostedData/AnnualReportArchive/g/NYSE_GPS_2010.pdf"
+  },
+  {
+    "symbol": "MMM",
+    "report_period": "2010",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/m/NYSE_MMM_2010.pdf",
+    "http_status": 429,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/m/NYSE_MMM_2010.pdf",
+    "status": "pending",
+    "error": "429 Client Error: Too Many Requests for url: https://www.annualreports.com/HostedData/AnnualReportArchive/m/NYSE_MMM_2010.pdf"
+  },
+  {
+    "symbol": "MMM",
+    "report_period": "2019",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/m/NYSE_MMM_2019.pdf",
+    "http_status": 429,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/m/NYSE_MMM_2019.pdf",
+    "status": "pending",
+    "error": "429 Client Error: Too Many Requests for url: https://www.annualreports.com/HostedData/AnnualReportArchive/m/NYSE_MMM_2019.pdf"
+  },
+  {
+    "symbol": "ORCL",
+    "report_period": "2010",
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/o/NYSE_ORCL_2010.pdf",
+    "http_status": 429,
+    "resolved_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/o/NYSE_ORCL_2010.pdf",
+    "status": "pending",
+    "error": "429 Client Error: Too Many Requests for url: https://www.annualreports.com/HostedData/AnnualReportArchive/o/NYSE_ORCL_2010.pdf"
+  }
+]

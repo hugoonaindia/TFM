@@ -13,6 +13,26 @@ Estas instrucciones se aplican a toda la carpeta y sus subcarpetas. Al iniciar c
 
 ## Estado actual
 
+T200 (1 de diciembre): entrega técnica GitHub preparada por petición expresa: software exacto, maestro, diario, resultados y 37 fuentes verificadas; S38 queda local. Sin borradores de redacción. Limpieza selectiva registrada; datos/bases/modelos/pruebas preservados. Entrega verificada; commit y push autorizados por la petición. Consultar el historial Git para el identificador publicado. Ver maestro 15.26.70 y evidencias/LEEME.md.
+
+T199 (1 de diciembre): T198 finalizó complete sin bloqueos a las 09:12:01 Madrid. Ocho análisis, 24 contrastes y Ridge completos; base final y 38 fuentes SHA256 verificadas. Entrega RESULTADOS_TFM.md/.docx (14 páginas) y anexos CSV/JSON en ambas raíces. LM: 726.109 titulares sin puntuación/no explicados en evaluación; cobertura de noticias desconocida y revisión humana pendientes. Seguimiento ya PAUSED. Ver maestro 15.26.69 y pruebas/T199/verificacion_entrega.json. Sin apagado, commit ni push.
+
+T198 (1 de diciembre): reanudado T185 desde la base científica y los siete análisis verificados. PID Python 20992; inicio 2026-12-01T07:34:14.784401+00:00. Pendientes lm-t, Ridge y cierre. Logs reanudacion_T198.log y reanudacion_T198_error.log; estado vivo ejecucion.json en SSD. Sin nueva inferencia, apagado, commit ni push. Ver maestro 15.26.68.
+
+T197 (1 de diciembre): T185 interrumpido por apagado Windows a las 03:22:54 Madrid, durante lm-t. FinBERT/LM, evaluación y paneles completos por manifiestos; siete análisis complete con matrices SHA256 verificadas. lm-t, Ridge y cierre/entrega pendientes. running del registro es obsoleto, PID ausente. Aplicación solicitante del apagado WMI no identificada. Sin relanzamiento; ver maestro 15.26.67 y pruebas/T197/diagnostico.json.
+
+T196 (30 de noviembre): LM detenido con seguridad y 5.704.870 titulares confirmados preservados; reanudado en el SSD con bloques de 10.000 y cursor transaccional. FinBERT completo reutilizado, sin nueva inferencia. Progreso nativo en pruebas/T185/ejecucion.json y lm_avance.json; T195 ya no aplica. Cuatro regresiones y suites contratos/medicion superadas. Estado observado running/lm, PID 19380; ver maestro 15.26.66 y migracion_LM_T196.json. Seguimiento y entrega final pendientes.
+
+T195 (30 de noviembre): LM continúa en PID 13192 con contador externo cada minuto, sin reinicio ni cambio de backend. Estado detallado en pruebas/T185/lm_avance.json y ejecucion.json (lm_progress); porcentajes y ETA son por fase, con mínimo confirmado e incertidumbre de una fila. Primera muestra: 5.134.661/12.315.931 titulares, 41,69 %. Seguimiento T194 y entrega final pendientes; ver maestro 15.26.65.
+
+T194 (30 de noviembre): FinBERT completo (13.042.040 noticias, cinco no puntuables, CUDA); LM en curso en el SSD. Seguimiento del chat cada tres horas (`comprobar-tfm-y-preparar-resultados`); al finalizar, entregar RESULTADOS_TFM.md y .docx con resultados y flujo reproducible. Encargo en pruebas/T185/ENCARGO_RESULTADOS_Y_SEGUIMIENTO.md; ver maestro 15.26.64. Aviso e informe final pendientes; sin apagado programado.
+
+T193 (30 de noviembre): parada cooperativa confirmada con 11.320.000 noticias persistidas. Limpieza y traslado autorizado a C:\Users\hugoo\Desktop\TFM: reanudado_ssd. T184, caché y DuckDB parcial protegidos. Estado y evidencias en pruebas/T185/; ver maestro 15.26.63. Sin apagado programado.
+
+T192 (30 de noviembre): T185 falló por bloqueo SQLite a las 09:41, tras confirmar 11.140.000/13.042.040 noticias en DuckDB. Caché íntegra (`quick_check=ok`, 7.988.255 textos); modo WAL activado y ejecución reanudada a las 09:56 con CUDA verificada. El usuario canceló la orden de apagado. Estado vivo en pruebas/T185/ejecucion.json; recuperación del cursor y resultado final pendientes. Ver maestro 15.26.62.
+
+T191 (29 de noviembre): revisados código, caché e identidad; primer arranque T185 con DuckDB persistente iniciado 18:57 Europe/Madrid. Primer bloque de 10.000 confirmado a las 19:14. Estado vivo en pruebas/T185/ejecucion.json; resultado pendiente. Ver maestro 15.26.61.
+
 T189 (29 de noviembre): T185 pausado; FinBERT ya conserva DuckDB parcial y confirma cada bloque con su avance. Caché SQLite migrada, 5.836.173 textos, quick_check ok; suite medicion superada. Primer arranque con nuevo código aún pendiente. Ver maestro 15.26.60.
 
 T190 (29 de noviembre): reorganización documental sin cambios de código ni de datos. Los 22 informes técnicos sueltos se consolidan en el maestro §16 y se eliminan de la raíz; los documentos teóricos y `Bibliografia/` se trasladan a `Documentacion_teorica/`. Criterio del usuario: el maestro contiene todo el proyecto a nivel técnico y el diario justifica y declara el uso de IA. Sin commit ni push.

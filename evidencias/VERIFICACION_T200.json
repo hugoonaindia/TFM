@@ -1,0 +1,293 @@
+{
+  "record": "T200",
+  "verified_sources": 37,
+  "local_only_sources": 1,
+  "verified_contrasts": 24,
+  "relative_links": "verified",
+  "specification_section_sha256": "verified",
+  "original_T199_outputs": "verified",
+  "suites_passed": [
+    "contratos",
+    "medicion",
+    "ciencia",
+    "ridge"
+  ],
+  "files": [
+    {
+      "path": "evidencias/LEEME.md",
+      "bytes": 4380,
+      "sha256": "0fa1585ddfd0f7a5a6cfe9621dad0e57c214c284466c52d7de45d4edbb2edb1a"
+    },
+    {
+      "path": "evidencias/LIMPIEZA_T200.json",
+      "bytes": 1056,
+      "sha256": "8a5b772d23140e29777d3b1597760003f4211ca5770d79ebebbc3ff034565425"
+    },
+    {
+      "path": "evidencias/MANIFIESTO_FUENTES.json",
+      "bytes": 20826,
+      "sha256": "eff00209476f0da513285e4fe0af236e0c4d68e90d1ab6869cf068c8eb359aba"
+    },
+    {
+      "path": "evidencias/datos/All_external.csv.procedencia.json",
+      "bytes": 276,
+      "sha256": "2f84f55dfd272a7f7a0d5b12639586a4c9d74b36ebdc4d329e815941ee542550"
+    },
+    {
+      "path": "evidencias/datos/catalogo_empresas.json",
+      "bytes": 2836687,
+      "sha256": "d87c55a4776b0ec1c2d1e254571a6a34e4058f0f647357bdad7177b646050876"
+    },
+    {
+      "path": "evidencias/datos/procedencia.json",
+      "bytes": 7368,
+      "sha256": "995bcab107dc337ef17cf64e020257c17e10e919e388aecadcdd3e1efb42d1b1"
+    },
+    {
+      "path": "evidencias/entrega_T199/RESULTADOS_TFM.md",
+      "bytes": 35770,
+      "sha256": "699ff0502d0a8255bb8568b6b295f931a59edc8c94ff514bb0005a510985ff1a"
+    },
+    {
+      "path": "evidencias/entrega_T199/RESULTADOS_TFM_FUENTES.csv",
+      "bytes": 6606,
+      "sha256": "26490580fec6949f9eae11925ee607c69646741d38c0d9052102b224ee4e2c93"
+    },
+    {
+      "path": "evidencias/pruebas/T177/adquisiciones.json",
+      "bytes": 5774,
+      "sha256": "c90fab6b572c735b666465f940697075c17cfb9cb99427e57a0bebb8a6c6740e"
+    },
+    {
+      "path": "evidencias/pruebas/T177/expedientes.json",
+      "bytes": 1041495,
+      "sha256": "4f786579584c77191d3bd040f80807e65f394b932404b37285887017674e575a"
+    },
+    {
+      "path": "evidencias/pruebas/T177/verificacion_cierre.json",
+      "bytes": 4200,
+      "sha256": "50f30c75eae24392d1f52194a9cd975a3750f60d6c2c9046d1bc5f2ff97c6609"
+    },
+    {
+      "path": "evidencias/pruebas/T177/verificacion_referencias.json",
+      "bytes": 32168,
+      "sha256": "4ba89dcb838450fe0ead06a4437b6be3b57a3c0d94fc935d42b73a9af9a2c0fe"
+    },
+    {
+      "path": "evidencias/pruebas/T177/cierre-validado/poblacion_congelada.json",
+      "bytes": 776602,
+      "sha256": "ce10d486e004fc2a8ee89c34450292ccc4f0a3c47758df0b556d6aef9167f7b6"
+    },
+    {
+      "path": "evidencias/pruebas/T177/cierre-validado/precios_congelados.csv.gz",
+      "bytes": 2734474,
+      "sha256": "05e2212f4df91aa7bfba352941cfdfdc45cfdedb7032bc2e34564c629bd5dad8"
+    },
+    {
+      "path": "evidencias/pruebas/T177/cierre-validado/revision_poblacion.json",
+      "bytes": 819765,
+      "sha256": "2f2adb2fe9678dee47fbb2b07b701a36a8aee6a845c60b50d5a1c3212a2301ab"
+    },
+    {
+      "path": "evidencias/pruebas/T185/base_reutilizada.json",
+      "bytes": 159,
+      "sha256": "555809417bcc35ecdeb32319a7a368797241d71e1aaaf71308f79de063c35b9e"
+    },
+    {
+      "path": "evidencias/pruebas/T185/ejecucion.json",
+      "bytes": 1898,
+      "sha256": "1206a4262fc88052d473f8a76e1294c89fcdb60440480db17b514f51df2ef77c"
+    },
+    {
+      "path": "evidencias/pruebas/T185/ejecutar_estudio.py",
+      "bytes": 9524,
+      "sha256": "60019610460169d968f269c4aaf9dcf015267dc0d342376ffdd7daa6cdda44db"
+    },
+    {
+      "path": "evidencias/pruebas/T185/reanudar_T198.py",
+      "bytes": 7667,
+      "sha256": "4e45124b272edf4c11241914ed700b547a9cd4114354d7a31a1e5412bd35c26e"
+    },
+    {
+      "path": "evidencias/pruebas/T185/recursos.py",
+      "bytes": 7976,
+      "sha256": "fef0bb20247797c06fff8d6b6ab86d8401b499556e20b0e838ea55a1ec98e889"
+    },
+    {
+      "path": "evidencias/pruebas/T185/traslado_runtime_T193.py",
+      "bytes": 3081,
+      "sha256": "5153dec37c04aebab1d8945b7f9b528f610e09ee21ae1903d1635aa91cb67aa4"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/resultado.json",
+      "bytes": 615,
+      "sha256": "05c0a3bffd5032e0b2a1fb759ab1704cba5e6b7a5c2e52a352a573427651e3c0"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/configuraciones/asociaciones-hac.json",
+      "bytes": 1088,
+      "sha256": "6da86c9f08bb177b94593bef87eb2147f98391d006905529c6d080d910948150"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/configuraciones/asociaciones-principal.json",
+      "bytes": 1087,
+      "sha256": "dd9a2e227d4bcf33714fa62da9bbdf938c22637ff400c24328be3fc2942d73cd"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/configuraciones/asociaciones-recorte.json",
+      "bytes": 1100,
+      "sha256": "f397c42ae0c9b08a3bfd590119a344df95bc97ffb8d634ae053f30398d5a2afc"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/configuraciones/asociaciones-t.json",
+      "bytes": 1091,
+      "sha256": "16755820faea59b9e2296df1361f17a67e3aff04c63a5b842dafa8bd08c10a65"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/configuraciones/panel.json",
+      "bytes": 1058,
+      "sha256": "57339af81e75d46175e8c690fdfeaff87ebdd7e652a15c12c0abbb1c2132ea6d"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/configuraciones/ridge.json",
+      "bytes": 536,
+      "sha256": "59cd1f13a9fbdc29fa1927d88f68672c96c38765f6bb3883d82816315efcd41b"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/configuraciones/plantillas/p09_config.json",
+      "bytes": 412,
+      "sha256": "e06a36967c3b59262ccbd6f4b0209e6846469f03830b7e7ab0b69a676fb74763"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/configuraciones/plantillas/p10_config.json",
+      "bytes": 1090,
+      "sha256": "3f2826b5a9ff83eeca9d6766326441d826d27d67d5929d468d338cabdea0f319"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/configuraciones/plantillas/p10_t_config.json",
+      "bytes": 1099,
+      "sha256": "e72dcb88629f1a70a0049984aa8d323a4a9997fe52ae8ca08c859e463e518cb6"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/configuraciones/plantillas/p11_config.json",
+      "bytes": 420,
+      "sha256": "0a276ad5dc165b02525087a721ffeb266eb59cc5eff2d6a533bc95c1903b3a50"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/evaluar-mediciones/evaluacion_mediciones.json",
+      "bytes": 3726,
+      "sha256": "484561e3440749f7bad22b7a1c2931f05e2b116637c42e5e2bcf916b40a138db"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/finbert/sentimiento_manifest.json",
+      "bytes": 1528,
+      "sha256": "c1cb9245176ac09ddfa5702c7bb6fcc9217acb29e06f9a3d8cfd59adf691664a"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/finbert-hac/analisis_asociaciones.json",
+      "bytes": 12661,
+      "sha256": "5f460941a4dfd995136a2a8668214c1539eccfe7a4c69bc0b0f415baa80270bf"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/finbert-principal/analisis_asociaciones.json",
+      "bytes": 12509,
+      "sha256": "27f5052b1a259d455b66d95baf52d6ee683dac5719255ecdab5b365d6fd58c57"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/finbert-principal/matriz_analisis.json.gz",
+      "bytes": 8582968,
+      "sha256": "d2c61a444e50f13ea0f6d04f4d9577bf0820763a8a92edb06a385323531d3a0f"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/finbert-recorte/analisis_asociaciones.json",
+      "bytes": 1000468,
+      "sha256": "0057e59d05d875171ddc7cbdfd49e4c0dd7832aac5ac9539ae8f77cf0c3ad19d"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/finbert-recorte/matriz_analisis.json.gz",
+      "bytes": 9201656,
+      "sha256": "ef0510b58e84445d5ed45d97339d5dc00de05aa794eb25381daaf94342d0d6a4"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/finbert-t/analisis_asociaciones.json",
+      "bytes": 12505,
+      "sha256": "74be9255bae7a5632bd006a675c64bdc5bcd3459f77e3f70532b9dd100200189"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/lm/diccionario_manifest.json",
+      "bytes": 1198,
+      "sha256": "a5db8c153079ebf1856ae045ff6769bc468df14e37e6ab480b87236610f203f3"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/lm-hac/analisis_asociaciones.json",
+      "bytes": 12429,
+      "sha256": "aee26a3a94920acbe378f7d88ebccfe8fdd85a0219810386de7ead523d02e6cf"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/lm-principal/analisis_asociaciones.json",
+      "bytes": 12249,
+      "sha256": "68cc823a08736bde41d14d13ac6e6b0d0124d9fb1f64b4d58e23efa89a363ad4"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/lm-principal/matriz_analisis.json.gz",
+      "bytes": 4833827,
+      "sha256": "324336125d22dfc1bda47fcd90ece2b9fab68edf0e9d738a7ac3f1f4eb274bfa"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/lm-recorte/analisis_asociaciones.json",
+      "bytes": 999952,
+      "sha256": "57469eab2c26b220ab263df05d4947ee3fdc08cc6dada448c6fa1153e4dffe13"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/lm-recorte/matriz_analisis.json.gz",
+      "bytes": 4729734,
+      "sha256": "eca2f6e4b02b6369e7e56cb6f307284119c885872bdbd0c14e5a7e4549374c18"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/lm-t/analisis_asociaciones.json",
+      "bytes": 12244,
+      "sha256": "64451409db5ac74bb880b9744fd473012671a67ad3b928414623de7466c4de79"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/panel-finbert/panel_manifest.json",
+      "bytes": 1933,
+      "sha256": "e5155f9687afc849b5d8af2a00c9c2fc893bba7ed8ea977a5107a8b346425128"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/panel-lm/panel_manifest.json",
+      "bytes": 1928,
+      "sha256": "1a45b89c7ca2bef9ae450a5aae7a3a82a8ac15384bde0a1267123343466e177e"
+    },
+    {
+      "path": "evidencias/pruebas/T185/estudio/ridge/ridge.json.gz",
+      "bytes": 1364262,
+      "sha256": "239a79bcef6a2e322537df08fa221c607c1bcec3327cdbb7787bc16ac44481df"
+    },
+    {
+      "path": "evidencias/pruebas/T198/verificacion_previa.json",
+      "bytes": 2836,
+      "sha256": "f62ee5d67f0b2b3c62e474e0cbc65599238927365dbf02797fef3d11524f846c"
+    },
+    {
+      "path": "evidencias/pruebas/T199/cerrar_entrega.py",
+      "bytes": 7861,
+      "sha256": "8f3e6832f8c89baea633046d711b8c85c062a2e6965627be4d87e45acfffb2cb"
+    },
+    {
+      "path": "evidencias/pruebas/T199/crear_documento.py",
+      "bytes": 32125,
+      "sha256": "b274032c72c9128edd85031694ed69f861acd54abd5798d130a2136fad21ea15"
+    },
+    {
+      "path": "evidencias/pruebas/T199/extraer.py",
+      "bytes": 4192,
+      "sha256": "0405afc4c2182e3bdd50b8102b5fa1e681122ab96a24d124f3ab15841f5cc921"
+    },
+    {
+      "path": "evidencias/pruebas/T199/verificacion_entrega.json",
+      "bytes": 1412,
+      "sha256": "507040cbc301b6fe8d39b7914fce61e6fbc61aad651623b2c3106dbc8a9f13ce"
+    }
+  ],
+  "total_evidence_bytes": 39213551
+}

@@ -45,3 +45,9 @@ Documentacion_teorica/Guía para la elaboración Trabajo Fin de Estudios 2026.pd
 # Sistema
 Thumbs.db
 .DS_Store
+
+# Temporales y borradores de redacción excluidos de la entrega técnica T200
+/tmp/
+/.ruff_cache/
+/Documentacion_teorica/Borrador_TFE_Sentimiento_y_Asimetria_Bursatil.*
+/TRASLADADO_AL_SSD_T193.txt

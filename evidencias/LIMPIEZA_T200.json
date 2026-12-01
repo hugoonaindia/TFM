@@ -1,0 +1,30 @@
+[
+  {
+    "path": "Borrador_TFE_Sentimiento_y_Asimetria_Bursatil.docx",
+    "sha256": "453d64e9701445ad45ddfa39f1bec882e34466319600e2f6be3534fd307f28ed",
+    "reason": "Duplicado exacto; copia conservada localmente en Documentacion_teorica, excluida de publicación."
+  },
+  {
+    "path": "Borrador_TFE_Sentimiento_y_Asimetria_Bursatil.md",
+    "sha256": "8cca9fc322e0df1d01636f6def5dd0a8b3536fcf5d2366ac90395d8637f4ca5b",
+    "reason": "Duplicado exacto; copia conservada localmente en Documentacion_teorica, excluida de publicación."
+  },
+  {
+    "path": "tmp",
+    "files": 41,
+    "bytes": 4798063,
+    "reason": "Temporales, cachés y redacción excluida por indicación del usuario."
+  },
+  {
+    "path": ".ruff_cache",
+    "files": 24,
+    "bytes": 4542,
+    "reason": "Temporales, cachés y redacción excluida por indicación del usuario."
+  },
+  {
+    "path": "software/__pycache__",
+    "files": 4,
+    "bytes": 2171545,
+    "reason": "Temporales, cachés y redacción excluida por indicación del usuario."
+  }
+]

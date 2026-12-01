@@ -1,0 +1,123 @@
+{
+  "manifest_verified": true,
+  "selected": 50,
+  "cut_rank": 60,
+  "cut_ticker": "LLY",
+  "reviewed": 60,
+  "excluded": [
+    {
+      "rank": 10,
+      "company": "sec:914208",
+      "reason": "Bermuda es jurisdicción de incorporación de InvescoLtd. durante2019; incumple el requisito de acción ordinaria de empresaUS del estudio."
+    },
+    {
+      "rank": 17,
+      "company": "sec:1326801",
+      "reason": "La acción pública FB comenzó con la IPO de mayo de 2012; no estuvo cotizada durante todo 2010–2019 y no cumple el requisito de continuidad del instrumento de D04."
+    },
+    {
+      "rank": 27,
+      "company": "sec:1613103",
+      "reason": "Medtronicplc es emisor irlandés desde la sucesión2015, no acción de emisorUS durante todo2010–2019; la continuidad de ticker no elimina esa jurisdicción."
+    },
+    {
+      "rank": 40,
+      "company": "sec:1105705",
+      "reason": "La acciónTWX queda convertida en1.437accionesAT&T+53.75USD el14junio2018; la serie deTWX ya no cubre el95% del periodo2010–2019. No se encadena la acción deotra empresaadquirente comoTWX."
+    },
+    {
+      "rank": 41,
+      "company": "sec:72333",
+      "reason": "price_series_unavailable"
+    },
+    {
+      "rank": 43,
+      "company": "sec:87347",
+      "reason": "El emisor SchlumbergerN.V. está incorporado enCuraçao en2019; no satisface emisorUS aunque tenga oficinas y cotización estadounidenses."
+    },
+    {
+      "rank": 48,
+      "company": "sec:1730168",
+      "reason": "La redomiciliación Singapur→Delaware delAVGO surte efecto bursátil5abril2018. El tramo previo no es acción de emisorUS; el tramoUS no cubre95% de2010–2019. El canje/ticker continuo no convierte retrospectivamente el domicilio extranjero enUS."
+    },
+    {
+      "rank": 49,
+      "company": "orig:EWJ",
+      "reason": "EWJ es una participación del fondo iShares MSCI Japan ETF, no una acción ordinaria de una empresa estadounidense; queda fuera de D04."
+    },
+    {
+      "rank": 56,
+      "company": "sec:1623613",
+      "reason": "MylanN.V. es nueva sociedad pública organizada enPaísesBajos al27febrero2015; no cumple el requisito de emisorUS del periodo. Fuente primaria es el comunicado del emisor, alojado por su distribuidor."
+    },
+    {
+      "rank": 58,
+      "company": "sec:1585364",
+      "reason": "PerrigoCompanyplc está incorporada enIrlanda desde28junio2013 y sucedió al emisorMichigan18diciembre2013; el instrumentoPRGO del periodo posterior no es de emisorUS."
+    }
+  ],
+  "blockers": [],
+  "python": "3.14.7",
+  "pypdf": "7.1.0",
+  "duckdb": "2.0.0",
+  "exchange_calendars": "4.11.3",
+  "price_file": "D:\\proyectos\\TFM\\pruebas\\T177\\cierre-validado\\precios_congelados.csv",
+  "price_rows": 131478,
+  "series": 51,
+  "sessions_by_series": {
+    "sec:19617": 2578,
+    "sec:320193": 2578,
+    "sec:895421": 2578,
+    "sec:1059556": 2578,
+    "sec:886982": 2578,
+    "sec:2012383": 2578,
+    "sec:1021860": 2578,
+    "sec:831001": 2578,
+    "sec:70858": 2578,
+    "sec:789019": 2578,
+    "sec:1390777": 2578,
+    "sec:1018724": 2578,
+    "sec:72971": 2578,
+    "sec:12927": 2578,
+    "sec:732712": 2578,
+    "sec:732717": 2578,
+    "sec:39911": 2578,
+    "sec:66740": 2578,
+    "sec:1341439": 2578,
+    "sec:51143": 2578,
+    "sec:50863": 2578,
+    "sec:104169": 2578,
+    "sec:78003": 2578,
+    "sec:858877": 2578,
+    "sec:1065280": 2578,
+    "sec:21344": 2578,
+    "sec:63908": 2578,
+    "sec:56873": 2578,
+    "sec:1048911": 2578,
+    "sec:1166691": 2578,
+    "sec:804328": 2578,
+    "sec:354950": 2578,
+    "sec:794367": 2578,
+    "sec:45012": 2578,
+    "sec:1045810": 2578,
+    "sec:1739940": 2578,
+    "sec:936468": 2578,
+    "sec:882095": 2578,
+    "sec:1141391": 2578,
+    "sec:106040": 2578,
+    "sec:4962": 2578,
+    "sec:1099219": 2578,
+    "sec:9389": 2578,
+    "sec:885725": 2578,
+    "sec:97476": 2578,
+    "sec:1108524": 2578,
+    "sec:1701605": 2578,
+    "sec:920760": 2578,
+    "sec:875045": 2578,
+    "sec:59478": 2578,
+    "SPY": 2578
+  },
+  "dates_equal": true,
+  "positive_prices": true,
+  "duplicate_free": true
+}

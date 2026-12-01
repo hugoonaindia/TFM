@@ -1,0 +1,49 @@
+{
+  "status": "complete",
+  "stage": "finalizado",
+  "pid": 20992,
+  "started_at": "2026-12-01T07:34:14.784401+00:00",
+  "budget": {
+    "duckdb_memory_limit": "6.0 GiB",
+    "duckdb_threads": 2
+  },
+  "memory_estimate": 12176169574,
+  "required_available": 12884901888,
+  "memory": {
+    "ram_total": 33346736128,
+    "ram_available": 19660681216,
+    "process_working_set": 139948032,
+    "process_private": 392568832,
+    "process_peak_working_set": 6646665216
+  },
+  "git_commit": "db4b83b10da9d636ca906b31be578eee0eedddbe",
+  "git_dirty": true,
+  "backend_sha256": "955f4647af74e554b4c5bd4b6f43f0bb519d473f27a188953d278fde94e4a49d",
+  "runtime_resources_sha256": "fef0bb20247797c06fff8d6b6ab86d8401b499556e20b0e838ea55a1ec98e889",
+  "launcher_sha256": "60019610460169d968f269c4aaf9dcf015267dc0d342376ffdd7daa6cdda44db",
+  "frozen_population_sha256": "ce10d486e004fc2a8ee89c34450292ccc4f0a3c47758df0b556d6aef9167f7b6",
+  "updated_at": "2026-12-01T08:12:01.492805+00:00",
+  "intervention": "T198",
+  "resume_script_sha256": "4e45124b272edf4c11241914ed700b547a9cd4114354d7a31a1e5412bd35c26e",
+  "result": {
+    "status": "complete",
+    "frozen_population_sha256": "ce10d486e004fc2a8ee89c34450292ccc4f0a3c47758df0b556d6aef9167f7b6",
+    "database": "C:\\Users\\hugoo\\Desktop\\TFM\\pruebas\\T185\\estudio\\lm\\diccionario.duckdb",
+    "measurements": {
+      "finbert": "3b7e4115664d0966de9803550a5c9f572d7e41ec04383bbf519ee09a99c11475",
+      "lm": "b4a6b0558659e56eb51defae590e50c65c2794cb428974c7ff3851dac0daa4db"
+    },
+    "blocked": {},
+    "resumption": "T198",
+    "preserved_analyses": [
+      "finbert-principal",
+      "finbert-recorte",
+      "finbert-hac",
+      "finbert-t",
+      "lm-principal",
+      "lm-recorte",
+      "lm-hac"
+    ],
+    "database_sha256": "25b62e4547bef1e7f141250551b9a9c75e830673bf410d9908aa462eb785ca13"
+  }
+}

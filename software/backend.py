@@ -6048,7 +6048,7 @@ def analizar_asociaciones(db_path: Path, measurement_id: str, ctx: ExecutionCont
 
 
 def aplicar_sentimiento_diccionario(db_path: Path, dict_path: Path,
-                                    ctx: ExecutionContext | None = None) -> dict:
+                                    ctx: ExecutionContext | None = None, *, block_size: int = 10000) -> dict:
     """Puntua titulares con el diccionario Loughran-McDonald.
 
     Escala nativa: recuentos de palabras positivas y negativas divididos por
@@ -6102,93 +6102,198 @@ def aplicar_sentimiento_diccionario(db_path: Path, dict_path: Path,
         raise ValueError("El diccionario no contiene palabras de polaridad utilizables.")
     if words_pos & words_neg:
         raise ValueError("El diccionario contiene palabras en ambas polaridades.")
+    if not isinstance(block_size, int) or isinstance(block_size, bool) or block_size < 1:
+        raise ValueError("El bloque LM debe ser un entero positivo.")
     if ctx is None:
         ctx = ExecutionContext("dict", Path(gettempdir()) / "tfm_dict", Event(), lambda _: None)
     ctx.output_dir.mkdir(parents=True, exist_ok=True)
     output = ctx.output_dir / "diccionario.duckdb"
-    if output.exists():
-        raise FileExistsError(output)
+    staged = ctx.output_dir / "diccionario_parcial.duckdb"
+    identity_path = ctx.output_dir / "diccionario_parcial.json"
+    manifest_path = ctx.output_dir / "diccionario_manifest.json"
     stamp = fingerprint(db_path)
-    import hashlib as _h
-    code_sha = _h.sha256(Path(__file__).read_bytes()).hexdigest()
-    measurement_id = sha256(json_bytes(["loughran_mcdonald", code_sha, dictionary_sha, "dict_v2"]))
-    with TemporaryDirectory(dir=ctx.output_dir) as temporary:
-        staged = Path(temporary) / "diccionario.duckdb"
-        _copiar_duckdb_estable(db_path, staged)
-        source_hash = hash_file(staged, ctx)
-        with closing(duckdb.connect(str(staged))) as connection:
-            connection.execute("""CREATE TABLE IF NOT EXISTS sentiment_titles (
-                news_id VARCHAR NOT NULL, measurement_id VARCHAR NOT NULL,
-                label VARCHAR NOT NULL, p_positive DOUBLE NOT NULL, p_negative DOUBLE NOT NULL,
-                p_neutral DOUBLE NOT NULL, token_count BIGINT NOT NULL, truncated BOOLEAN NOT NULL,
-                language_signal VARCHAR NOT NULL, PRIMARY KEY (news_id, measurement_id))""")
-            connection.execute("DELETE FROM sentiment_titles WHERE measurement_id=?", [measurement_id])
-            connection.execute("DELETE FROM sentiment WHERE measurement_id=?", [measurement_id])
-            connection.execute("DELETE FROM measurements WHERE measurement_id=?", [measurement_id])
-            rows = connection.execute(
-                "SELECT news_id, COALESCE(title_clean, title_original) FROM news "
-                "WHERE trim(coalesce(title_clean, title_original, '')) <> ''").fetchall()
-            por_noticia = {}
-            for news_id, title in rows:
-                check_cancelled(ctx)
-                tokens = re.findall(r"[a-z]+(?:'[a-z]+)?", title.lower())
-                n = len(tokens)
-                if not n:
-                    continue
-                pos = sum(1 for t in tokens if t in words_pos)
-                neg = sum(1 for t in tokens if t in words_neg)
-                por_noticia[news_id] = (pos, neg, n, indicio_idioma_titular(title))
-            del rows
-            connection.execute(
-                "INSERT INTO measurements VALUES (?,?,?,?,?,?)",
-                [measurement_id, "loughran_mcdonald", dictionary_sha, "lexical_regex_v1",
-                 json.dumps({"scope": "title", "by_title": True,
-                             "positive_words": len(words_pos), "negative_words": len(words_neg),
-                             "dictionary_sha256": dictionary_sha, "scale": "lexical_frequency",
-                             "label_rule": "positive_if_pos_gt_neg_negative_if_neg_gt_pos_else_neutral",
-                             "negation": "not_applied", "negation_status": "exploratory_pending_D07"}),
-                 code_sha])
-            # Puntuación por titular: ambos sistemas procesan la misma muestra.
-            for news_id, (pos, neg, n, señal) in por_noticia.items():
-                label = "positive" if pos > neg else ("negative" if neg > pos else "neutral")
-                connection.execute("INSERT INTO sentiment_titles VALUES (?,?,?,?,?,?,?,?,?)",
-                                   [news_id, measurement_id, label, pos / n, neg / n,
-                                    (n - pos - neg) / n, n, False, señal])
-            # Insertar por asignacion aceptada + por titular sin vinculo (counts 0)
-            assignments = connection.execute(
-                "SELECT DISTINCT news_id, company_id FROM assignments WHERE validity_status='accepted'").fetchall()
-            inserted = 0
-            unscored = 0
-            for news_id, company_id in assignments:
-                check_cancelled(ctx)
-                if news_id not in por_noticia:
-                    connection.execute("INSERT INTO sentiment VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                                       [news_id, company_id, measurement_id, None, None, None, None,
-                                        None, None, None, "not_scored", False, "title_missing_or_zero_lexical_tokens"])
-                    unscored += 1
-                    continue
-                pos, neg, n, _ = por_noticia[news_id]
-                label = "positive" if pos > neg else ("negative" if neg > pos else "neutral")
-                connection.execute(
-                    "INSERT INTO sentiment VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    [news_id, company_id, measurement_id, label, pos / n, neg / n, (n - pos - neg) / n,
-                     pos, neg, n, "scored", False, None])
-                inserted += 1
-            connection.execute("CHECKPOINT")
-        check_cancelled(ctx)
+    code_sha = _hash_archivo(Path(__file__))
+    expected = {"schema_version": 1, "source_path": str(db_path),
+                "source_fingerprint": list(stamp), "dictionary_sha256": dictionary_sha,
+                "storage_code_sha256": code_sha}
+    if output.exists() and manifest_path.exists():
+        published = json.loads(manifest_path.read_bytes())
+        if (published.get("status") != "complete"
+                or published.get("source_fingerprint") != list(stamp)
+                or published.get("dictionary", {}).get("sha256") != dictionary_sha
+                or published.get("storage_code_sha256") != code_sha
+                or _hash_archivo(output) != published["output"]["sha256"]):
+            raise ValueError("La medición LM publicada no corresponde a esta ejecución.")
+        return {**published["result"], "database_path": str(output)}
+    if staged.exists() or output.exists():
+        if not identity_path.exists():
+            raise ValueError("La base LM parcial carece de identidad; se conserva.")
+        identity = json.loads(identity_path.read_bytes())
+        if any(identity.get(key) != value for key, value in expected.items()):
+            raise ValueError("El punto de recuperación LM no coincide con fuente, diccionario o código.")
+    else:
+        if identity_path.exists():
+            raise ValueError("Existe identidad LM sin base parcial; revisar los artefactos conservados.")
+        copying = ctx.output_dir / "diccionario_copiando.duckdb"
+        copying.unlink(missing_ok=True)
+        _copiar_duckdb_estable(db_path, copying)
+        source_hash = hash_file(copying, ctx)
         check_unchanged(db_path, stamp)
-        check_unchanged(dict_path, dictionary_stamp)
-        staged.rename(output)
-    check_unchanged(db_path, stamp)
-    result = {"measurement_id": measurement_id, "assignments": inserted, "unscored_assignments": unscored,
-              "scored_titles": len(por_noticia), "positive_words": len(words_pos), "negative_words": len(words_neg),
-              "database_path": str(output)}
-    write_json(ctx.output_dir / "diccionario_manifest.json", {
-        "status": "complete", "run_id": ctx.run_id, "result": result,
-        "source": {"path": str(db_path), "sha256": source_hash},
-        "dictionary": {"path": str(dict_path), "sha256": dictionary_sha},
-        "output": {"path": str(output), "sha256": hash_file(output, ctx)}, "code_sha256": code_sha})
+        identity = {**expected, "source_sha256": source_hash, "origin_code_sha256": code_sha,
+                    "measurement_id": sha256(json_bytes(["loughran_mcdonald", code_sha,
+                                                          dictionary_sha, "dict_v2"])),
+                    "adopted_legacy": False}
+        write_json(identity_path, identity)
+        copying.rename(staged)
+    origin_code = identity["origin_code_sha256"]
+    measurement_id = identity["measurement_id"]
+    if measurement_id != sha256(json_bytes(["loughran_mcdonald", origin_code, dictionary_sha, "dict_v2"])):
+        raise ValueError("La identidad de la medición LM no reproduce su algoritmo original.")
+    source_hash = identity["source_sha256"]
+    working = staged if staged.exists() else output
+    rules = {"scope": "title", "by_title": True, "positive_words": len(words_pos),
+             "negative_words": len(words_neg), "dictionary_sha256": dictionary_sha,
+             "scale": "lexical_frequency", "label_rule": "positive_if_pos_gt_neg_negative_if_neg_gt_pos_else_neutral",
+             "negation": "not_applied", "negation_status": "exploratory_pending_D07"}
+
+    def score(title):
+        tokens = re.findall(r"[a-z]+(?:'[a-z]+)?", (title or "").lower())
+        n = len(tokens)
+        if not n:
+            return None
+        pos = sum(t in words_pos for t in tokens)
+        neg = sum(t in words_neg for t in tokens)
+        label = "positive" if pos > neg else ("negative" if neg > pos else "neutral")
+        return label, pos / n, neg / n, (n - pos - neg) / n, pos, neg, n
+
+    with closing(duckdb.connect(str(working))) as con:
+        con.execute("""CREATE TABLE IF NOT EXISTS sentiment_titles (
+            news_id VARCHAR NOT NULL, measurement_id VARCHAR NOT NULL,
+            label VARCHAR NOT NULL, p_positive DOUBLE NOT NULL, p_negative DOUBLE NOT NULL,
+            p_neutral DOUBLE NOT NULL, token_count BIGINT NOT NULL, truncated BOOLEAN NOT NULL,
+            language_signal VARCHAR NOT NULL, PRIMARY KEY (news_id, measurement_id))""")
+        row = con.execute("SELECT * FROM measurements WHERE measurement_id=?", [measurement_id]).fetchone()
+        if row:
+            if (row[1:4] != ("loughran_mcdonald", dictionary_sha, "lexical_regex_v1")
+                    or row[5] != origin_code or json.loads(row[4]) != rules):
+                raise ValueError("Las reglas de la medición LM existente no coinciden.")
+        else:
+            if identity.get("adopted_legacy"):
+                raise ValueError("No aparece la medición original en la base adoptada.")
+            con.execute("INSERT INTO measurements VALUES (?,?,?,?,?,?)",
+                        [measurement_id, "loughran_mcdonald", dictionary_sha, "lexical_regex_v1", json.dumps(rules), origin_code])
+        con.execute("CREATE TABLE IF NOT EXISTS lm_progress (singleton INTEGER PRIMARY KEY, payload JSON, processed_news BIGINT)")
+        saved = con.execute("SELECT payload FROM lm_progress WHERE singleton=1").fetchone()
+        if saved:
+            progress = json.loads(saved[0])
+            if (progress["measurement_id"], progress["source_sha256"], progress["storage_code_sha256"]) != (measurement_id, source_hash, code_sha):
+                raise ValueError("El cursor LM no pertenece a esta medición.")
+        else:
+            baseline = con.execute("SELECT count(*) FROM sentiment_titles WHERE measurement_id=?", [measurement_id]).fetchone()[0]
+            count, unscored = con.execute("SELECT count(*),count(*) FILTER(WHERE status='not_scored') FROM sentiment WHERE measurement_id=?", [measurement_id]).fetchone()
+            progress = {"measurement_id": measurement_id, "source_sha256": source_hash,
+                        "storage_code_sha256": code_sha, "phase": "titles", "last_rowid": -1,
+                        "processed_news": 0, "baseline_titles": baseline,
+                        "last_news_id": None, "last_company_id": None,
+                        "assignments_done": count, "unscored_assignments": unscored}
+            con.execute("INSERT INTO lm_progress VALUES (1,?,0)", [json.dumps(progress)])
+        total_news = con.execute("SELECT count(*) FROM news WHERE trim(coalesce(title_clean,title_original,''))<>''").fetchone()[0]
+
+        def commit_block(table, values):
+            transfer = ctx.output_dir / "lm_transfer.csv"
+            try:
+                if values:
+                    with transfer.open("w", encoding="utf-8", newline="") as stream:
+                        csv.writer(stream).writerows(values)
+                con.execute("BEGIN TRANSACTION")
+                try:
+                    if values:
+                        escaped = str(transfer).replace("'", "''")
+                        con.execute(f"COPY {table} FROM '{escaped}' (FORMAT CSV, HEADER FALSE, NULL '')")
+                    con.execute("INSERT OR REPLACE INTO lm_progress VALUES (1,?,?)",
+                                [json.dumps(progress), progress["processed_news"]])
+                    con.execute("COMMIT")
+                except BaseException:
+                    con.execute("ROLLBACK")
+                    raise
+            finally:
+                transfer.unlink(missing_ok=True)
+
+        if progress["phase"] == "titles":
+            ctx.emit(f"LM recuperado: {progress['baseline_titles']:,} titulares previos; cursor {progress['last_rowid']}.")
+            with closing(con.cursor()) as reader:
+                reader.execute("""SELECT n.rowid,n.news_id,coalesce(n.title_clean,n.title_original)
+                    FROM news n WHERE n.rowid>? AND trim(coalesce(n.title_clean,n.title_original,''))<>''
+                    AND NOT EXISTS (SELECT 1 FROM sentiment_titles t WHERE t.news_id=n.news_id AND t.measurement_id=?)
+                    ORDER BY n.rowid""", [progress["last_rowid"], measurement_id])
+                while block := reader.fetchmany(block_size):
+                    check_cancelled(ctx)
+                    values = []
+                    for _, nid, title in block:
+                        value = score(title)
+                        if value is not None:
+                            label, pp, pn, pu, _, _, n = value
+                            values.append((nid,measurement_id,label,pp,pn,pu,n,False,indicio_idioma_titular(title)))
+                    progress["last_rowid"] = block[-1][0]
+                    progress["processed_news"] += len(block)
+                    commit_block("sentiment_titles",values)
+                    done = progress["baseline_titles"]+progress["processed_news"]
+                    _informar(ctx,done,total_news,f"LM · titulares procesados · {done:,}/{total_news:,}")
+            progress["phase"] = "assignments"
+            commit_block("sentiment_titles",[])
+        if progress["phase"] == "assignments":
+            total_assignments = con.execute("SELECT count(*) FROM (SELECT DISTINCT news_id,company_id FROM assignments WHERE validity_status='accepted')").fetchone()[0]
+            with closing(con.cursor()) as reader:
+                reader.execute("""WITH accepted AS (SELECT DISTINCT news_id,company_id FROM assignments WHERE validity_status='accepted')
+                    SELECT a.news_id,a.company_id,coalesce(n.title_clean,n.title_original),
+                           t.label,t.p_positive,t.p_negative,t.p_neutral,t.token_count
+                    FROM accepted a LEFT JOIN news n ON n.news_id=a.news_id
+                    LEFT JOIN sentiment_titles t ON t.news_id=a.news_id AND t.measurement_id=?
+                    WHERE (?::VARCHAR IS NULL OR a.news_id>? OR (a.news_id=? AND a.company_id>?))
+                    AND NOT EXISTS (SELECT 1 FROM sentiment s WHERE s.measurement_id=? AND s.news_id=a.news_id AND s.company_id=a.company_id)
+                    ORDER BY a.news_id,a.company_id""",
+                    [measurement_id,progress["last_news_id"],progress["last_news_id"],progress["last_news_id"],progress["last_company_id"],measurement_id])
+                while block := reader.fetchmany(block_size):
+                    check_cancelled(ctx)
+                    values = []
+                    for nid,cid,title,label,pp,pn,pu,tokens in block:
+                        value = score(title)
+                        if value is None:
+                            values.append((nid,cid,measurement_id,None,None,None,None,None,None,None,"not_scored",False,"title_missing_or_zero_lexical_tokens"))
+                            progress["unscored_assignments"] += 1
+                        else:
+                            expected_label,p_pos,p_neg,p_neu,pos,neg,n = value
+                            if (label,pp,pn,pu,tokens) != (expected_label,p_pos,p_neg,p_neu,n):
+                                raise ValueError("La puntuación LM guardada no reproduce el titular y diccionario.")
+                            values.append((nid,cid,measurement_id,label,pp,pn,pu,pos,neg,n,"scored",False,None))
+                    progress["last_news_id"],progress["last_company_id"] = block[-1][:2]
+                    progress["assignments_done"] += len(block)
+                    commit_block("sentiment",values)
+                    done = progress["assignments_done"]
+                    _informar(ctx,done,total_assignments,f"LM · asignaciones confirmadas · {done:,}/{total_assignments:,}")
+            progress["phase"] = "complete"
+            commit_block("sentiment",[])
+        scored_titles = con.execute("SELECT count(*) FROM sentiment_titles WHERE measurement_id=?", [measurement_id]).fetchone()[0]
+        if identity.get("target_scored_titles") is not None and scored_titles != identity["target_scored_titles"]:
+            raise ValueError("El total LM no coincide con el conjunto puntuable preservado.")
+        con.execute("CHECKPOINT")
+    check_cancelled(ctx)
+    check_unchanged(db_path,stamp)
+    check_unchanged(dict_path,dictionary_stamp)
+    result = {"measurement_id":measurement_id,"assignments":progress["assignments_done"]-progress["unscored_assignments"],
+              "unscored_assignments":progress["unscored_assignments"],"scored_titles":scored_titles,
+              "positive_words":len(words_pos),"negative_words":len(words_neg),"database_path":str(output)}
+    if working != output:
+        working.rename(output)
+    write_json(manifest_path,{"status":"complete","run_id":ctx.run_id,"result":result,
+               "source":{"path":str(db_path),"sha256":source_hash},"source_fingerprint":list(stamp),
+               "dictionary":{"path":str(dict_path),"sha256":dictionary_sha},
+               "output":{"path":str(output),"sha256":hash_file(output,ctx)},
+               "code_sha256":origin_code,"storage_code_sha256":code_sha,
+               "adopted_legacy":identity.get("adopted_legacy",False),"block_size":block_size})
+    identity_path.unlink()
     return result
+
 
 
 def _ridge_improvement(reference, text):

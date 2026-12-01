@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "intervencion": "T074",
+  "carpeta_datos": "datos/",
+  "csv": [
+    {
+      "file": "All_external.csv",
+      "bytes": 5731397037,
+      "sha256": "5d4c018036bd82ca821da71b7a9c0c7db3289642e0fc6f897ea69f4a0c5135c3",
+      "source": "Zihan1004/FNSPID · Stock_news/All_external.csv · revisión bf9189c41527198897d1af3e17b1a0095279fc45",
+      "producer_run_id": "56df4ab0d4134b20a805e33b64a388c6",
+      "producer_manifest": "C:\\Users\\hugoo\\Desktop\\TFM\\output\\runs\\56df4ab0d4134b20a805e33b64a388c6\\manifest.json",
+      "relocated_from": "trabajo/csv_originales/5d4c018036bd82ca821da71b7a9c0c7db3289642e0fc6f897ea69f4a0c5135c3/publicados/All_external.csv/datos/All_external.csv"
+    },
+    {
+      "file": "2017_processed.csv",
+      "bytes": 3635837,
+      "sha256": "7340b4fcf7793eb2c1b18084599dc92dba6699b40d07f63f9cfaace44910da0a",
+      "rows": 403,
+      "columns": 169,
+      "source_file": "2017_processed.json.xz",
+      "source_compressed_bytes": 640040,
+      "source_compressed_sha256": "ec812bf7a9204e2a58893534a1b7d60ea0b125ead1ef03ce13dfe4e225dca5c7",
+      "nonfinite_values_replaced_by_null": 263
+    },
+    {
+      "file": "2018_processed.csv",
+      "bytes": 3954669,
+      "sha256": "8a39b81bcf0d65dbaeeba96c632de25701e2b26a324e7bbc9c52c4e049b35787",
+      "rows": 407,
+      "columns": 169,
+      "source_file": "2018_processed.json.xz",
+      "source_compressed_bytes": 700740,
+      "source_compressed_sha256": "4fef778cd41dca332202e3168659f2734e5fde3fe8fb731b4facf970bbf96fd7",
+      "nonfinite_values_replaced_by_null": 228
+    },
+    {
+      "file": "2019_processed.csv",
+      "bytes": 14332713,
+      "sha256": "086cff2ffa1ad873dc7b9a0402976b2ce206f6fe24ef064b486b5a8dd254838c",
+      "rows": 1588,
+      "columns": 169,
+      "source_file": "2019_processed.json.xz",
+      "source_compressed_bytes": 2226252,
+      "source_compressed_sha256": "14d5dd5888cbe2ebfb633d7cc1d62be59095986c4f2730fdeb61d08ad227a091",
+      "nonfinite_values_replaced_by_null": 728
+    },
+    {
+      "file": "2020_processed.csv",
+      "bytes": 31787115,
+      "sha256": "ba495fb5eedb0dba032ffb7db2a69b0bf193d6bd208da39def5d825850a537ee",
+      "rows": 1855,
+      "columns": 169,
+      "source_file": "2020_processed.json.xz",
+      "source_compressed_bytes": 2175820,
+      "source_compressed_sha256": "0a7270bc649664f4b64d121d7aac502761226e0bac5e97f5a430125c2bbd6530",
+      "nonfinite_values_replaced_by_null": 663
+    },
+    {
+      "file": "2021_processed.csv",
+      "bytes": 451781703,
+      "sha256": "61ac8fba11b68dea4478df61ead53a1371917a38d1dfa56f1ba1773def7d0025",
+      "rows": 20706,
+      "columns": 169,
+      "source_file": "2021_processed.json.xz",
+      "source_compressed_bytes": 29589304,
+      "source_compressed_sha256": "674269a27be3f5fde07b89fc04121e324fd1c71b962ba8c16a3ffa13299b6b61",
+      "nonfinite_values_replaced_by_null": 8608
+    },
+    {
+      "file": "2022_processed.csv",
+      "bytes": 220057512,
+      "sha256": "41e50e1ee228837a0312283ff221a06db147db759b3be8198b9451422e387e6b",
+      "rows": 21204,
+      "columns": 169,
+      "source_file": "2022_processed.json.xz",
+      "source_compressed_bytes": 33106084,
+      "source_compressed_sha256": "e6ed919491ffee6bbba2de374e274d354228d27ed84bb490ad78624ff22f4e2d",
+      "nonfinite_values_replaced_by_null": 9535
+    },
+    {
+      "file": "2023_processed.csv",
+      "bytes": 261081012,
+      "sha256": "c05a8007ee0305de6f04a7bff776e50405b5253263c18b48d55598a399401f77",
+      "rows": 24811,
+      "columns": 169,
+      "source_file": "2023_processed.json.xz",
+      "source_compressed_bytes": 37480836,
+      "source_compressed_sha256": "2f1b0d0b4648ceaa9370f1540bbd19206062e5e0d5108372900fa5e9a619fa0d",
+      "nonfinite_values_replaced_by_null": 10701
+    }
+  ],
+  "yahoo_finance": {
+    "repo": "luckycat37/financial-news-dataset",
+    "revision": "6d997eb7c8293502ac3533fe559285531f5c3619",
+    "retrieved_at_utc": "2026-11-15T09:45:14Z",
+    "inventory_sha256": "c325209462484be9c4acaed9ac82c642d228a1b702ff9ea15feefe8ef669d454",
+    "source_card": "https://huggingface.co/datasets/luckycat37/financial-news-dataset",
+    "license_as_declared": "CC BY-NC-SA 4.0 / no comercial, declaración del distribuidor; no se verifican los derechos de los artículos originales.",
+    "readme_sha256": "c7a57e09faf78e6281d25dfbfee56bd87cde3967ed980242465d89abfaa0cad9",
+    "conversion": {
+      "records": 70974,
+      "shared_columns": 169,
+      "nested_lists_and_objects": "JSON válido serializado dentro de cada celda CSV",
+      "nonfinite_values": "NaN e infinitos convertidos a null; 30.726 valores",
+      "exploration_report": "yahoo_exploracion_preliminar.json",
+      "is_formal_audit": false
+    },
+    "compressed_originals": [
+      {
+        "file": "2017_processed.json.xz",
+        "bytes": 640040,
+        "sha256": "ec812bf7a9204e2a58893534a1b7d60ea0b125ead1ef03ce13dfe4e225dca5c7",
+        "url": "https://huggingface.co/datasets/luckycat37/financial-news-dataset/resolve/6d997eb7c8293502ac3533fe559285531f5c3619/2017_processed.json.xz?download=true"
+      },
+      {
+        "file": "2018_processed.json.xz",
+        "bytes": 700740,
+        "sha256": "4fef778cd41dca332202e3168659f2734e5fde3fe8fb731b4facf970bbf96fd7",
+        "url": "https://huggingface.co/datasets/luckycat37/financial-news-dataset/resolve/6d997eb7c8293502ac3533fe559285531f5c3619/2018_processed.json.xz?download=true"
+      },
+      {
+        "file": "2019_processed.json.xz",
+        "bytes": 2226252,
+        "sha256": "14d5dd5888cbe2ebfb633d7cc1d62be59095986c4f2730fdeb61d08ad227a091",
+        "url": "https://huggingface.co/datasets/luckycat37/financial-news-dataset/resolve/6d997eb7c8293502ac3533fe559285531f5c3619/2019_processed.json.xz?download=true"
+      },
+      {
+        "file": "2020_processed.json.xz",
+        "bytes": 2175820,
+        "sha256": "0a7270bc649664f4b64d121d7aac502761226e0bac5e97f5a430125c2bbd6530",
+        "url": "https://huggingface.co/datasets/luckycat37/financial-news-dataset/resolve/6d997eb7c8293502ac3533fe559285531f5c3619/2020_processed.json.xz?download=true"
+      },
+      {
+        "file": "2021_processed.json.xz",
+        "bytes": 29589304,
+        "sha256": "674269a27be3f5fde07b89fc04121e324fd1c71b962ba8c16a3ffa13299b6b61",
+        "url": "https://huggingface.co/datasets/luckycat37/financial-news-dataset/resolve/6d997eb7c8293502ac3533fe559285531f5c3619/2021_processed.json.xz?download=true"
+      },
+      {
+        "file": "2022_processed.json.xz",
+        "bytes": 33106084,
+        "sha256": "e6ed919491ffee6bbba2de374e274d354228d27ed84bb490ad78624ff22f4e2d",
+        "url": "https://huggingface.co/datasets/luckycat37/financial-news-dataset/resolve/6d997eb7c8293502ac3533fe559285531f5c3619/2022_processed.json.xz?download=true"
+      },
+      {
+        "file": "2023_processed.json.xz",
+        "bytes": 37480836,
+        "sha256": "2f1b0d0b4648ceaa9370f1540bbd19206062e5e0d5108372900fa5e9a619fa0d",
+        "url": "https://huggingface.co/datasets/luckycat37/financial-news-dataset/resolve/6d997eb7c8293502ac3533fe559285531f5c3619/2023_processed.json.xz?download=true"
+      }
+    ],
+    "compressed_sources_removed_after_verification": true
+  }
+}

@@ -104,3 +104,27 @@ Estado: PDF pendiente de descarga; no existe un archivo local del artículo.
 ## Related Research Data de Heston y Sinha
 
 Se incorporan los 31 enlaces observados en ese apartado: [catálogo completo](Heston_Sinha_Related_Research_Data.md) y [JSON](Heston_Sinha_Related_Research_Data.json). Cinco tienen copias locales relacionadas, cuya versión debe contrastarse. Los otros 26 quedan enlazados con PDF pendiente. No son 31 datasets verificados ni 31 nuevas descargas.
+
+
+## Incorporaciones de la investigación documental (29 de noviembre de 2026)
+
+El documento [Estado de la cuestión y bibliografía ampliada](../ESTADO_DE_LA_CUESTION_Y_BIBLIOGRAFIA.md) recoge la búsqueda de fuentes primarias realizada en esa fecha. El mismo 29 de noviembre se descargaron **doce PDF** de esas referencias. Cada archivo se ha comprobado por firma PDF, tamaño, SHA256 y lectura de la primera página con `pypdf`; los datos completos están en `manifest.json`. Los PDF se conservan localmente y están excluidos de Git por `.gitignore`.
+
+**Descargados y verificados:**
+
+- `12_Lopez_Lira_Tang_2026_ChatGPT_Return_Predictability.pdf` (142 páginas) — JFE 2026; versión arXiv. Derivado posterior, concentrado en acciones pequeñas y noticias negativas.
+- `13_Kirtac_Germano_2024_LLM_Financial_Sentiment.pdf` (10 páginas) — WASSA 2024, ACL Anthology.
+- `14_Sentiment_Trading_LLMs_2024.pdf` (9 páginas) — arXiv 2412.19245.
+- `15_Financial_Sentiment_LLMs_FinBERT_2024.pdf` (6 páginas) — arXiv 2410.01987.
+- `18_Newey_West_1987_HAC_Covariance.pdf` (6 páginas) — Econometrica 1987; copia del autor.
+- `19_Hoechle_2007_Driscoll_Kraay_Stata.pdf` (33 páginas) — Stata Journal 2007, texto completo; la primera URL descargada solo era la página de resumen y se sustituyó por el artículo íntegro.
+- `20_Bauer_Pavlov_Schotman_2005_Cross_Section.pdf` (43 páginas) — LIFE Working Paper 008.
+- `21_Hansen_2005_SPA_Test.pdf` (16 páginas) — JBES 2005; repositorio UNC.
+- `22_Benjamini_Hochberg_1995_FDR.pdf` (12 páginas) — JRSS B 1995; copia académica.
+- `23_White_2000_Reality_Check.pdf` (30 páginas) — Econometrica 2000; copia académica.
+- `25_Romano_Wolf_2005_Stepwise_Multiple_Testing.pdf` (46 páginas) — Econometrica 2005; copia académica.
+- `27_FNSPID_2024_Dataset.pdf` (11 páginas) — KDD 2024 / arXiv; los autores excluyeron las puntuaciones de sentimiento del análisis final por fiabilidad.
+
+**Pendientes por HTTP 403 en todos los intentos** (requieren acceso institucional o descarga manual; quedan registrados en `manifest.json` con `status=pendiente_descarga`): Sias, Starks y Turtle (2023, JFE), Chen y otros (SSRN 5425854), Gambarelli y Muzzioli (2025), Driscoll y Kraay (1998, REStat), *The asymmetric effect of media sentiment* (2026), Clarke, Romano y Wolf (2020) y Anghel (2021). Loughran y McDonald (2020) ya figuraba como pendiente por bloqueo del editor. Soroka (2019) y Heston y Sinha (2017) tienen copias locales previas (04 y 01) que deben contrastarse con la versión publicada.
+
+Advertencia metodológica: los trabajos de Kirtac y Germano (2024) y *Sentiment trading with large language models* (2024) construyen sus etiquetas de sentimiento con el rendimiento excedente futuro a tres días. Ese procedimiento está prohibido en este TFM; sus resultados descriptivos pueden citarse con la salvedad, pero no como validación de la medición. La lectura académica completa de los doce PDF descargados sigue pendiente: Solo se ha verificado su integridad y la primera página.

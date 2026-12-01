@@ -1,0 +1,45 @@
+{
+  "record": "T199",
+  "source_files_verified": 38,
+  "analyses": 8,
+  "contrasts": 24,
+  "pages_visually_inspected": 14,
+  "tables": 13,
+  "native_source_hyperlinks": 38,
+  "csv_full_precision_verified": true,
+  "final_database_sha256": "25b62e4547bef1e7f141250551b9a9c75e830673bf410d9908aa462eb785ca13",
+  "rendering": "Microsoft Word PDF export and pypdfium2; all 14 pages inspected",
+  "limitations": [
+    "726109 LM unexplained_eligible_titles",
+    "unknown news coverage",
+    "no human reference",
+    "human academic review pending"
+  ],
+  "outputs": [
+    {
+      "name": "RESULTADOS_TFM.docx",
+      "sha256": "f0782c64188d4c350686e78ae0eed420b961e55204aa1598653590fe2cf7359d",
+      "bytes": 56077
+    },
+    {
+      "name": "RESULTADOS_TFM.md",
+      "sha256": "699ff0502d0a8255bb8568b6b295f931a59edc8c94ff514bb0005a510985ff1a",
+      "bytes": 35770
+    },
+    {
+      "name": "RESULTADOS_TFM_FUENTES.csv",
+      "sha256": "26490580fec6949f9eae11925ee607c69646741d38c0d9052102b224ee4e2c93",
+      "bytes": 6606
+    },
+    {
+      "name": "RESULTADOS_TFM_ASOCIACIONES.csv",
+      "sha256": "93a8da2681764fe39ef14d7159ff0828f4718441880eab80817eb64a3ef3ac67",
+      "bytes": 3879
+    },
+    {
+      "name": "RESULTADOS_TFM_DATOS.json",
+      "sha256": "a3e4b6f25ec27bd91566a0b2f5d36026224173bc00cf90917f49fb1ef74569e2",
+      "bytes": 3716798
+    }
+  ]
+}

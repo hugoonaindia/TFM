@@ -1,2 +1,7 @@
 # Normalización de finales de línea en el repositorio
-* text=auto
+* text=auto whitespace=cr-at-eol
+
+# Mantener los bytes que identifican el código científico y las fuentes T199
+software/*.py -text
+evidencias/** -text whitespace=cr-at-eol,-blank-at-eof
+RESULTADOS_TFM* -text
