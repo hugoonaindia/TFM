@@ -2045,6 +2045,8 @@ Entrega en ambas copias del proyecto: RESULTADOS_TFM.md, RESULTADOS_TFM.docx y a
 
 Límites técnicos y de interpretación preservados: la evaluación registra 726.109 titulares LM como unscored_eligible_titles y unexplained_eligible_titles (5,57 % del corpus); no se recodifican como neutrales ni se da su causa por resuelta. La cobertura de noticias es unknown en las 125.800 filas de cada panel; no hay referencia humana para precisión/F1 ni contraste de significación de la mejora predictiva. El cierre computacional no equivale a validación científica exhaustiva. La reconciliación de LM, revisión humana independiente e interpretación/autoría académica siguen pendientes. Sin apagado, commit ni push.
 
+En esta intervención se verificaron la correspondencia de las cifras con sus fuentes y la presentación del Word. Quedaron pendientes la revisión académica por el grupo, su interpretación de los resultados y la elaboración de sus conclusiones para la memoria. El diario de esta intervención acredita la preparación del informe técnico. El anexo de la memoria deberá declarar el alcance efectivo de la asistencia y recoger cualquier reutilización de esa síntesis.
+
 
 ## T200 - Entrega técnica del TFM y evidencias para GitHub
 
