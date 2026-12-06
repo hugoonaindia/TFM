@@ -13,6 +13,8 @@ Estas instrucciones se aplican a toda la carpeta y sus subcarpetas. Al iniciar c
 
 ## Estado actual
 
+T201 (1 de diciembre): proyecto local consolidado en D:\proyectos\TFM tras copia y verificación SHA256; origen físico retirado y sustituido por unión de compatibilidad desde el Escritorio. Datos/resultados/modelos/pruebas y variantes conservados. Sin cambios científicos ni publicación nueva en GitHub. Ver maestro 15.26.71 y pruebas/T201/avance.json.
+
 T200 (1 de diciembre): entrega técnica GitHub preparada por petición expresa: software exacto, maestro, diario, resultados y 37 fuentes verificadas; S38 queda local. Sin borradores de redacción. Limpieza selectiva registrada; datos/bases/modelos/pruebas preservados. Entrega verificada; commit y push autorizados por la petición. Consultar el historial Git para el identificador publicado. Ver maestro 15.26.70 y evidencias/LEEME.md.
 
 T199 (1 de diciembre): T198 finalizó complete sin bloqueos a las 09:12:01 Madrid. Ocho análisis, 24 contrastes y Ridge completos; base final y 38 fuentes SHA256 verificadas. Entrega RESULTADOS_TFM.md/.docx (14 páginas) y anexos CSV/JSON en ambas raíces. LM: 726.109 titulares sin puntuación/no explicados en evaluación; cobertura de noticias desconocida y revisión humana pendientes. Seguimiento ya PAUSED. Ver maestro 15.26.69 y pruebas/T199/verificacion_entrega.json. Sin apagado, commit ni push.

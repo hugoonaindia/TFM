@@ -4,13 +4,15 @@ Fecha de apertura: 9 de noviembre de 2026.
 
 ## Alcance
 
-Este diario recoge exclusivamente las futuras peticiones relacionadas con desarrollo de software y trabajo técnico del TFM: arquitectura, programación, configuración, dependencias, adquisición y limpieza de datos, ejecución de modelos, análisis implementado, pruebas y depuración.
+Este diario registra peticiones e intervenciones de IA en el trabajo técnico del TFM, como arquitectura, programación, configuración, adquisición y limpieza de datos, ejecución de modelos, análisis implementado, pruebas y depuración. Las entradas conservan los prompts disponibles, las decisiones que constan y las comprobaciones realizadas.
 
-Por petición del usuario se han retirado las entradas retrospectivas. No se registran brainstorming, elección de tema, redacción académica, maquetación ni mantenimiento administrativo del diario. Este archivo es un registro parcial del uso de IA y no sustituye la declaración académica completa.
+El registro documenta el apoyo técnico. Su alcance parcial se estableció al retirar las entradas retrospectivas por petición del usuario. La declaración académica corresponde al anexo de la memoria y debe recoger las herramientas, la finalidad y el alcance real de cualquier uso de IA generativa en el TFE, según la guía de la UNIR (pág. 11). El diario aporta evidencia de los usos técnicos y las decisiones registradas.
+
+Para seguir el proceso, véanse T001–T011 para las decisiones de arquitectura, T117–T119 para el tratamiento de los datos y la vinculación empresarial, T144 y T154 para el protocolo y su aprobación, T159 y T163–T167 para Ridge y los contrastes, T177 para la población, T185–T199 para la ejecución definitiva y T200 para las evidencias publicadas.
 
 ## Estado
 
-Última intervención técnica: T190, agrupación de documentación técnica y teórica. Especificación 0.1.156.
+Última intervención técnica: T202, revisión de la entrega técnica frente a la rúbrica. Especificación 0.1.168 (T201).
 
 ## Plantilla de entrada técnica
 
@@ -2059,3 +2061,24 @@ Se incorporan los ocho informes de asociaciones, las cuatro matrices únicas que
 README.md orienta la entrega. El Markdown de resultados usa enlaces relativos a las fuentes publicadas; los originales Markdown/CSV y la verificación T199 se archivan como evidencia, y el Word conserva sus bytes y enlaces locales históricos. Contratos y medicion superados mediante uv --offline con el entorno local; el primer intento de contratos quedó limitado por permisos de caché en sandbox y se repitió correctamente fuera de él. El conector GitHub devolvió 404; Git con el remoto configurado sí consulta main, que coincide con db4b83b10da9d636ca906b31be578eee0eedddbe. La publicación se hará por avance normal, sin forzar ni reescribir el historial. Persisten los límites de LM, cobertura desconocida y revisión humana descritos en T199.
 
 Resultado: entrega técnica verificada; suites contratos, medicion, ciencia y ridge superadas. Se verifican 37 fuentes, las 24 filas del CSV, los enlaces relativos, los cinco productos originales T199 y la huella de la sección 15 sincronizada con JSON 0.1.167. Evidencias publicables: 39.213.551 bytes antes del informe de verificación. Commit y push autorizados por la petición; el historial Git y la comprobación remota identifican la publicación efectiva. Ver evidencias/VERIFICACION_T200.json.
+
+
+## T201 - Consolidación del proyecto local en D:\proyectos\TFM
+
+Herramienta: Codex. Información: AGENTS, maestro, diario, JSON, Git de ambas raíces, inventarios, procesos y espacio libre. Prompt literal: «mueve la carpeta local a d: proyectos».
+
+1 de diciembre de 2026. Petición del usuario: «mueve la carpeta local a d: proyectos». Se consolida el proyecto activo en D:\proyectos\TFM integrando los archivos de C:\Users\hugoo\Desktop\TFM. La raíz de D: conserva el repositorio publicado en fe748d1a1257c1c726394f581c5400d23d08ce7b. No había procesos del estudio activos en la comprobación previa; los procesos Python y llama.cpp observados pertenecían a otros servicios.
+
+Se verifican 6843 archivos del origen mediante SHA256; se copian 69 archivos nuevos/actualizados y se preservan 16 variantes en pruebas/T201. Para los archivos versionados prevalece la entrega publicada T200 de D:, conservando las variantes del origen aparte; para los productos locales actualizados se copia la versión del SSD y se conserva la variante previa de D:. El repositorio anterior del SSD y sus herramientas locales se archivan en un ZIP comprobado por CRC. El inventario por archivo y su SHA256 están en pruebas/T201/archivos_verificados.jsonl; estado y controles en pruebas/T201/avance.json.
+
+Solo después de la copia y verificación se retira la carpeta física del Escritorio. Se deja una unión de directorio de compatibilidad desde la ruta histórica C:\Users\hugoo\Desktop\TFM hacia D:\proyectos\TFM: los datos residen en D: y los enlaces absolutos históricos de Word/manifiestos siguen resolviéndose. No se cambian los bytes de las bases, matrices ni código científico, no se recalculan modelos y no se modifica GitHub. Cachés, temporales y el duplicado de borrador de la raíz del origen se omiten conforme a la limpieza T200. Los datos, modelos, resultados y pruebas técnicas quedan conservados. T201 registra un traslado local, no una nueva validación científica ni una solución de las limitaciones T199.
+
+## T202 - Revisión del software y de la trazabilidad frente a la rúbrica
+
+6 de diciembre de 2026. Herramienta: Codex de escritorio. Prompt literal de alcance: «quiero que te centres en el software documento maestro y diario de IA». El usuario indicó que la memoria del Escritorio estaba pendiente de corrección. La revisión comprende la entrega técnica y su publicación en el repositorio existente.
+
+Se contrastaron las págs. 5 y 7–11 de la guía UNIR de 2026 con el maestro, el diario, el código, el historial Git y los manifiestos. El maestro identifica los criterios evaluables, las evidencias y los controles que corresponden a la memoria. El diario conserva las entradas históricas y facilita localizar los prompts, las decisiones y las verificaciones técnicas. Sigue vigente la especificación 0.1.168.
+
+Las suites `contratos`, `medicion`, `ciencia` y `ridge` finalizaron correctamente. Se verificaron 37 fuentes compactas por SHA256, las 24 filas de contrastes y la huella de la sección 15. El código coincide con la entrega T200. La comprobación remota inicial identificó `fe748d1a1257c1c726394f581c5400d23d08ce7b` en la rama `main` del repositorio privado. Los resultados y sus limitaciones constan en T199.
+
+Incidencias operativas resueltas: Windows bloqueó momentáneamente la sustitución del registro de avance tras 730 archivos; se añadieron reintentos y se reanudó desde el inventario SHA256 ya confirmado. El control previo de retirada detectó una interpretación regional errónea de la fecha de inicio en PowerShell; se corrigió la conversión y se repitió satisfactoriamente antes de retirar ningún archivo. La comprobación final descarta archivos nuevos, cambios de tamaño o escrituras posteriores al inicio en el origen.

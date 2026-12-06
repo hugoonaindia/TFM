@@ -2,9 +2,13 @@
 
 Fecha de apertura: 9 de noviembre de 2026. Registro asociado: `DIARIO_IA.md`.
 
-### Estado vigente de entrega (T200, 1 de diciembre de 2026)
+### Estado vigente de entrega (T202, 6 de diciembre de 2026)
 
-T198 finalizó el estudio computacional; T199 consolidó ocho análisis, 24 contrastes y Ridge. T200 prepara la entrega técnica en GitHub con diario, maestro, software exacto, resultados y evidencias verificadas. Los borradores de redacción quedan excluidos por indicación del usuario. La base y los insumos voluminosos se conservan localmente; el manifiesto publicado permite verificar 37 fuentes y localizar la base S38. Persisten 726.109 titulares LM sin puntuación/no explicados, cobertura de noticias desconocida y revisión humana pendiente. Véanse 15.26.69–70, README.md y evidencias/LEEME.md.
+T198 finalizó el estudio computacional y T199 consolidó ocho análisis, 24 contrastes y Ridge. T200 publicó el diario, el maestro, el software, los resultados y las evidencias en el repositorio privado `hugoonaindia/TFM` (`fe748d1`). El manifiesto permite verificar 37 fuentes publicadas e identifica la base local S38. Persisten 726.109 titulares LM sin puntuación y sin causa establecida, cobertura de noticias desconocida y revisión humana pendiente. Véanse 15.26.69–70, [README.md](README.md) y [evidencias/LEEME.md](evidencias/LEEME.md).
+
+T201 consolidó la carpeta local en `D:\proyectos\TFM`, con una unión de compatibilidad desde el Escritorio para las rutas históricas. Verificó por SHA256 los archivos trasladados y preservó variantes en `pruebas/T201`. Véase 15.26.71.
+
+T202 revisó el software y la documentación técnica frente a la guía de la UNIR. Se verificaron las suites `contratos`, `medicion`, `ciencia` y `ridge`, las 37 fuentes publicadas y las 24 filas de contrastes. Se conserva el código de la ejecución definitiva y su procedencia. La memoria académica está pendiente de corrección por el grupo y queda fuera de esta intervención. Véanse §11.1 y [diario T202](DIARIO_IA.md#t202---revisión-del-software-y-de-la-trazabilidad-frente-a-la-rúbrica).
 
 ### Antecedente de población (T168–T177, 26 de noviembre de 2026)
 
@@ -170,15 +174,30 @@ Aplicaciones potenciales: mensajes de riesgo en salud, comunicación pública de
 
 Según la guía aportada, el trabajo es grupal de 3–5 personas, original, con referencias APA o IEEE y formato final de 12 puntos e interlineado 1,5. El borrador de propuesta no es la memoria final maquetada. La guía exige declarar herramienta, finalidad y alcance de IA de apoyo sin sustituir análisis ni autoría personal.
 
+### 11.1 Criterios de la rúbrica y evidencia disponible
+
+Fuente: Universidad Internacional de La Rioja, *Guía para la elaboración del Trabajo Fin de Estudios* (2026), copia local en `Documentacion_teorica/`, págs. 5 y 7–11.
+
+| Criterio | Evidencia y comprobación |
+| --- | --- |
+| Estructura (20 %, págs. 7–8) | La versión para depósito requiere Word o PDF, un máximo de 30 páginas según el cómputo de la guía, cuerpo de 12 puntos e interlineado 1,5, resumen ejecutivo de hasta 150 palabras y referencias APA o IEEE. Estos controles se aplican al manuscrito definitivo. |
+| Contenido (50 %, pág. 9) | Las secciones 1–10 y 15 documentan el problema, los objetivos y el desarrollo. La memoria del grupo debe justificar su relación con las competencias y asignaturas del máster. |
+| Desarrollo y calidad global (30 %, pág. 10) | El maestro, el software y las configuraciones registran las decisiones y el recorrido empírico. El [informe técnico de resultados](RESULTADOS_TFM.md) y las [evidencias](evidencias/LEEME.md) sustentan las cifras y los límites. El grupo debe explicar las decisiones que tomó, interpretar los resultados y justificar el valor aportado. |
+| IA generativa (pág. 11) | La guía prevé 0 puntos de penalización para el uso ausente o correctamente declarado y limitado a apoyo. El anexo de la memoria debe indicar herramienta, finalidad y alcance concreto. El [diario técnico](DIARIO_IA.md) aporta los prompts disponibles, decisiones y verificaciones sobre el uso de Codex en software y trabajo técnico. Qwen se documenta como parte de la identificación empresarial y FinBERT como clasificador de sentimiento. La autoría, la interpretación y las conclusiones de la memoria corresponden al grupo. |
+
+El resultado del contraste de asimetría y las mejoras descriptivas de Ridge se presentan con las limitaciones de la ejecución. La cobertura de noticias sigue siendo desconocida, 726.109 titulares LM continúan sin puntuación y sin causa establecida y falta una referencia humana independiente. El anexo de IA y la originalidad de la memoria se comprobarán sobre la versión que valide el grupo.
+
 ## 12 Estado técnico y archivos
 
-Estado vigente T100 (16 de noviembre de 2026): el pipeline previo a DuckDB está implementado y verificado con la auditoría completa T088: auditoría con mitigación de empresa (catálogo `datos/catalogo_empresas.json` 2026-11-16.2 y Qwen3-1.7B local), borrador de tratamientos con cuatro decisiones pendientes de confirmar, botón de normalización y **carga inicial a DuckDB (P06) implementada** con escritor único, revisión inmutable y esquema v1 de 15.20, verificada con base sintética en la suite `duckdb`; la carga real de T088 espera el plan confirmado. Las suites internas `contratos`, `auditoria`, `fuente`, `tratamientos` y `duckdb` pasan; `integracion` sigue pendiente (P12). Los manifiestos registran `git_commit` y `git_dirty` desde T098. El trabajo T041–T100 quedó versionado en Git; `output/runs/` conserva T088 y los pilotos, tras eliminar con confirmación expresa del usuario la reauditoría redundante `ff71642ad1af493c9cc7821301de684a` y la T075 incompleta (de ~107 GB a ~37 GB). Modelos de sentimiento, validación humana y análisis siguen pendientes.
+El estado actual figura al inicio del maestro. Los siguientes registros describen etapas históricas del desarrollo.
+
+Antecedente T100 (16 de noviembre de 2026): el pipeline previo a DuckDB está implementado y verificado con la auditoría completa T088: auditoría con mitigación de empresa (catálogo `datos/catalogo_empresas.json` 2026-11-16.2 y Qwen3-1.7B local), borrador de tratamientos con cuatro decisiones pendientes de confirmar, botón de normalización y **carga inicial a DuckDB (P06) implementada** con escritor único, revisión inmutable y esquema v1 de 15.20, verificada con base sintética en la suite `duckdb`; la carga real de T088 espera el plan confirmado. Las suites internas `contratos`, `auditoria`, `fuente`, `tratamientos` y `duckdb` pasan; `integracion` sigue pendiente (P12). Los manifiestos registran `git_commit` y `git_dirty` desde T098. El trabajo T041–T100 quedó versionado en Git; `output/runs/` conserva T088 y los pilotos, tras eliminar con confirmación expresa del usuario la reauditoría redundante `ff71642ad1af493c9cc7821301de684a` y la T075 incompleta (de ~107 GB a ~37 GB). Modelos de sentimiento, validación humana y análisis siguen pendientes.
 
 Estado T042: la interfaz añade simulación de impacto del borrador de tratamientos sobre el índice auditado.
 
 Estado T041: interfaz de auditoría operativa sobre CSV y ejecuciones locales. El recorrido completo de FNSPID sigue pendiente.
 
-Estado vigente T040 (13 de noviembre de 2026): existen backend.py y frontend.py. Se conserva localmente el original All_external.csv de FNSPID (5.731.397.037 bytes; revisión y SHA256 en 15.17). P03 se ha ampliado y probado con 100.000 registros reales iniciales, expresamente como muestra técnica no aleatoria. No se ha recorrido el CSV original completo; no hay depuración, base DuckDB ni resultados del estudio. Los estados anteriores de esta sección se conservan como historial.
+Antecedente T040 (13 de noviembre de 2026): existen backend.py y frontend.py. Se conserva localmente el original All_external.csv de FNSPID (5.731.397.037 bytes; revisión y SHA256 en 15.17). P03 se ha ampliado y probado con 100.000 registros reales iniciales, expresamente como muestra técnica no aleatoria. No se ha recorrido el CSV original completo; no hay depuración, base DuckDB ni resultados del estudio. Los estados anteriores de esta sección se conservan como historial.
 
 | Elemento | Estado real |
 |---|---|
@@ -197,7 +216,7 @@ Archivos:
 - `AGENTS.md`: instrucciones de mantenimiento.
 - `ESPECIFICACIONES_TECNICAS.json`: especificación técnica separada y estructurada, creada en T006. Contiene los requisitos confirmados, el stack propuesto y sus versiones pendientes, las veintiséis subsecciones de la sección 15 y las hipótesis y restricciones técnicas y metodológicas de las secciones 4–9. No es una configuración ejecutable ni un JSON Schema. El maestro conserva su función de fuente principal; mantener ambos archivos coherentes en cada cambio técnico y registrar discrepancias y correcciones en el diario. La versión vigente se registra en el propio JSON; no es una versión de software implementado.
 - `DIARIO_IA.md`: registro de futuras peticiones de desarrollo de software y trabajo técnico, sin historial retrospectivo.
-- `Documentacion_teorica/Documentacion_teorica/Revision_articulos_noticias_negativas_y_bolsa_ES.docx`: documento de trabajo académico en la raíz; no es software ni fuente de datos empíricos y su gestión no se registra en el diario técnico.
+- `Documentacion_teorica/Revision_articulos_noticias_negativas_y_bolsa_ES.docx`: documento de apoyo bibliográfico.
 - `tmp/`: eliminado deliberadamente en T011. Los scripts de autoría documental que contenía se conservan solo en el historial de Git (`ad672f1`); eran herramientas de redacción de documentos, no implementación del análisis empírico.
 - `software/`: carpeta del software empírico, vacía tras el reinicio decidido en T011. Arquitectura vigente: solo dos archivos de código, `backend.py` y `frontend.py`, pendientes de crear; nada más (sin `scripts/`, `notebooks/`, `pyproject.toml`, `uv.lock` ni `README.md`). El esqueleto anterior (T009) y su entorno (T010) se eliminaron deliberadamente y quedan en el historial de Git (`ad672f1`).
 
@@ -1929,6 +1948,16 @@ Se incorporan los ocho informes de asociaciones, las cuatro matrices únicas que
 
 README.md orienta la entrega. El Markdown de resultados usa enlaces relativos a las fuentes publicadas; los originales Markdown/CSV y la verificación T199 se archivan como evidencia, y el Word conserva sus bytes y enlaces locales históricos. Contratos y medicion superados mediante uv --offline con el entorno local; el primer intento de contratos quedó limitado por permisos de caché en sandbox y se repitió correctamente fuera de él. El conector GitHub devolvió 404; Git con el remoto configurado sí consulta main, que coincide con db4b83b10da9d636ca906b31be578eee0eedddbe. La publicación se hará por avance normal, sin forzar ni reescribir el historial. Persisten los límites de LM, cobertura desconocida y revisión humana descritos en T199.
 
+#### 15.26.71 Consolidación local en D:\proyectos\TFM (T201)
+
+1 de diciembre de 2026. Petición del usuario: «mueve la carpeta local a d: proyectos». Se consolida el proyecto activo en D:\proyectos\TFM integrando los archivos de C:\Users\hugoo\Desktop\TFM. La raíz de D: conserva el repositorio publicado en fe748d1a1257c1c726394f581c5400d23d08ce7b. No había procesos del estudio activos en la comprobación previa; los procesos Python y llama.cpp observados pertenecían a otros servicios.
+
+Se verifican 6843 archivos del origen mediante SHA256; se copian 69 archivos nuevos/actualizados y se preservan 16 variantes en pruebas/T201. Para los archivos versionados prevalece la entrega publicada T200 de D:, conservando las variantes del origen aparte; para los productos locales actualizados se copia la versión del SSD y se conserva la variante previa de D:. El repositorio anterior del SSD y sus herramientas locales se archivan en un ZIP comprobado por CRC. El inventario por archivo y su SHA256 están en pruebas/T201/archivos_verificados.jsonl; estado y controles en pruebas/T201/avance.json.
+
+Solo después de la copia y verificación se retira la carpeta física del Escritorio. Se deja una unión de directorio de compatibilidad desde la ruta histórica C:\Users\hugoo\Desktop\TFM hacia D:\proyectos\TFM: los datos residen en D: y los enlaces absolutos históricos de Word/manifiestos siguen resolviéndose. No se cambian los bytes de las bases, matrices ni código científico, no se recalculan modelos y no se modifica GitHub. Cachés, temporales y el duplicado de borrador de la raíz del origen se omiten conforme a la limpieza T200. Los datos, modelos, resultados y pruebas técnicas quedan conservados. T201 registra un traslado local, no una nueva validación científica ni una solución de las limitaciones T199.
+
+Incidencias operativas resueltas: Windows bloqueó momentáneamente la sustitución del registro de avance tras 730 archivos; se añadieron reintentos y se reanudó desde el inventario SHA256 ya confirmado. El control previo de retirada detectó una interpretación regional errónea de la fecha de inicio en PowerShell; se corrigió la conversión y se repitió satisfactoriamente antes de retirar ningún archivo. La comprobación final descarta archivos nuevos, cambios de tamaño o escrituras posteriores al inicio en el origen.
+
 ## Biblioteca local de artículos
 
 Se han descargado ocho textos de las referencias recomendadas en `Documentacion_teorica/Bibliografia/`. `Documentacion_teorica/Bibliografia/LEEME.md` identifica las fuentes y las versiones de trabajo; `Documentacion_teorica/Bibliografia/manifest.json` contiene tamaños, páginas y huellas SHA256. Algunos manuscritos son anteriores al artículo publicado. Son documentos de lectura, no datos empíricos del estudio. Esta gestión bibliográfica no se añade al diario técnico, conforme al alcance solicitado.
@@ -1941,7 +1970,7 @@ Actualización bibliográfica · 9 de noviembre de 2026: se incorporan las refer
 
 ## 16 Anexos técnicos consolidados (T144–T182)
 
-Nota de organización (T190, 29 de noviembre de 2026). Esta sección incorpora íntegramente los veintidós informes técnicos que antes circulaban como archivos sueltos en la raíz de `TFM/` y que se han eliminado tras su consolidación. Cada anexo conserva el texto original, con los encabezados desplazados dos niveles para encajar en el maestro. La declaración de uso de IA —prompts literales, herramientas, versiones y decisiones humanas— permanece en `DIARIO_IA.md`, entradas T144–T182; aquí se recoge únicamente el contenido técnico del proyecto. Las citas a los antiguos nombres de archivo en secciones anteriores del maestro y en otros documentos ya apuntan a estos anexos.
+Nota de organización (T190, 29 de noviembre de 2026). Esta sección incorpora íntegramente los veintidós informes técnicos que antes circulaban como archivos sueltos en la raíz de `TFM/` y que se han eliminado tras su consolidación. Cada anexo conserva el texto original, con los encabezados desplazados dos niveles para encajar en el maestro. Los prompts disponibles, herramientas, versiones y decisiones humanas de estas intervenciones se registran en `DIARIO_IA.md`, entradas T144–T182. Las citas a los antiguos nombres de archivo en secciones anteriores del maestro y en otros documentos ya apuntan a estos anexos.
 
 ### 16.0 Correspondencia de archivos consolidados
 

@@ -5,7 +5,7 @@ Repositorio del software, las decisiones técnicas, el registro de uso de IA y l
 ## Documentación y resultados
 
 - [Documento maestro](DOCUMENTO_MAESTRO.md): alcance, metodología, decisiones, especificaciones y evolución técnica. Es la fuente principal.
-- [Diario de IA](DIARIO_IA.md): peticiones e intervenciones técnicas y declaración del uso de IA; no equivale a una exportación completa de los chats.
+- [Diario de IA](DIARIO_IA.md): prompts disponibles, intervenciones técnicas, decisiones y comprobaciones. Aporta evidencia para la declaración de IA del anexo de la memoria.
 - [Especificaciones estructuradas](ESPECIFICACIONES_TECNICAS.json): versión documental y SHA256 de la sección 15 del maestro.
 - [Resultados del estudio](RESULTADOS_TFM.md) y [versión Word](RESULTADOS_TFM.docx).
 - Anexos: [24 contrastes](RESULTADOS_TFM_ASOCIACIONES.csv), [datos consolidados](RESULTADOS_TFM_DATOS.json) e [inventario original de fuentes](RESULTADOS_TFM_FUENTES.csv).

@@ -1,10 +1,10 @@
 {
   "metadatos": {
     "nombre": "Especificaciones técnicas del TFM",
-    "version_documento": "0.1.167",
+    "version_documento": "0.1.168",
     "fecha_actualizacion": "2026-12-01",
     "idioma": "es",
-    "registro_intervencion": "T200",
+    "registro_intervencion": "T201",
     "fuente_principal": "DOCUMENTO_MAESTRO.md",
     "seccion_principal": "15",
     "estado": "estudio_computacional_completo_resultados_entregados_con_limitaciones",
@@ -14,10 +14,15 @@
     "integridad_seccion_15": {
       "algoritmo": "SHA256",
       "normalizacion": "UTF-8; saltos LF; sin espacios iniciales ni finales en la sección completa",
-      "valor": "ab819b7bbf7cf148c83dfed669eafc911377ec0c5592f7337266102abf4fe788"
+      "valor": "f20c69af8e7c02b7c258044c445b1a0ff456d27c282819991ae10201e23c9e60"
     },
     "nota_integridad": "La huella corresponde exclusivamente a la sección 15, no al documento maestro completo.",
     "historial_versiones": [
+      {
+        "version": "0.1.168",
+        "intervencion": "T201",
+        "descripcion": "Traslado local verificado al proyecto de D: con variantes preservadas y unión de compatibilidad para rutas históricas; sin cambios científicos."
+      },
       {
         "version": "0.1.167",
         "intervencion": "T200",
