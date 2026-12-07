@@ -30,3 +30,12 @@ La inferencia definitiva utilizó Windows, una RTX 5070 Ti y PyTorch 2.11.0+cu12
 El estudio terminó computacionalmente con ocho análisis, 24 contrastes y Ridge. Continúan pendientes la reconciliación de 726.109 titulares LM sin puntuación/no explicados, la revisión humana independiente y la interpretación académica. La cobertura de noticias es desconocida; no se afirma causalidad ni exactitud del sentimiento frente a una referencia humana.
 
 GitHub incluye fuentes compactas y matrices comprimidas sin pérdida. La base científica de 25 GB, corpus completos, cachés de inferencia, modelos y originales bibliográficos permanecen en el archivo local; clonar este repositorio no reproduce por sí solo la adquisición y la inferencia completas. Sus identidades y las condiciones de reproducción están documentadas. La entrega conserva los resultados existentes y no vuelve a ejecutar el estudio.
+
+## Para el corrector
+
+La memoria se deposita por separado en la plataforma de la UNIR; este repositorio es su evidencia técnica de apoyo. Con el repositorio público basta la URL `https://github.com/hugoonaindia/TFM`, sin credenciales. Recorrido recomendado:
+
+1. **Informe y decisiones**: empezar por [RESULTADOS_TFM.md](RESULTADOS_TFM.md), continuar con [DOCUMENTO_MAESTRO.md](DOCUMENTO_MAESTRO.md) y consultar [DIARIO_IA.md](DIARIO_IA.md) para los prompts, las decisiones y las comprobaciones del uso de IA.
+2. **Cifras**: las 24 filas de [RESULTADOS_TFM_ASOCIACIONES.csv](RESULTADOS_TFM_ASOCIACIONES.csv) proceden de los ocho informes de `evidencias/pruebas/T185/estudio/`; las tablas de clasificación y de Ridge están en [RESULTADOS_TFM.md](RESULTADOS_TFM.md) y cada cifra se localiza desde [MANIFIESTO_FUENTES.json](evidencias/MANIFIESTO_FUENTES.json).
+3. **Verificación**: el bloque de Python de [evidencias/LEEME.md](evidencias/LEEME.md) comprueba por SHA256 las 37 fuentes publicadas, incluida la descompresión sin pérdida de las matrices. Las suites `contratos`, `medicion`, `ciencia` y `ridge` se ejecutan con `uv run software/backend.py verificar --suite <nombre>`.
+4. **Alcance y límites**: cobertura de noticias desconocida, 726.109 titulares LM sin puntuar y sin causa establecida, ausencia de referencia humana de sentimiento y sin inferencia causal. La base de 25 GB, el corpus, los modelos y los originales bibliográficos no están en GitHub; las rutas absolutas que aparecen en los manifiestos son históricas y sirven solo para trazabilidad. No hace falta restaurarlas para revisar esta entrega.
