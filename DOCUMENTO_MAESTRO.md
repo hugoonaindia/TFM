@@ -2,13 +2,15 @@
 
 Fecha de apertura: 9 de noviembre de 2026. Registro asociado: `DIARIO_IA.md`.
 
-### Estado vigente de entrega (T202, 6 de diciembre de 2026)
+### Estado vigente de entrega (T203, 7 de diciembre de 2026)
 
 T198 finalizó el estudio computacional y T199 consolidó ocho análisis, 24 contrastes y Ridge. T200 publicó el diario, el maestro, el software, los resultados y las evidencias en el repositorio privado `hugoonaindia/TFM` (`fe748d1`). El manifiesto permite verificar 37 fuentes publicadas e identifica la base local S38. Persisten 726.109 titulares LM sin puntuación y sin causa establecida, cobertura de noticias desconocida y revisión humana pendiente. Véanse 15.26.69–70, [README.md](README.md) y [evidencias/LEEME.md](evidencias/LEEME.md).
 
 T201 consolidó la carpeta local en `D:\proyectos\TFM`, con una unión de compatibilidad desde el Escritorio para las rutas históricas. Verificó por SHA256 los archivos trasladados y preservó variantes en `pruebas/T201`. Véase 15.26.71.
 
 T202 revisó el software y la documentación técnica frente a la guía de la UNIR. Se verificaron las suites `contratos`, `medicion`, `ciencia` y `ridge`, las 37 fuentes publicadas y las 24 filas de contrastes. Se conserva el código de la ejecución definitiva y su procedencia. La memoria académica quedó pendiente de corrección por el estudiante. Véanse §11.1 y [diario T202](DIARIO_IA.md#t202---revisión-del-software-y-de-la-trazabilidad-frente-a-la-rúbrica).
+
+T203 limpió la publicación en GitHub: retiró `AGENTS.md` del repositorio, conservándolo como instrucción local e ignorada; eliminó seis logs vacíos y la rama remota `revisor-pro/work`; y sincronizó `main` en `d7a57ac` con las correcciones de autoría individual. Sin cambios científicos, de datos, código ni especificaciones. Véase [diario T203](DIARIO_IA.md#t203---limpieza-de-la-publicación-en-github).
 
 ### Antecedente de población (T168–T177, 26 de noviembre de 2026)
 

@@ -14,7 +14,7 @@ Para seguir el proceso, véanse T001–T011 para las decisiones de arquitectura,
 
 ## Estado
 
-Última intervención técnica: T202, revisión de la entrega técnica frente a la rúbrica. Especificación 0.1.168 (T201).
+Última intervención técnica: T203, limpieza de la publicación en GitHub. Especificación 0.1.168 (T201).
 
 ## Plantilla de entrada técnica
 
@@ -2086,3 +2086,11 @@ Se contrastaron las págs. 5 y 7–11 de la guía UNIR de 2026 con el maestro, e
 Las suites `contratos`, `medicion`, `ciencia` y `ridge` finalizaron correctamente. Se verificaron 37 fuentes compactas por SHA256, las 24 filas de contrastes y la huella de la sección 15. El código coincide con la entrega T200. La comprobación remota inicial identificó `fe748d1a1257c1c726394f581c5400d23d08ce7b` en la rama `main` del repositorio privado. Los resultados y sus limitaciones constan en T199.
 
 Incidencias operativas resueltas: Windows bloqueó momentáneamente la sustitución del registro de avance tras 730 archivos; se añadieron reintentos y se reanudó desde el inventario SHA256 ya confirmado. El control previo de retirada detectó una interpretación regional errónea de la fecha de inicio en PowerShell; se corrigió la conversión y se repitió satisfactoriamente antes de retirar ningún archivo. La comprobación final descarta archivos nuevos, cambios de tamaño o escrituras posteriores al inicio en el origen.
+
+## T203 - Limpieza de la publicación en GitHub
+
+7 de diciembre de 2026. Herramienta: OpenCode (modelo Big Pickle). Prompt literal: «puedes decirme que archivos de texto hay en el repo local y github y cuales tiene sentido conservar o borrar para una entrega limpia»; tras el inventario, «adelante con 1,2,4».
+
+Se revisó el contenido versionado (78 archivos; `main` y `origin/main` coincidían en `ef0f963`) y se ejecutó la limpieza autorizada: se retiró `AGENTS.md` del índice con `git rm --cached` y se añadió a `.gitignore`, conservándolo en local como instrucciones de trabajo; se eliminaron seis logs vacíos `output/app_*.log`; y se borró la rama remota `revisor-pro/work`, con 14 commits antiguos T178/T179 no fusionados. No se borraron las evidencias históricas, los anexos, la documentación teórica ni las fuentes verificables.
+
+La sincronización de las correcciones de autoría individual pendientes en `DIARIO_IA.md` y `DOCUMENTO_MAESTRO.md`, junto con la retirada de `AGENTS.md` y la regla nueva de `.gitignore`, se registró en el commit `d7a57ac` y se publicó en `main`. Comprobaciones: árbol limpio y `main` igual a `origin/main`; `git ls-remote --heads origin` devuelve solo `refs/heads/main`; `AGENTS.md` permanece en local (42.555 bytes) y fuera del índice; no quedan logs en `output/`. Sin cambios científicos, de datos, código ni especificaciones; el JSON 0.1.168 no requiere sincronización.
