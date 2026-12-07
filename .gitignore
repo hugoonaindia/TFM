@@ -30,6 +30,9 @@ pruebas/
 # Copias locales de herramientas de agentes (no son productos del proyecto)
 .agents/
 
+# Instrucciones locales para asistentes de IA (se conservan en el equipo, no se publican)
+/AGENTS.md
+
 # Bibliografía pesada: los PDF se conservan localmente; referencias y huellas en LEEME.md y manifest.json
 Documentacion_teorica/Bibliografia/*.pdf
 

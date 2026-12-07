@@ -8,6 +8,8 @@ Este diario registra peticiones e intervenciones de IA en el trabajo técnico de
 
 El registro documenta el apoyo técnico. Su alcance parcial se estableció al retirar las entradas retrospectivas por petición del usuario. La declaración académica corresponde al anexo de la memoria y debe recoger las herramientas, la finalidad y el alcance real de cualquier uso de IA generativa en el TFE, según la guía de la UNIR (pág. 11). El diario aporta evidencia de los usos técnicos y las decisiones registradas.
 
+Nota de autoría (6 de diciembre de 2026). El estudiante confirma que realiza el TFM de forma individual y que tomó las decisiones del trabajo. Las entradas documentan las propuestas de la IA y las tareas de implementación, análisis y documentación que realizó, junto con las decisiones que el autor adoptó.
+
 Para seguir el proceso, véanse T001–T011 para las decisiones de arquitectura, T117–T119 para el tratamiento de los datos y la vinculación empresarial, T144 y T154 para el protocolo y su aprobación, T159 y T163–T167 para Ridge y los contrastes, T177 para la población, T185–T199 para la ejecución definitiva y T200 para las evidencias publicadas.
 
 ## Estado
@@ -2045,7 +2047,7 @@ Entrega en ambas copias del proyecto: RESULTADOS_TFM.md, RESULTADOS_TFM.docx y a
 
 Límites técnicos y de interpretación preservados: la evaluación registra 726.109 titulares LM como unscored_eligible_titles y unexplained_eligible_titles (5,57 % del corpus); no se recodifican como neutrales ni se da su causa por resuelta. La cobertura de noticias es unknown en las 125.800 filas de cada panel; no hay referencia humana para precisión/F1 ni contraste de significación de la mejora predictiva. El cierre computacional no equivale a validación científica exhaustiva. La reconciliación de LM, revisión humana independiente e interpretación/autoría académica siguen pendientes. Sin apagado, commit ni push.
 
-En esta intervención se verificaron la correspondencia de las cifras con sus fuentes y la presentación del Word. Quedaron pendientes la revisión académica por el grupo, su interpretación de los resultados y la elaboración de sus conclusiones para la memoria. El diario de esta intervención acredita la preparación del informe técnico. El anexo de la memoria deberá declarar el alcance efectivo de la asistencia y recoger cualquier reutilización de esa síntesis.
+En esta intervención se verificaron la correspondencia de las cifras con sus fuentes y la presentación del Word. Quedaron pendientes la revisión académica por el estudiante, su interpretación de los resultados y la elaboración de sus conclusiones para la memoria. El diario de esta intervención acredita la preparación del informe técnico. El anexo de la memoria deberá declarar el alcance efectivo de la asistencia y recoger cualquier reutilización de esa síntesis.
 
 
 ## T200 - Entrega técnica del TFM y evidencias para GitHub

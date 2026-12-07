@@ -8,7 +8,7 @@ T198 finalizó el estudio computacional y T199 consolidó ocho análisis, 24 con
 
 T201 consolidó la carpeta local en `D:\proyectos\TFM`, con una unión de compatibilidad desde el Escritorio para las rutas históricas. Verificó por SHA256 los archivos trasladados y preservó variantes en `pruebas/T201`. Véase 15.26.71.
 
-T202 revisó el software y la documentación técnica frente a la guía de la UNIR. Se verificaron las suites `contratos`, `medicion`, `ciencia` y `ridge`, las 37 fuentes publicadas y las 24 filas de contrastes. Se conserva el código de la ejecución definitiva y su procedencia. La memoria académica está pendiente de corrección por el grupo y queda fuera de esta intervención. Véanse §11.1 y [diario T202](DIARIO_IA.md#t202---revisión-del-software-y-de-la-trazabilidad-frente-a-la-rúbrica).
+T202 revisó el software y la documentación técnica frente a la guía de la UNIR. Se verificaron las suites `contratos`, `medicion`, `ciencia` y `ridge`, las 37 fuentes publicadas y las 24 filas de contrastes. Se conserva el código de la ejecución definitiva y su procedencia. La memoria académica quedó pendiente de corrección por el estudiante. Véanse §11.1 y [diario T202](DIARIO_IA.md#t202---revisión-del-software-y-de-la-trazabilidad-frente-a-la-rúbrica).
 
 ### Antecedente de población (T168–T177, 26 de noviembre de 2026)
 
@@ -172,7 +172,7 @@ Aplicaciones potenciales: mensajes de riesgo en salud, comunicación pública de
 | Anexo breve y declaración de IA | 2 |
 | Total | 30 |
 
-Según la guía aportada, el trabajo es grupal de 3–5 personas, original, con referencias APA o IEEE y formato final de 12 puntos e interlineado 1,5. El borrador de propuesta no es la memoria final maquetada. La guía exige declarar herramienta, finalidad y alcance de IA de apoyo sin sustituir análisis ni autoría personal.
+El 6 de diciembre de 2026, el estudiante confirmó que realiza este TFM de forma individual y que tomó las decisiones del trabajo. La guía local de la UNIR describe en la pág. 3 la modalidad grupal de 3–5 personas. La memoria debe cumplir los requisitos de originalidad, referencias APA o IEEE, letra de 12 puntos e interlineado 1,5. Su anexo debe declarar las herramientas de IA utilizadas, su finalidad y su alcance.
 
 ### 11.1 Criterios de la rúbrica y evidencia disponible
 
@@ -181,11 +181,11 @@ Fuente: Universidad Internacional de La Rioja, *Guía para la elaboración del T
 | Criterio | Evidencia y comprobación |
 | --- | --- |
 | Estructura (20 %, págs. 7–8) | La versión para depósito requiere Word o PDF, un máximo de 30 páginas según el cómputo de la guía, cuerpo de 12 puntos e interlineado 1,5, resumen ejecutivo de hasta 150 palabras y referencias APA o IEEE. Estos controles se aplican al manuscrito definitivo. |
-| Contenido (50 %, pág. 9) | Las secciones 1–10 y 15 documentan el problema, los objetivos y el desarrollo. La memoria del grupo debe justificar su relación con las competencias y asignaturas del máster. |
-| Desarrollo y calidad global (30 %, pág. 10) | El maestro, el software y las configuraciones registran las decisiones y el recorrido empírico. El [informe técnico de resultados](RESULTADOS_TFM.md) y las [evidencias](evidencias/LEEME.md) sustentan las cifras y los límites. El grupo debe explicar las decisiones que tomó, interpretar los resultados y justificar el valor aportado. |
-| IA generativa (pág. 11) | La guía prevé 0 puntos de penalización para el uso ausente o correctamente declarado y limitado a apoyo. El anexo de la memoria debe indicar herramienta, finalidad y alcance concreto. El [diario técnico](DIARIO_IA.md) aporta los prompts disponibles, decisiones y verificaciones sobre el uso de Codex en software y trabajo técnico. Qwen se documenta como parte de la identificación empresarial y FinBERT como clasificador de sentimiento. La autoría, la interpretación y las conclusiones de la memoria corresponden al grupo. |
+| Contenido (50 %, pág. 9) | Las secciones 1–10 y 15 documentan el problema, los objetivos y el desarrollo. La memoria debe justificar su relación con las competencias y asignaturas del máster. |
+| Desarrollo y calidad global (30 %, pág. 10) | El maestro, el software y las configuraciones registran las decisiones y el recorrido empírico. El [informe técnico de resultados](RESULTADOS_TFM.md) y las [evidencias](evidencias/LEEME.md) sustentan las cifras y los límites. El estudiante debe explicar las decisiones que tomó, interpretar los resultados y justificar el valor aportado. |
+| IA generativa (pág. 11) | La guía prevé 0 puntos de penalización para el uso ausente o correctamente declarado y limitado a apoyo. El anexo de la memoria debe indicar herramienta, finalidad y alcance concreto. El [diario técnico](DIARIO_IA.md) aporta los prompts disponibles, decisiones y verificaciones sobre el uso de Codex en software y trabajo técnico. Qwen se documenta como parte de la identificación empresarial y FinBERT como clasificador de sentimiento. La autoría, la interpretación y las conclusiones de la memoria corresponden al estudiante. |
 
-El resultado del contraste de asimetría y las mejoras descriptivas de Ridge se presentan con las limitaciones de la ejecución. La cobertura de noticias sigue siendo desconocida, 726.109 titulares LM continúan sin puntuación y sin causa establecida y falta una referencia humana independiente. El anexo de IA y la originalidad de la memoria se comprobarán sobre la versión que valide el grupo.
+El resultado del contraste de asimetría y las mejoras descriptivas de Ridge se presentan con las limitaciones de la ejecución. La cobertura de noticias sigue siendo desconocida, 726.109 titulares LM continúan sin puntuación y sin causa establecida y falta una referencia humana independiente. El anexo de IA y la originalidad de la memoria se comprobarán sobre la versión que valide el estudiante.
 
 ## 12 Estado técnico y archivos
 
